@@ -2,6 +2,83 @@ import { useEffect, useState } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { defaultStruktur, initialProdi } from '../data/dummy';
 import { safeGet, safeSet } from '../utils/storage';
+import {
+  isBirthdayToday,
+  formatBirthdayIndo,
+} from '../utils/birthday';
+
+/* Partikel sparkle keliling kartu ulang tahun — murni CSS, posisi deterministik. */
+const BIRTHDAY_SPARKS = [
+  { top: '6%', left: '8%', size: 6, color: '#fbbf24', delay: '0s' },
+  { top: '18%', right: '9%', size: 5, color: '#f472b6', delay: '0.7s' },
+  { top: '44%', left: '4%', size: 4, color: '#38bdf8', delay: '1.4s' },
+  { top: '62%', right: '6%', size: 6, color: '#a78bfa', delay: '0.35s' },
+  { bottom: '14%', left: '12%', size: 5, color: '#34d399', delay: '1.9s' },
+  { bottom: '8%', right: '14%', size: 4, color: '#fb7185', delay: '1.1s' },
+];
+
+const CONFETTI_COLORS = ['#fbbf24', '#f472b6', '#38bdf8', '#a78bfa', '#34d399', '#fb7185'];
+
+/* Letupan konfeti di modal detail: menyebar lalu memudar otomatis. */
+const CONFETTI_PIECES = Array.from({ length: 18 }, (_, index) => {
+  const angle = (Math.PI * 2 * index) / 18;
+  const distance = 90 + (index % 5) * 26;
+  return {
+    id: index,
+    color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
+    x: Math.round(Math.cos(angle) * distance),
+    y: Math.round(Math.sin(angle) * distance * 0.7 + 90),
+    rotate: 180 + index * 47,
+    delay: `${(index % 6) * 0.06}s`,
+    left: `${42 + (index % 5) * 4}%`,
+  };
+});
+
+function BirthdaySparks() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+      <span className="birthday-glow-layer" />
+      {BIRTHDAY_SPARKS.map((spark, index) => (
+        <span
+          key={index}
+          className="birthday-spark"
+          style={{
+            top: spark.top,
+            bottom: spark.bottom,
+            left: spark.left,
+            right: spark.right,
+            width: `${spark.size}px`,
+            height: `${spark.size}px`,
+            backgroundColor: spark.color,
+            boxShadow: `0 0 8px ${spark.color}`,
+            animationDelay: spark.delay,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ConfettiBurst() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+      {CONFETTI_PIECES.map(piece => (
+        <span
+          key={piece.id}
+          className="birthday-confetti"
+          style={{
+            left: piece.left,
+            backgroundColor: piece.color,
+            animationDelay: piece.delay,
+            '--confetti-x': `${piece.x}px`,
+            '--confetti-y': `${piece.y}px`,
+            '--confetti-rotate': `${piece.rotate}deg`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
 
 function OrgNode({ item }) {
   return (
@@ -91,22 +168,22 @@ export default function Anggota({
   }, []);
 
   const activeProdi = selectedProdi || 'Semua';
-  const filtered = anggotaList.filter(item => {
-    const matchProdi = activeProdi === 'Semua' || (item.prodi && item.prodi.toLowerCase() === activeProdi.toLowerCase());
-    const query = search.toLowerCase();
-    return matchProdi && (
-      item.name.toLowerCase().includes(query) ||
-      (item.nickname && item.nickname.toLowerCase().includes(query)) ||
-      (item.quote && item.quote.toLowerCase().includes(query))
-    );
-  });
+  const filtered = anggotaList
+    .filter(item => {
+      const matchProdi = activeProdi === 'Semua' || (item.prodi && item.prodi.toLowerCase() === activeProdi.toLowerCase());
+      const query = search.toLowerCase();
+      return matchProdi && (
+        item.name.toLowerCase().includes(query) ||
+        (item.nickname && item.nickname.toLowerCase().includes(query)) ||
+        (item.quote && item.quote.toLowerCase().includes(query))
+      );
+    })
+    // Prioritaskan anggota yang berulang tahun hari ini (WIB) di urutan atas.
+    .sort((a, b) => Number(isBirthdayToday(b.birthday)) - Number(isBirthdayToday(a.birthday)));
 
-  const formatTanggalIndo = value => {
-    const date = new Date(`${value}T00:00:00`);
-    return Number.isFinite(date.getTime())
-      ? date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
-      : value;
-  };
+  const birthdayCount = filtered.filter(member => isBirthdayToday(member.birthday)).length;
+
+  const formatTanggalIndo = value => formatBirthdayIndo(value);
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8">
@@ -203,9 +280,16 @@ export default function Anggota({
             <span>Daftar Mahasiswa:</span>
             <span className="text-zinc-300 font-semibold">{activeProdi}</span>
           </h2>
-          <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs font-semibold text-zinc-300">
-            {filtered.length} mahasiswa
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {birthdayCount > 0 && (
+              <span className="shrink-0 animate-pulse rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-300">
+                🎂 {birthdayCount} ultah hari ini
+              </span>
+            )}
+            <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs font-semibold text-zinc-300">
+              {filtered.length} mahasiswa
+            </span>
+          </div>
         </div>
 
         {filtered.length === 0 ? (
@@ -216,16 +300,23 @@ export default function Anggota({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {filtered.map(member => (
+            {filtered.map(member => {
+              const birthdayToday = isBirthdayToday(member.birthday);
+              return (
               <div
                 key={member.id}
                 onClick={() => setSelectedAnggota(member)}
-                className="group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#141418] p-4 transition-all duration-200 hover:-translate-y-1 hover:border-white/20 hover:shadow-xl active:scale-95"
+                className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border p-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl active:scale-95 ${
+                  birthdayToday
+                    ? 'birthday-card border-amber-400/70 bg-[#181611] ring-2 ring-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.35)]'
+                    : 'border-white/[0.08] bg-[#141418] hover:border-white/20'
+                }`}
               >
-                <div>
+                {birthdayToday && <BirthdaySparks />}
+                <div className="relative z-[1]">
                   {/* Avatar & Badges */}
                   <div className="flex items-start gap-3.5 mb-3">
-                    <div className="relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-[#1C1C22]">
+                    <div className={`relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-2xl border-2 bg-[#1C1C22] ${birthdayToday ? 'border-amber-400' : 'border-white/10'}`}>
                       <img
                         src={member.photo}
                         alt={member.name}
@@ -241,9 +332,16 @@ export default function Anggota({
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <span className="inline-block rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300 truncate max-w-full">
-                        {member.prodi || 'FTIA'}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-block rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300 truncate max-w-full">
+                          {member.prodi || 'FTIA'}
+                        </span>
+                        {birthdayToday && (
+                          <span className="inline-block rounded-full border border-amber-300/60 bg-gradient-to-r from-amber-400 to-yellow-500 px-2 py-0.5 text-[9px] font-black text-slate-900">
+                            🎂 ULTAH
+                          </span>
+                        )}
+                      </div>
                       <h3 className="mt-1 line-clamp-1 text-sm font-bold text-white group-hover:text-zinc-200">
                         {member.name}
                       </h3>
@@ -264,12 +362,13 @@ export default function Anggota({
                   </div>
                 </div>
 
-                <div className="mt-3.5 flex items-center justify-between border-t border-white/5 pt-2 text-[11px] text-zinc-500">
+                <div className="relative z-[1] mt-3.5 flex items-center justify-between border-t border-white/5 pt-2 text-[11px] text-zinc-500">
                   <span>Klik untuk detail</span>
                   <span className="text-zinc-400 font-bold group-hover:translate-x-0.5 transition-transform">→</span>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -293,78 +392,95 @@ export default function Anggota({
       </section>
 
       {/* Modal Detail Anggota (Music Card Lyrics Style) */}
-      {selectedAnggota && (
+      {selectedAnggota && (() => {
+        const selectedIsBirthday = isBirthdayToday(selectedAnggota.birthday);
+        return (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md animate-fade-in"
           onClick={() => setSelectedAnggota(null)}
         >
           <div
-            className="relative w-full max-w-md rounded-[26px] border border-white/15 bg-[#141418] p-6 sm:p-8 text-center text-white shadow-2xl"
+            className={`relative w-full max-w-md overflow-hidden rounded-[26px] border bg-[#141418] p-6 sm:p-8 text-center text-white shadow-2xl ${
+              selectedIsBirthday
+                ? 'border-amber-400/60 ring-2 ring-amber-400/60 shadow-[0_0_35px_rgba(251,191,36,0.35)]'
+                : 'border-white/15'
+            }`}
             onClick={event => event.stopPropagation()}
           >
+            {selectedIsBirthday && <ConfettiBurst />}
             <button
               onClick={() => setSelectedAnggota(null)}
               aria-label="Tutup detail anggota"
-              className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full bg-white/5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+              className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-white/5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
             >
               ✕
             </button>
 
-            <div className="mx-auto h-28 w-28 sm:h-32 sm:w-32 overflow-hidden rounded-2xl border-2 border-white/15 bg-[#1C1C22] shadow-xl">
-              <img
-                src={selectedAnggota.photo}
-                alt={selectedAnggota.name}
-                width={128}
-                height={128}
-                className="h-full w-full object-cover"
-              />
-            </div>
-
-            <h3 className="mt-4 text-lg sm:text-xl font-bold text-white">
-              {selectedAnggota.name}
-            </h3>
-            <p className="mt-1 text-xs sm:text-sm text-zinc-400">
-              {selectedAnggota.nickname
-                ? `"${selectedAnggota.nickname.replace(/&quot;/g, '').trim()}"`
-                : selectedAnggota.name}
-            </p>
-
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {selectedAnggota.prodi && (
-                <span className="inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300">
-                  🎓 {selectedAnggota.prodi}
-                </span>
-              )}
-              {selectedAnggota.nim && selectedAnggota.nim !== '-' && (
-                <span className="inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-mono text-zinc-300">
-                  🎫 NIM: {selectedAnggota.nim}
-                </span>
-              )}
-              {selectedAnggota.birthday && (
-                <span className="inline-flex rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
-                  🎂 {formatTanggalIndo(selectedAnggota.birthday)}
-                </span>
-              )}
-              {selectedAnggota.instagram && (
-                <a
-                  href={`https://instagram.com/${selectedAnggota.instagram.replace(/^@/, '')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center rounded-full border border-pink-500/30 bg-pink-500/10 px-3 py-1 text-xs font-semibold text-pink-300 transition hover:bg-pink-500/20"
-                >
-                  ◎ @{selectedAnggota.instagram.replace(/^@/, '')}
-                </a>
-              )}
-            </div>
-
-            {selectedAnggota.quote && (
-              <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-xs sm:text-sm italic text-zinc-200 leading-relaxed">
-                &ldquo;{selectedAnggota.quote}&rdquo;
+            {selectedIsBirthday && (
+              <div className="relative z-[1] mb-4 rounded-xl border border-amber-400/40 bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 px-3 py-2.5">
+                <p className="text-sm font-black text-amber-300">🎉 Selamat Ulang Tahun, {selectedAnggota.name}! 🎂</p>
+                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200/80">Semoga sehat &amp; sukses selalu</p>
               </div>
             )}
+
+            <div className="relative z-[1]">
+              <div className={`mx-auto h-28 w-28 sm:h-32 sm:w-32 overflow-hidden rounded-2xl border-2 bg-[#1C1C22] shadow-xl ${selectedIsBirthday ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-white/15'}`}>
+                <img
+                  src={selectedAnggota.photo}
+                  alt={selectedAnggota.name}
+                  width={128}
+                  height={128}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+
+              <h3 className="mt-4 text-lg sm:text-xl font-bold text-white">
+                {selectedAnggota.name}
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm text-zinc-400">
+                {selectedAnggota.nickname
+                  ? `"${selectedAnggota.nickname.replace(/&quot;/g, '').trim()}"`
+                  : selectedAnggota.name}
+              </p>
+
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {selectedAnggota.prodi && (
+                  <span className="inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300">
+                    🎓 {selectedAnggota.prodi}
+                  </span>
+                )}
+                {selectedAnggota.nim && selectedAnggota.nim !== '-' && (
+                  <span className="inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-mono text-zinc-300">
+                    🎫 NIM: {selectedAnggota.nim}
+                  </span>
+                )}
+                {selectedAnggota.birthday && (
+                  <span className="inline-flex rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
+                    🎂 {formatTanggalIndo(selectedAnggota.birthday)}
+                  </span>
+                )}
+                {selectedAnggota.instagram && (
+                  <a
+                    href={`https://instagram.com/${selectedAnggota.instagram.replace(/^@/, '')}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center rounded-full border border-pink-500/30 bg-pink-500/10 px-3 py-1 text-xs font-semibold text-pink-300 transition hover:bg-pink-500/20"
+                  >
+                    ◎ @{selectedAnggota.instagram.replace(/^@/, '')}
+                  </a>
+                )}
+              </div>
+
+              {selectedAnggota.quote && (
+                <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-xs sm:text-sm italic text-zinc-200 leading-relaxed">
+                  &ldquo;{selectedAnggota.quote}&rdquo;
+                </div>
+              )}
+            </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

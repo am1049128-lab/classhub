@@ -239,31 +239,31 @@ function statusText(item) {
   return `Mulai ${formatDuration(item.untilStart)} lagi`;
 }
 
-function ClassRow({ item, isDark, isNext }) {
+function ClassRow({ item, isNext }) {
   const stateStyles = {
     ongoing: {
-      card: 'border-emerald-500/45 bg-emerald-500/[0.08] shadow-lg shadow-emerald-500/10',
-      time: 'text-emerald-300',
-      dot: 'bg-emerald-400',
-      pill: 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300',
+      card: 'border-[var(--accent)] bg-[var(--surface)]',
+      time: 'text-[var(--accent)]',
+      dot: 'bg-[var(--accent)]',
+      pill: 'border-[var(--accent)] bg-[var(--card)] text-[var(--accent)]',
     },
     upcoming: {
-      card: 'border-white/[0.08] bg-[#18181D] hover:border-white/20',
-      time: 'text-zinc-200',
-      dot: 'bg-indigo-400',
-      pill: 'border-indigo-500/30 bg-indigo-500/15 text-indigo-300',
+      card: 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]',
+      time: 'text-[var(--text)]',
+      dot: 'bg-[var(--text)]',
+      pill: 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]',
     },
     done: {
-      card: 'border-white/5 bg-[#111115]',
-      time: 'text-zinc-500',
-      dot: 'bg-zinc-500',
-      pill: 'border-white/10 bg-white/5 text-zinc-400',
+      card: 'border-[var(--border)] bg-[var(--surface)]',
+      time: 'text-[var(--muted)]',
+      dot: 'bg-[var(--muted)]',
+      pill: 'border-[var(--border)] bg-[var(--card)] text-[var(--muted)]',
     },
     unknown: {
-      card: 'border-amber-500/25 bg-amber-500/5',
-      time: 'text-amber-400',
-      dot: 'bg-amber-400',
-      pill: 'border-amber-500/30 bg-amber-500/10 text-amber-400',
+      card: 'border-[var(--border)] bg-[var(--surface)]',
+      time: 'text-[var(--accent)]',
+      dot: 'bg-[var(--accent)]',
+      pill: 'border-[var(--border)] bg-[var(--card)] text-[var(--accent)]',
     },
   };
 
@@ -272,23 +272,21 @@ function ClassRow({ item, isDark, isNext }) {
 
   return (
     <li
-      className={`relative flex gap-3 rounded-2xl border p-3.5 transition-all ${style.card} ${
-        item.state === 'done' ? 'opacity-70' : ''
+      className={`relative flex gap-3.5 rounded-2xl border p-4 transition-colors ${style.card} ${
+        item.state === 'done' ? 'opacity-65' : ''
       }`}
     >
       {/* Blok waktu */}
       <div className="flex w-14 shrink-0 flex-col items-center pt-0.5">
-        <span className={`font-mono text-xs font-black tabular-nums ${style.time}`}>
+        <span className={`font-mono-tech text-xs font-bold tabular-nums ${style.time}`}>
           {item._range ? item._range.startLabel : '--:--'}
         </span>
         <span
           className={`my-1 h-6 w-px ${
-            item.state === 'ongoing'
-              ? 'bg-emerald-400/60'
-              : 'bg-white/15'
+            item.state === 'ongoing' ? 'bg-[var(--accent)]' : 'bg-[var(--border)]'
           }`}
         />
-        <span className="font-mono text-[10px] font-semibold tabular-nums text-[#6E6E77]">
+        <span className="font-mono-tech text-[10px] font-medium tabular-nums text-[var(--muted)]">
           {item._range ? item._range.endLabel : '--:--'}
         </span>
       </div>
@@ -296,25 +294,25 @@ function ClassRow({ item, isDark, isNext }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold text-white leading-snug">
+            <h3 className="truncate text-sm font-bold text-[var(--text)] leading-snug">
               {item.mapel || 'Mata kuliah'}
             </h3>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-[#9E9EA9]">
-              {[item.ruangan, prodiLabel].filter(Boolean).join(' • ')}
+            <p className="mt-0.5 truncate text-xs font-medium text-[var(--muted)]">
+              {[item.ruangan, prodiLabel].filter(Boolean).join(' · ')}
             </p>
             {item.guru && (
-              <p className="mt-0.5 truncate text-[11px] text-[#6E6E77]">👨‍🏫 {item.guru}</p>
+              <p className="mt-0.5 truncate text-[11px] text-[var(--muted)]">👨‍🏫 {item.guru}</p>
             )}
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1">
             {isNext && (
-              <span className="rounded-full border border-indigo-400/30 bg-indigo-500/15 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-indigo-300">
+              <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[var(--text)]">
                 Berikutnya
               </span>
             )}
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-bold ${style.pill}`}
+              className={`font-mono-tech inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${style.pill}`}
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${style.dot} ${
@@ -327,21 +325,17 @@ function ClassRow({ item, isDark, isNext }) {
         </div>
 
         {item.state === 'ongoing' && (
-          <div className="mt-2.5">
-            <div
-              className={`h-1.5 w-full overflow-hidden rounded-full ${
-                isDark ? 'bg-emerald-500/10' : 'bg-emerald-500/15'
-              }`}
-            >
+          <div className="mt-3">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--border)]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-400 transition-[width] duration-1000 ease-linear"
+                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-1000 ease-linear"
                 style={{ width: `${item.progress}%` }}
               />
             </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] font-semibold text-emerald-400">
+            <div className="font-mono-tech mt-1.5 flex items-center justify-between text-[10px] font-semibold text-[var(--accent)]">
               <span>Berlangsung sekarang</span>
               <span>
-                {Math.round(item.progress)}% • sisa {formatDuration(item.remaining)}
+                {Math.round(item.progress)}% · sisa {formatDuration(item.remaining)}
               </span>
             </div>
           </div>
@@ -451,54 +445,43 @@ export default function JadwalHariIniLive({
 
   return (
     <section
-      className="card-amoled relative overflow-hidden"
+      className="editorial-card overflow-hidden"
       aria-labelledby="jadwal-live-title"
     >
-      {/* Header live clock */}
-      <div className="relative overflow-hidden border-b border-white/[0.08] bg-gradient-to-br from-[#191928] via-[#141418] to-[#0D0D12] px-5 py-5 sm:px-7">
-        <div
-          aria-hidden="true"
-          className="absolute -right-12 -top-14 h-44 w-44 rounded-full bg-indigo-500/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute -bottom-16 left-1/3 h-36 w-36 rounded-full bg-purple-500/20 blur-3xl"
-        />
-
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Header live clock (Editorial Solid Surface) */}
+      <div className="border-b border-[var(--border)] bg-[var(--surface)] px-5 py-5 sm:px-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                </span>
+              <span className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[var(--text)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
                 Live WIB
               </span>
-              <span className="rounded-full border border-indigo-400/30 bg-indigo-500/15 px-2.5 py-1 text-[10px] font-bold text-indigo-200">
-                {filterActive ? `🎓 ${activeProdi}` : '🌟 Semua Prodi'}
+              <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)]">
+                {filterActive ? `🎓 ${activeProdi}` : 'Semua Prodi'}
               </span>
+              <span className="sticker-note text-base">sampai per menit!</span>
             </div>
 
             <h2
               id="jadwal-live-title"
-              className="mt-3 text-xl font-black tracking-tight text-white sm:text-2xl"
+              className="mt-2.5 text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl"
             >
-              📅 Jadwal Kuliah Hari Ini
+              Jadwal Kuliah Hari Ini
             </h2>
-            <p className="mt-1 text-xs font-medium capitalize text-indigo-200/80 sm:text-sm">
+            <p className="mt-0.5 text-xs font-medium capitalize text-[var(--muted)] sm:text-sm">
               {wib.dateLabel}
             </p>
           </div>
 
           <div className="shrink-0 text-left sm:text-right">
             <p
-              className="font-mono text-3xl font-black tabular-nums tracking-tight text-white sm:text-4xl"
+              className="font-mono-tech text-3xl font-bold tabular-nums tracking-tight text-[var(--text)] sm:text-4xl"
               aria-live="off"
             >
               {wib.clock}
             </p>
-            <p className="mt-0.5 text-[10px] font-bold uppercase tracking-widest text-indigo-300/80">
+            <p className="font-mono-tech mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-[var(--muted)]">
               Waktu Indonesia Barat
             </p>
           </div>
@@ -507,26 +490,15 @@ export default function JadwalHariIniLive({
 
       <div className="space-y-4 p-4 sm:p-6">
         {filterActive && (
-          <div
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] font-semibold ${
-              isDark
-                ? 'border-indigo-500/20 bg-indigo-500/5 text-indigo-300'
-                : 'border-indigo-200 bg-indigo-50 text-indigo-700'
-            }`}
-          >
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs font-medium text-[var(--text)]">
             <span>
-              🎓 Menampilkan jadwal untuk <strong>{activeProdi}</strong> (+ mata kuliah semua
-              prodi)
+              Menampilkan jadwal untuk <strong>{activeProdi}</strong> (+ mata kuliah semua prodi)
             </span>
             {setSelectedProdi && (
               <button
                 type="button"
                 onClick={() => setSelectedProdi('Semua')}
-                className={`rounded-lg border px-2 py-1 text-[10px] font-bold transition hover:opacity-80 ${
-                  isDark
-                    ? 'border-indigo-400/40 text-indigo-200'
-                    : 'border-indigo-300 text-indigo-700'
-                }`}
+                className="rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
               >
                 Tampilkan Semua Prodi
               </button>
@@ -535,28 +507,26 @@ export default function JadwalHariIniLive({
         )}
 
         {enrichedClasses.length === 0 ? (
-          <div
-            className="rounded-2xl border border-dashed border-white/10 bg-[#18181D]/60 p-6 text-center"
-          >
-            <span className="text-4xl">{todayName === 'Minggu' ? '🌴' : '☕'}</span>
-            <p className="mt-2 text-sm font-bold text-white">
+          <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-6 text-center">
+            <span className="text-3xl">{todayName === 'Minggu' ? '🌴' : '☕'}</span>
+            <p className="mt-2 text-sm font-bold text-[var(--text)]">
               {todayName === 'Minggu'
                 ? 'Hari Minggu — waktu istirahat!'
                 : 'Tidak ada kuliah hari ini'}
             </p>
-            <p className="mt-1 text-xs text-[#9E9EA9]">
+            <p className="mt-1 text-xs text-[var(--muted)]">
               {filterActive && hasClassesTodayAnyProdi
                 ? `Tidak ada jadwal untuk ${activeProdi} hari ini, tetapi ada kelas untuk prodi lain.`
                 : filterActive
                   ? `Belum ada jadwal ${activeProdi} untuk hari ini.`
-                  : 'Manfaatkan waktu luang untuk belajar mandiri atau mengerjakan tugas. 📚'}
+                  : 'Manfaatkan waktu luang untuk belajar mandiri atau mengerjakan tugas.'}
             </p>
 
             {filterActive && hasClassesTodayAnyProdi && setSelectedProdi && (
               <button
                 type="button"
                 onClick={() => setSelectedProdi('Semua')}
-                className="mt-3 rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-[11px] font-bold text-indigo-300 transition hover:bg-indigo-500/20"
+                className="mt-3 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
               >
                 Lihat jadwal semua prodi
               </button>
@@ -565,19 +535,19 @@ export default function JadwalHariIniLive({
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] font-bold text-gray-400">
-                {enrichedClasses.length} sesi kuliah • {doneCount} selesai
+              <p className="font-mono-tech text-[11px] font-semibold text-[var(--muted)]">
+                {enrichedClasses.length} sesi · {doneCount} selesai
                 {nextClass && nextClass._range
-                  ? ` • berikutnya ${nextClass._range.startLabel}`
+                  ? ` · berikutnya ${nextClass._range.startLabel}`
                   : ongoingClass
-                    ? ' • sedang berlangsung'
+                    ? ' · sedang berlangsung'
                     : ''}
               </p>
               {setActivePage && (
                 <button
                   type="button"
                   onClick={() => setActivePage('jadwal')}
-                  className="text-[11px] font-bold text-indigo-400 transition hover:text-indigo-300"
+                  className="text-xs font-bold text-[var(--accent)] transition-opacity hover:opacity-80"
                 >
                   Jadwal lengkap →
                 </button>
@@ -589,7 +559,6 @@ export default function JadwalHariIniLive({
                 <ClassRow
                   key={item._key}
                   item={item}
-                  isDark={isDark}
                   isNext={item._key === nextClassKey}
                 />
               ))}
@@ -599,26 +568,24 @@ export default function JadwalHariIniLive({
 
         {/* Preview hari kuliah berikutnya saat hari ini kosong */}
         {enrichedClasses.length === 0 && nextStudyDay && (
-          <div
-            className="rounded-2xl border border-white/[0.08] bg-[#18181D] p-3.5"
-          >
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[10px] font-black uppercase tracking-wider text-indigo-400">
+              <p className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
                 Jadwal berikutnya
               </p>
-              <span className="text-[10px] font-bold text-[#9E9EA9]">
+              <span className="font-mono-tech text-[10px] font-semibold text-[var(--muted)]">
                 {nextDayLabel}
-                {nextStudyDay.offset === 1 ? '' : ` • ${nextStudyDay.offset} hari lagi`}
+                {nextStudyDay.offset === 1 ? '' : ` · ${nextStudyDay.offset} hari lagi`}
               </span>
             </div>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="mt-2.5 space-y-1.5 divide-y divide-[var(--border)]">
               {nextStudyDay.items.slice(0, 3).map((item) => (
                 <li
                   key={item._key}
-                  className="flex items-center justify-between gap-3 text-[11px] text-white"
+                  className="flex items-center justify-between gap-3 pt-1.5 first:pt-0 text-xs text-[var(--text)]"
                 >
                   <span className="min-w-0 truncate font-semibold">{item.mapel}</span>
-                  <span className="shrink-0 font-mono font-bold text-indigo-400">
+                  <span className="font-mono-tech shrink-0 text-[11px] font-semibold text-[var(--muted)]">
                     {item._range
                       ? `${item._range.startLabel}–${item._range.endLabel}`
                       : item.jam || '—'}
@@ -627,7 +594,7 @@ export default function JadwalHariIniLive({
               ))}
             </ul>
             {nextStudyDay.items.length > 3 && (
-              <p className="mt-1.5 text-[10px] text-gray-500">
+              <p className="font-mono-tech mt-2 text-[10px] text-[var(--muted)]">
                 +{nextStudyDay.items.length - 3} mata kuliah lainnya
               </p>
             )}

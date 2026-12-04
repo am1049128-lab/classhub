@@ -82,8 +82,8 @@ function ConfettiBurst() {
 
 function OrgNode({ item }) {
   return (
-    <div className="group rounded-2xl border border-white/10 bg-[#16161C] p-3.5 sm:p-4 text-center transition-all duration-200 hover:border-white/25 hover:-translate-y-1">
-      <div className="mx-auto mb-3 h-14 w-14 sm:h-16 sm:w-16 overflow-hidden rounded-full border-2 border-white/20 bg-[#1C1C22] shadow-lg">
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-center transition-colors hover:border-[var(--muted)]">
+      <div className="mx-auto mb-3 h-14 w-14 sm:h-16 sm:w-16 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--card)]">
         <img
           src={item.photo}
           alt={item.name}
@@ -91,17 +91,17 @@ function OrgNode({ item }) {
           height={64}
           loading="lazy"
           decoding="async"
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          className="h-full w-full object-cover"
           onError={event => {
             event.currentTarget.onerror = null;
             event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name)}`;
           }}
         />
       </div>
-      <span className="inline-flex max-w-full rounded-full bg-white text-black px-2.5 py-0.5 text-[10px] font-bold shadow-md">
+      <span className="font-mono-tech inline-flex max-w-full rounded-full bg-[var(--btn-bg)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--btn-text)]">
         {item.role}
       </span>
-      <p className="mt-2 break-words text-xs sm:text-sm font-bold text-white leading-tight">{item.name}</p>
+      <p className="mt-2 break-words text-xs font-bold leading-tight text-[var(--text)] sm:text-sm">{item.name}</p>
     </div>
   );
 }
@@ -115,16 +115,20 @@ function StructureTree({ struktur }) {
       <div className="grid grid-cols-1 gap-3 sm:mx-auto sm:max-w-lg sm:grid-cols-2 sm:gap-5">
         {leaders.map(item => <OrgNode key={item.id} item={item} />)}
       </div>
-      <div className="relative mx-auto my-4 hidden h-8 max-w-lg sm:block" aria-hidden="true">
-        <div className="absolute left-1/4 right-1/4 top-0 h-px bg-gradient-to-r from-white/10 via-white/40 to-white/10" />
-        <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-white/30" />
-        <div className="absolute left-1/4 top-0 h-8 w-px bg-white/20" />
-        <div className="absolute right-1/4 top-0 h-8 w-px bg-white/20" />
-      </div>
-      <div className="mx-auto my-4 h-5 w-px bg-gradient-to-b from-white/40 to-white/10 sm:hidden" aria-hidden="true" />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-4 sm:gap-4">
-        {executors.map(item => <OrgNode key={item.id} item={item} />)}
-      </div>
+      {executors.length > 0 && (
+        <>
+          <div className="relative mx-auto my-4 hidden h-8 max-w-lg sm:block" aria-hidden="true">
+            <div className="absolute left-1/4 right-1/4 top-0 h-px bg-gradient-to-r from-white/10 via-white/40 to-white/10" />
+            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-white/30" />
+            <div className="absolute left-1/4 top-0 h-8 w-px bg-white/20" />
+            <div className="absolute right-1/4 top-0 h-8 w-px bg-white/20" />
+          </div>
+          <div className="mx-auto my-4 h-5 w-px bg-gradient-to-b from-white/40 to-white/10 sm:hidden" aria-hidden="true" />
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-4 sm:gap-4">
+            {executors.map(item => <OrgNode key={item.id} item={item} />)}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -186,43 +190,44 @@ export default function Anggota({
   const formatTanggalIndo = value => formatBirthdayIndo(value);
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-5xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
       {/* Header Direktori */}
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
               MAHASISWA & SIVITAS
             </span>
-            <span className="text-xs text-zinc-500">•</span>
-            <span className="text-xs text-zinc-400 font-medium">
-              {anggotaList.length} Total Anggota Terdaftar
+            <span className="font-mono-tech text-xs text-[var(--muted)]">
+              · {anggotaList.length} Terdaftar
             </span>
+            <span className="sticker-note text-base">kenalan yuk!</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Direktori Anggota Per Prodi
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
+            Direktori Anggota Per Prodi<span className="text-[var(--accent)]">.</span>
           </h1>
-          <p className="mt-1 max-w-2xl text-xs sm:text-sm text-zinc-400">
+          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--muted)] sm:text-sm">
             Temukan dan kenali seluruh mahasiswa di setiap Program Studi Fakultas Teknologi Informasi dan Aktuaria.
           </p>
         </div>
       </div>
 
       {/* Filter Mood Chips & Search Capsule */}
-      <div className="rounded-[22px] border border-white/[0.08] bg-[#141418] p-3.5 sm:p-4.5">
+      <div className="editorial-card p-3.5 sm:p-4">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          {/* Mood Chips Prodi */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+          {/* Prodi Filter Pills */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 no-scrollbar">
             <button
               type="button"
               onClick={() => setSelectedProdi?.('Semua')}
-              className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-all duration-200 active:scale-95 ${
+              className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                 activeProdi === 'Semua'
-                  ? 'bg-white text-black shadow-md'
-                  : 'bg-[#18181D] text-zinc-400 border border-white/5 hover:border-white/15 hover:text-white'
+                  ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
+                  : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]'
               }`}
             >
-              🌟 Semua Prodi ({anggotaList.length})
+              Semua Prodi ({anggotaList.length})
             </button>
             {prodiList.map(prodi => {
               const count = anggotaList.filter(item => item.prodi?.toLowerCase() === prodi.toLowerCase()).length;
@@ -232,16 +237,16 @@ export default function Anggota({
                   key={prodi}
                   type="button"
                   onClick={() => setSelectedProdi?.(prodi)}
-                  className={`flex whitespace-nowrap items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all duration-200 active:scale-95 ${
+                  className={`flex whitespace-nowrap items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                     isActive
-                      ? 'bg-white text-black shadow-md'
-                      : 'bg-[#18181D] text-zinc-400 border border-white/5 hover:border-white/15 hover:text-white'
+                      ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
+                      : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]'
                   }`}
                 >
-                  <span>🎓 {prodi}</span>
+                  <span>{prodi}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                      isActive ? 'bg-black/10 text-black' : 'bg-white/10 text-zinc-300'
+                    className={`font-mono-tech rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                      isActive ? 'opacity-80' : 'bg-[var(--card)] text-[var(--text)]'
                     }`}
                   >
                     {count}
@@ -252,19 +257,19 @@ export default function Anggota({
           </div>
 
           {/* Search Input Capsule */}
-          <div className="flex items-center gap-2.5 rounded-full border border-white/10 bg-[#18181D] px-4 py-2 text-xs transition-colors focus-within:border-white/30">
-            <span className="text-zinc-400 text-sm">🔍</span>
+          <div className="flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs transition-colors focus-within:border-[var(--muted)]">
+            <span className="text-sm text-[var(--muted)]">🔍</span>
             <input
               value={search}
               onChange={event => setSearch(event.target.value)}
               placeholder="Cari anggota, NIM, panggilan..."
-              className="w-full bg-transparent text-white placeholder-zinc-500 outline-none sm:w-64"
+              className="w-full bg-transparent text-[var(--text)] placeholder-[var(--muted)] outline-none sm:w-64"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="text-zinc-500 hover:text-white text-xs"
+                className="text-xs text-[var(--muted)] hover:text-[var(--text)]"
               >
                 ✕
               </button>
@@ -273,58 +278,58 @@ export default function Anggota({
         </div>
       </div>
 
-      {/* Grid Tracklist & Artist Cards */}
+      {/* Grid Cards */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="flex items-center gap-2 text-base sm:text-lg font-bold text-white">
+          <h2 className="flex items-center gap-2 text-base font-extrabold text-[var(--text)] sm:text-lg">
             <span>Daftar Mahasiswa:</span>
-            <span className="text-zinc-300 font-semibold">{activeProdi}</span>
+            <span className="font-semibold text-[var(--accent)]">{activeProdi}</span>
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             {birthdayCount > 0 && (
-              <span className="shrink-0 animate-pulse rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-300">
+              <span className="font-mono-tech shrink-0 rounded-full border border-[var(--accent)] bg-[var(--surface)] px-3 py-0.5 text-xs font-bold text-[var(--accent)]">
                 🎂 {birthdayCount} ultah hari ini
               </span>
             )}
-            <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-xs font-semibold text-zinc-300">
+            <span className="font-mono-tech shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-0.5 text-xs font-semibold text-[var(--muted)]">
               {filtered.length} mahasiswa
             </span>
           </div>
         </div>
 
         {filtered.length === 0 ? (
-          <div className="rounded-[24px] border border-white/[0.08] bg-[#141418] p-12 text-center text-zinc-400">
+          <div className="editorial-card p-12 text-center text-[var(--muted)]">
             <span className="mb-3 block text-4xl">🔍</span>
-            <p className="font-bold text-white">Tidak ada mahasiswa ditemukan</p>
-            <p className="mt-1 text-xs text-zinc-500">Coba ubah kata kunci pencarian atau ganti filter Program Studi.</p>
+            <p className="font-bold text-[var(--text)]">Tidak ada mahasiswa ditemukan</p>
+            <p className="mt-1 text-xs">Coba ubah kata kunci pencarian atau ganti filter Program Studi.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             {filtered.map(member => {
               const birthdayToday = isBirthdayToday(member.birthday);
               return (
               <div
                 key={member.id}
                 onClick={() => setSelectedAnggota(member)}
-                className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-[22px] border p-4 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl active:scale-95 ${
+                className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-colors ${
                   birthdayToday
-                    ? 'birthday-card border-amber-400/70 bg-[#181611] ring-2 ring-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.35)]'
-                    : 'border-white/[0.08] bg-[#141418] hover:border-white/20'
+                    ? 'birthday-card border-[var(--accent)] bg-[var(--surface)]'
+                    : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
                 }`}
               >
                 {birthdayToday && <BirthdaySparks />}
                 <div className="relative z-[1]">
                   {/* Avatar & Badges */}
-                  <div className="flex items-start gap-3.5 mb-3">
-                    <div className={`relative h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden rounded-2xl border-2 bg-[#1C1C22] ${birthdayToday ? 'border-amber-400' : 'border-white/10'}`}>
+                  <div className="mb-3 flex items-start gap-3">
+                    <div className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border bg-[var(--surface)] ${birthdayToday ? 'border-[var(--accent)]' : 'border-[var(--border)]'}`}>
                       <img
                         src={member.photo}
                         alt={member.name}
-                        width={64}
-                        height={64}
+                        width={56}
+                        height={56}
                         loading="lazy"
                         decoding="async"
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="h-full w-full object-cover"
                         onError={event => {
                           event.currentTarget.onerror = null;
                           event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member.name)}`;
@@ -333,38 +338,38 @@ export default function Anggota({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="inline-block rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300 truncate max-w-full">
+                        <span className="font-mono-tech inline-block max-w-full truncate rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
                           {member.prodi || 'FTIA'}
                         </span>
                         {birthdayToday && (
-                          <span className="inline-block rounded-full border border-amber-300/60 bg-gradient-to-r from-amber-400 to-yellow-500 px-2 py-0.5 text-[9px] font-black text-slate-900">
+                          <span className="font-mono-tech inline-block rounded-full bg-[var(--accent)] px-2 py-0.5 text-[9px] font-bold text-white">
                             🎂 ULTAH
                           </span>
                         )}
                       </div>
-                      <h3 className="mt-1 line-clamp-1 text-sm font-bold text-white group-hover:text-zinc-200">
+                      <h3 className="mt-1 line-clamp-1 text-sm font-bold text-[var(--text)]">
                         {member.name}
                       </h3>
-                      <p className="text-[11px] font-medium text-zinc-400">
+                      <p className="text-[11px] font-medium text-[var(--muted)]">
                         &quot;{member.nickname || member.name.split(' ')[0]}&quot;
                       </p>
                       {member.nim && member.nim !== '-' && (
-                        <p className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                        <p className="font-mono-tech mt-0.5 text-[10px] text-[var(--muted)]">
                           NIM: {member.nim}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  {/* Lyrics-style quote box */}
-                  <div className="min-h-[56px] rounded-[14px] border border-white/5 bg-white/[0.03] p-2.5 text-xs italic text-zinc-300 leading-relaxed break-words line-clamp-3">
+                  {/* Quote box */}
+                  <div className="min-h-[56px] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs italic leading-relaxed text-[var(--text)] break-words line-clamp-3">
                     &ldquo;{member.quote || 'Fokus pada proses, hasil akan mengikuti alurnya.'}&rdquo;
                   </div>
                 </div>
 
-                <div className="relative z-[1] mt-3.5 flex items-center justify-between border-t border-white/5 pt-2 text-[11px] text-zinc-500">
+                <div className="relative z-[1] mt-3.5 flex items-center justify-between border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--muted)]">
                   <span>Klik untuk detail</span>
-                  <span className="text-zinc-400 font-bold group-hover:translate-x-0.5 transition-transform">→</span>
+                  <span className="font-bold text-[var(--text)]">→</span>
                 </div>
               </div>
               );
@@ -374,36 +379,36 @@ export default function Anggota({
       </section>
 
       {/* Section Struktur Pengurus Kelas */}
-      <section className="rounded-[24px] border border-white/[0.08] bg-[#141418] p-5 sm:p-8">
-        <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-lg sm:text-xl font-bold text-white">
-              <span>🏛️</span> Struktur Pengurus Kelas
-            </h2>
-            <p className="mt-1 text-xs text-zinc-400">
-              Ketua, Wakil Ketua, dan Jajaran Pengurus Angkatan FTIA
-            </p>
+      <section className="border-t border-[var(--border)] pt-10">
+        <div className="editorial-card p-5 sm:p-8">
+          <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[var(--text)] sm:text-xl">
+                🏛️ Struktur Pengurus Kelas
+              </h2>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                Ketua Kelas dan Wakil Ketua Kelas
+              </p>
+            </div>
+            <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--text)]">
+              {struktur.length} Pengurus
+            </span>
           </div>
-          <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-zinc-300">
-            {struktur.length} Pengurus
-          </span>
+          <StructureTree struktur={struktur} />
         </div>
-        <StructureTree struktur={struktur} />
       </section>
 
-      {/* Modal Detail Anggota (Music Card Lyrics Style) */}
+      {/* Modal Detail Anggota */}
       {selectedAnggota && (() => {
         const selectedIsBirthday = isBirthdayToday(selectedAnggota.birthday);
         return (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           onClick={() => setSelectedAnggota(null)}
         >
           <div
-            className={`relative w-full max-w-md overflow-hidden rounded-[26px] border bg-[#141418] p-6 sm:p-8 text-center text-white shadow-2xl ${
-              selectedIsBirthday
-                ? 'border-amber-400/60 ring-2 ring-amber-400/60 shadow-[0_0_35px_rgba(251,191,36,0.35)]'
-                : 'border-white/15'
+            className={`editorial-card relative w-full max-w-md overflow-hidden p-6 sm:p-8 text-center ${
+              selectedIsBirthday ? 'border-[var(--accent)]' : ''
             }`}
             onClick={event => event.stopPropagation()}
           >
@@ -411,20 +416,20 @@ export default function Anggota({
             <button
               onClick={() => setSelectedAnggota(null)}
               aria-label="Tutup detail anggota"
-              className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-white/5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+              className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-[var(--surface)] text-[var(--muted)] transition-colors hover:text-[var(--text)]"
             >
               ✕
             </button>
 
             {selectedIsBirthday && (
-              <div className="relative z-[1] mb-4 rounded-xl border border-amber-400/40 bg-gradient-to-r from-amber-500/25 via-yellow-500/20 to-amber-500/25 px-3 py-2.5">
-                <p className="text-sm font-black text-amber-300">🎉 Selamat Ulang Tahun, {selectedAnggota.name}! 🎂</p>
-                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200/80">Semoga sehat &amp; sukses selalu</p>
+              <div className="relative z-[1] mb-4 rounded-xl border border-[var(--accent)] bg-[var(--surface)] px-3 py-2.5">
+                <p className="text-sm font-extrabold text-[var(--accent)]">🎉 Selamat Ulang Tahun, {selectedAnggota.name}! 🎂</p>
+                <p className="font-mono-tech mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Semoga sehat &amp; sukses selalu</p>
               </div>
             )}
 
             <div className="relative z-[1]">
-              <div className={`mx-auto h-28 w-28 sm:h-32 sm:w-32 overflow-hidden rounded-2xl border-2 bg-[#1C1C22] shadow-xl ${selectedIsBirthday ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-white/15'}`}>
+              <div className={`mx-auto h-28 w-28 sm:h-32 sm:w-32 overflow-hidden rounded-2xl border bg-[var(--surface)] ${selectedIsBirthday ? 'border-[var(--accent)]' : 'border-[var(--border)]'}`}>
                 <img
                   src={selectedAnggota.photo}
                   alt={selectedAnggota.name}
@@ -434,10 +439,10 @@ export default function Anggota({
                 />
               </div>
 
-              <h3 className="mt-4 text-lg sm:text-xl font-bold text-white">
+              <h3 className="mt-4 text-lg font-extrabold text-[var(--text)] sm:text-xl">
                 {selectedAnggota.name}
               </h3>
-              <p className="mt-1 text-xs sm:text-sm text-zinc-400">
+              <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">
                 {selectedAnggota.nickname
                   ? `"${selectedAnggota.nickname.replace(/&quot;/g, '').trim()}"`
                   : selectedAnggota.name}
@@ -445,17 +450,17 @@ export default function Anggota({
 
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 {selectedAnggota.prodi && (
-                  <span className="inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300">
+                  <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--text)]">
                     🎓 {selectedAnggota.prodi}
                   </span>
                 )}
                 {selectedAnggota.nim && selectedAnggota.nim !== '-' && (
-                  <span className="inline-flex rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-mono text-zinc-300">
+                  <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--text)]">
                     🎫 NIM: {selectedAnggota.nim}
                   </span>
                 )}
                 {selectedAnggota.birthday && (
-                  <span className="inline-flex rounded-full border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs text-amber-300">
+                  <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--accent)]">
                     🎂 {formatTanggalIndo(selectedAnggota.birthday)}
                   </span>
                 )}
@@ -464,7 +469,7 @@ export default function Anggota({
                     href={`https://instagram.com/${selectedAnggota.instagram.replace(/^@/, '')}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center rounded-full border border-pink-500/30 bg-pink-500/10 px-3 py-1 text-xs font-semibold text-pink-300 transition hover:bg-pink-500/20"
+                    className="font-mono-tech inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
                   >
                     ◎ @{selectedAnggota.instagram.replace(/^@/, '')}
                   </a>
@@ -472,7 +477,7 @@ export default function Anggota({
               </div>
 
               {selectedAnggota.quote && (
-                <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-xs sm:text-sm italic text-zinc-200 leading-relaxed">
+                <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs italic leading-relaxed text-[var(--text)] sm:text-sm">
                   &ldquo;{selectedAnggota.quote}&rdquo;
                 </div>
               )}

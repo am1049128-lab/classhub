@@ -16,20 +16,12 @@ export const initialProdi = [
 
 export const pengurus = [
   { id: 'ketua', role: "Ketua Kelas", name: "Jay", level: 1, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=rizky" },
-  { id: 'wakil', role: "Wakil Ketua", name: "Maulana", level: 1, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=salsa" },
-  { id: 'sekretaris-1', role: "Sekretaris I", name: "Nina", level: 2, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=naufal" },
-  { id: 'sekretaris-2', role: "Sekretaris II", name: "Nina Lagi", level: 2, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=keisha" },
-  { id: 'bendahara-1', role: "Bendahara I", name: "Ahmad", level: 2, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=daffa" },
-  { id: 'bendahara-2', role: "Bendahara II", name: "Ahmad", level: 2, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=aulia" },
+  { id: 'wakil', role: "Wakil Ketua Kelas", name: "Maulana", level: 1, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=salsa" },
 ];
 
 export const strukturJabatan = [
   { id: 'ketua', role: 'Ketua Kelas', level: 1 },
-  { id: 'wakil', role: 'Wakil Ketua', level: 1 },
-  { id: 'sekretaris-1', role: 'Sekretaris I', level: 2 },
-  { id: 'sekretaris-2', role: 'Sekretaris II', level: 2 },
-  { id: 'bendahara-1', role: 'Bendahara I', level: 2 },
-  { id: 'bendahara-2', role: 'Bendahara II', level: 2 },
+  { id: 'wakil', role: 'Wakil Ketua Kelas', level: 1 },
 ];
 
 export const defaultStruktur = pengurus;

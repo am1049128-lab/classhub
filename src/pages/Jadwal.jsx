@@ -60,36 +60,36 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
   ));
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
       {/* Header */}
       <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
               AKADEMIK & PERKULIAHAN
             </span>
-            <span className="text-xs text-zinc-500">•</span>
-            <span className="text-xs text-zinc-400 font-medium">Semester Ganjil 2026/2027</span>
+            <span className="font-mono-tech text-xs text-[var(--muted)]">· Semester Ganjil 2026/2027</span>
             {isCloud && (
-              <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+              <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--accent)]">
                 ☁️ Cloud
               </span>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            📅 Jadwal Kuliah
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
+            Jadwal Kuliah<span className="text-[var(--accent)]">.</span>
           </h1>
-          <p className="mt-1 max-w-2xl text-xs sm:text-sm text-zinc-400">
+          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--muted)] sm:text-sm">
             Jadwal perkuliahan mingguan per program studi, ruangan kelas, dan laboratorium Fakultas Teknologi Informasi dan Aktuaria.
           </p>
         </div>
       </div>
 
-      {/* Filter Bar: Hari (Mood Chips) + Dropdown Prodi */}
-      <div className="rounded-[22px] border border-white/[0.08] bg-[#141418] p-3.5 sm:p-4.5">
+      {/* Filter Bar */}
+      <div className="editorial-card p-3.5 sm:p-4">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           {/* Day Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 no-scrollbar">
             {HARI.map(hari => {
               const isActive = activeHari === hari;
               const isToday = hari === hariToday;
@@ -98,18 +98,16 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
                   key={hari}
                   type="button"
                   onClick={() => setActiveHari(hari)}
-                  className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-all duration-200 active:scale-95 ${
+                  className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                     isActive
-                      ? 'bg-white text-black shadow-md'
-                      : 'bg-[#18181D] text-zinc-400 border border-white/5 hover:border-white/15 hover:text-white'
+                      ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
+                      : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]'
                   }`}
                 >
                   <span>{hari}</span>
                   {isToday && (
                     <span
-                      className={`h-2 w-2 rounded-full ${
-                        isActive ? 'bg-emerald-600' : 'bg-emerald-400'
-                      }`}
+                      className="h-2 w-2 rounded-full bg-[var(--accent)]"
                       title="Hari Ini"
                     />
                   )}
@@ -119,12 +117,12 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
           </div>
 
           {/* Prodi Filter Dropdown */}
-          <div className="flex items-center gap-2 text-xs w-full lg:w-auto">
-            <span className="text-zinc-400 font-semibold shrink-0">Filter Prodi:</span>
+          <div className="flex w-full items-center gap-2 text-xs lg:w-auto">
+            <span className="font-mono-tech shrink-0 text-[11px] font-semibold text-[var(--muted)]">Filter Prodi:</span>
             <select
               value={filterProdi}
               onChange={e => setFilterProdi(e.target.value)}
-              className="w-full lg:w-auto rounded-full border border-white/10 bg-[#18181D] px-4 py-2 text-xs text-white outline-none transition focus:border-white/30"
+              className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] outline-none transition-colors focus:border-[var(--muted)] lg:w-auto"
             >
               <option value="Semua">Semua Program Studi</option>
               {prodiList.map(p => (
@@ -139,33 +137,33 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
 
       {/* Main Content Layout */}
       {loading ? (
-        <div className="rounded-[24px] border border-white/[0.08] bg-[#141418] py-16 text-center text-zinc-400 space-y-3">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-          <p className="text-xs font-semibold text-zinc-300">Memuat jadwal kuliah...</p>
+        <div className="editorial-card space-y-3 py-16 text-center text-[var(--muted)]">
+          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" />
+          <p className="text-xs font-semibold text-[var(--text)]">Memuat jadwal kuliah...</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Sesi Perkuliahan (Playlist Track Rows) */}
-          <section className="lg:col-span-2 rounded-[24px] border border-white/[0.08] bg-[#141418] p-5 sm:p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-4">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* Sesi Perkuliahan */}
+          <section className="editorial-card space-y-4 p-5 sm:p-6 lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-4">
               <div>
-                <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                  <span>📚 Mata Kuliah Hari {activeHari}</span>
+                <h2 className="text-base font-extrabold text-[var(--text)] sm:text-lg">
+                  📚 Mata Kuliah Hari {activeHari}
                 </h2>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
                   Daftar sesi perkuliahan aktif untuk hari {activeHari}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-bold text-zinc-300">
-                {listJadwal.length} Sesi Perkuliahan
+              <span className="font-mono-tech shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-bold text-[var(--text)]">
+                {listJadwal.length} Sesi
               </span>
             </div>
 
             {listJadwal.length === 0 ? (
-              <div className="py-14 text-center text-zinc-400">
-                <span className="text-4xl block mb-2">🏖️</span>
-                <p className="font-bold text-white">Tidak ada jadwal kuliah</p>
-                <p className="mt-1 text-xs text-zinc-500">
+              <div className="py-14 text-center text-[var(--muted)]">
+                <span className="mb-2 block text-4xl">🏖️</span>
+                <p className="font-bold text-[var(--text)]">Tidak ada jadwal kuliah</p>
+                <p className="mt-1 text-xs">
                   Tidak ada perkuliahan pada hari {activeHari} untuk kriteria ini.
                 </p>
               </div>
@@ -176,44 +174,44 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
                   return (
                     <article
                       key={item.id}
-                      className={`group relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[18px] border p-3.5 sm:p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg ${
+                      className={`group relative flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors sm:flex-row sm:items-center ${
                         isOngoing
-                          ? 'border-emerald-500/40 bg-emerald-500/[0.04]'
-                          : 'border-white/[0.06] bg-[#18181D] hover:border-white/15'
+                          ? 'border-[var(--accent)] bg-[var(--surface)]'
+                          : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--muted)]'
                       }`}
                     >
                       {/* Left: Room Box + Details */}
-                      <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-                        <div className="h-[52px] min-w-[76px] px-2.5 shrink-0 rounded-[14px] bg-[#1F1F27] border border-white/10 flex flex-col items-center justify-center text-center">
-                          <span className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider">
+                      <div className="flex min-w-0 items-start gap-3.5 sm:items-center">
+                        <div className="flex h-[52px] min-w-[76px] shrink-0 flex-col items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--card)] px-2.5 text-center">
+                          <span className="font-mono-tech text-[9px] font-bold uppercase tracking-wider text-[var(--muted)]">
                             RUANG
                           </span>
-                          <span className="text-xs font-extrabold text-white whitespace-nowrap">
+                          <span className="font-mono-tech whitespace-nowrap text-xs font-bold text-[var(--text)]">
                             {item.ruangan || 'LAB'}
                           </span>
                         </div>
 
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                            <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
                               {item.prodi || 'Semua Prodi'}
                             </span>
                             {isOngoing && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-                                SEDANG BERLANGSUNG
+                              <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                                <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
+                                BERLANGSUNG
                               </span>
                             )}
                           </div>
-                          <h3 className="mt-1 text-sm sm:text-base font-bold text-white group-hover:text-zinc-200 truncate">
+                          <h3 className="mt-1 truncate text-sm font-bold text-[var(--text)] sm:text-base">
                             {item.mapel}
                           </h3>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">
                             {item.guru && (
                               <span>👨‍🏫 {item.guru}</span>
                             )}
                             {item.ruangan && (
-                              <span>• 📍 {item.ruangan}</span>
+                              <span>· 📍 {item.ruangan}</span>
                             )}
                           </div>
                         </div>
@@ -221,11 +219,13 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
 
                       {/* Right: Time Capsule */}
                       <div className="shrink-0 self-start sm:self-center">
-                        <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-mono font-bold ${
-                          isOngoing
-                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                            : 'bg-white/5 text-zinc-300 border border-white/10'
-                        }`}>
+                        <span
+                          className={`font-mono-tech inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold ${
+                            isOngoing
+                              ? 'border-[var(--accent)] bg-[var(--card)] text-[var(--accent)]'
+                              : 'border-[var(--border)] bg-[var(--card)] text-[var(--text)]'
+                          }`}
+                        >
                           <span>⏰</span>
                           <span>{item.jam}</span>
                         </span>
@@ -239,18 +239,21 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
 
           {/* Right Column: Catatan Akademik & Info */}
           <aside className="space-y-4">
-            <div className="rounded-[24px] border border-white/[0.08] bg-[#141418] p-5 sm:p-6 space-y-4">
-              <div className="flex items-center gap-2.5">
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/5 text-base border border-white/10">
-                  💡
-                </span>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Catatan Akademik</h3>
-                  <p className="text-[11px] text-zinc-400">Ketentuan Kehadiran Perkuliahan</p>
+            <div className="editorial-card space-y-4 p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-base">
+                    💡
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text)]">Catatan Akademik</h3>
+                    <p className="text-[11px] text-[var(--muted)]">Ketentuan Kehadiran</p>
+                  </div>
                 </div>
+                <span className="sticker-note text-base">ingat ya!</span>
               </div>
 
-              <div className="rounded-[16px] border border-white/5 bg-white/[0.03] p-4 text-xs text-zinc-300 leading-relaxed space-y-2.5">
+              <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs leading-relaxed text-[var(--text)]">
                 <p>
                   • <strong>Ketepatan Waktu:</strong> Mahasiswa diwajibkan hadir di ruang kuliah atau lab minimal 10 menit sebelum sesi dimulai.
                 </p>
@@ -262,9 +265,9 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
                 </p>
               </div>
 
-              <div className="rounded-[16px] border border-white/5 bg-[#18181D] p-3 text-center">
-                <p className="text-[11px] text-zinc-400">
-                  Perlu penyesuaian jadwal? Hubungi Ketua Tingkat atau admin jurusan.
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-center">
+                <p className="text-[11px] text-[var(--muted)]">
+                  Perlu penyesuaian jadwal? Hubungi Ketua Kelas atau admin jurusan.
                 </p>
               </div>
             </div>

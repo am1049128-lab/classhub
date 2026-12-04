@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,18 +6,32 @@
 
 @layer base {
   :root {
-    --bg-canvas: #09090B;
-    --surface-card: #141418;
-    --surface-elevated: #1F1F26;
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-glass: rgba(255, 255, 255, 0.14);
-    --text-primary: #FFFFFF;
-    --text-secondary: #9E9EA9;
-    --text-muted: #6E6E77;
+    --bg: #FAF9F6;
+    --card: #FFFFFF;
+    --surface: #F1F0EA;
+    --border: #E5E5E0;
+    --text: #141413;
+    --muted: #5C5C57;
+    --accent: #D94E28;
+    --btn-bg: #141413;
+    --btn-text: #FFFFFF;
+  }
+
+  html.dark,
+  .dark {
+    --bg: #111110;
+    --card: #1A1A18;
+    --surface: #22221F;
+    --border: #2A2A27;
+    --text: #F4F4F0;
+    --muted: #9C9C95;
+    --accent: #E85D35;
+    --btn-bg: #F4F4F0;
+    --btn-text: #111110;
   }
 
   * {
-    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     box-sizing: border-box;
@@ -26,100 +40,122 @@
   html, body, #root {
     min-height: 100%;
     max-width: 100%;
-    background-color: #09090B;
-    color: #FFFFFF;
+    background-color: var(--bg);
+    color: var(--text);
     overflow-x: hidden;
   }
 
-  /* Custom Slim AMOLED Scrollbar */
+  /* Crisp Editorial Scrollbar */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
   }
   ::-webkit-scrollbar-track {
-    background: #09090B;
+    background: var(--bg);
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.18);
+    background: var(--border);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.32);
+    background: var(--muted);
   }
 }
 
 @layer utilities {
-  /* AMOLED Glassmorphism Floating Capsule */
-  .glass-pill {
-    background: rgba(20, 20, 24, 0.75);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75);
+  .font-mono-tech {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
-  /* Solid AMOLED Card */
+  .sticker-note {
+    font-family: 'Caveat', cursive;
+    color: var(--accent);
+    font-weight: 700;
+    transform: rotate(-3deg);
+    display: inline-block;
+  }
+
+  /* Strictly Solid Editorial Card (Hairline Border, Zero Neon/Shadow) */
+  .editorial-card {
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    transition: border-color 180ms ease, background-color 180ms ease;
+  }
+
+  .editorial-card-hover:hover {
+    border-color: var(--muted);
+  }
+
+  .editorial-surface {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+
+  .editorial-btn-primary {
+    background-color: var(--btn-bg);
+    color: var(--btn-text);
+    border-radius: 9999px;
+    font-weight: 700;
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+  .editorial-btn-primary:hover {
+    opacity: 0.88;
+  }
+  .editorial-btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  .editorial-btn-secondary {
+    background-color: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    font-weight: 600;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .editorial-btn-secondary:hover {
+    border-color: var(--muted);
+    background-color: var(--surface);
+  }
+
+  /* Backward-compatible utility aliases mapped to solid editorial design */
   .card-amoled {
-    background: #141418;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 22px;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
   }
-
   .card-amoled-hover {
-    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease;
+    transition: border-color 180ms ease;
   }
   .card-amoled-hover:hover {
-    transform: translateY(-2px) scale(1.008);
-    background: #18181D;
-    border-color: rgba(255, 255, 255, 0.16);
-  }
-  .card-amoled-hover:active {
-    transform: scale(0.97);
+    border-color: var(--muted);
   }
 
-  /* Tactile Spring Press */
   .spring-press {
-    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  .spring-press:hover {
-    transform: translateY(-1px) scale(1.02);
+    transition: opacity 150ms ease, transform 150ms ease;
   }
   .spring-press:active {
-    transform: scale(0.95);
+    transform: scale(0.98);
   }
 
-  /* Active Pill Tag */
   .pill-active {
-    background: #FFFFFF !important;
-    color: #09090B !important;
+    background-color: var(--btn-bg) !important;
+    color: var(--btn-text) !important;
+    border-color: var(--btn-bg) !important;
     font-weight: 700 !important;
-    box-shadow: 0 4px 14px rgba(255, 255, 255, 0.25);
   }
 
   .pill-inactive {
-    background: rgba(255, 255, 255, 0.06);
-    color: #9E9EA9;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
   }
   .pill-inactive:hover {
-    background: rgba(255, 255, 255, 0.12);
-    color: #FFFFFF;
-    border-color: rgba(255, 255, 255, 0.18);
-  }
-
-  /* Ambient Flame Glow Effect */
-  .flame-glow {
-    position: relative;
-  }
-  .flame-glow::before {
-    content: '';
-    position: absolute;
-    inset: -6px;
-    border-radius: 9999px;
-    background: radial-gradient(circle, rgba(255, 122, 0, 0.45) 0%, rgba(255, 61, 0, 0.15) 60%, transparent 80%);
-    animation: flamePulse 2.4s ease-in-out infinite alternate;
-    z-index: 0;
-    pointer-events: none;
+    color: var(--text);
+    border-color: var(--muted);
+    background-color: var(--surface);
   }
 
   /* Hide scrollbar helper */
@@ -155,18 +191,14 @@
     animation: confettiBurst 1.9s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
     will-change: transform, opacity;
   }
-  /* Layer glow terpisah: menganimasikan opacity, BUKAN box-shadow, agar
-     ring emas & shadow kartu dari Tailwind tidak tertimpa. */
   .birthday-glow-layer {
     position: absolute;
     inset: -2px;
     border-radius: inherit;
     pointer-events: none;
     z-index: -1;
-    background: radial-gradient(circle at 50% 50%, rgba(251, 191, 36, 0.35), transparent 70%);
-    filter: blur(10px);
-    animation: birthdayGlowPulse 2.8s ease-in-out infinite;
-    will-change: opacity;
+    border: 1px solid var(--accent);
+    opacity: 0.35;
   }
 
   @keyframes birthdayFloat {
@@ -188,58 +220,12 @@
         rotate(var(--confetti-rotate, 320deg)) scale(0.7);
     }
   }
-  @keyframes birthdayGlowPulse {
-    0%, 100% { opacity: 0.45; }
-    50%      { opacity: 1; }
-  }
 
   @media (prefers-reduced-motion: reduce) {
     .birthday-spark,
-    .birthday-confetti,
-    .birthday-glow-layer {
+    .birthday-confetti {
       animation: none;
     }
     .birthday-spark { opacity: 0.6; }
-    .birthday-glow-layer { opacity: 0.7; }
   }
-}
-
-/* 60fps GPU-Accelerated Keyframes */
-@keyframes flamePulse {
-  0% {
-    transform: scale(0.94);
-    opacity: 0.6;
-  }
-  100% {
-    transform: scale(1.12);
-    opacity: 0.95;
-  }
-}
-
-@keyframes eqBar1 {
-  0%, 100% { transform: scaleY(0.25); }
-  50% { transform: scaleY(1); }
-}
-
-@keyframes eqBar2 {
-  0%, 100% { transform: scaleY(0.85); }
-  50% { transform: scaleY(0.3); }
-}
-
-@keyframes eqBar3 {
-  0%, 100% { transform: scaleY(0.4); }
-  50% { transform: scaleY(0.95); }
-}
-
-.animate-eq-1 {
-  animation: eqBar1 0.75s ease-in-out infinite;
-  transform-origin: bottom;
-}
-.animate-eq-2 {
-  animation: eqBar2 0.85s ease-in-out infinite;
-  transform-origin: bottom;
-}
-.animate-eq-3 {
-  animation: eqBar3 0.65s ease-in-out infinite;
-  transform-origin: bottom;
 }

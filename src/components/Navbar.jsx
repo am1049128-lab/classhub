@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import logoFtia from '../assets/logoftia.jpeg';
+import { useTheme } from '../context/ThemeContext';
 
 /* SVG Icons */
 function HomeIcon() {
   return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
       <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
     </svg>
   );
@@ -12,7 +13,7 @@ function HomeIcon() {
 
 function UsersIcon() {
   return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
       <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
     </svg>
   );
@@ -20,7 +21,7 @@ function UsersIcon() {
 
 function CalendarIcon() {
   return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
       <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
     </svg>
   );
@@ -28,7 +29,7 @@ function CalendarIcon() {
 
 function TaskIcon() {
   return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
       <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
     </svg>
   );
@@ -36,7 +37,7 @@ function TaskIcon() {
 
 function HeartIcon() {
   return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
       <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
     </svg>
   );
@@ -55,8 +56,8 @@ export default function Navbar({
   setActivePage,
   selectedProdi,
   setSelectedProdi,
-  prodiList = ['Ilmu Komputer', 'Sistem Informasi', 'Aktuaria'],
 }) {
+  const { isDark, toggleTheme } = useTheme();
   const [prodiDropdownOpen, setProdiDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -92,41 +93,41 @@ export default function Navbar({
   ];
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#09090B]/95 backdrop-blur-md border-b border-white/[0.08] shadow-lg">
-      <div className="mx-auto max-w-7xl h-16 sm:h-18 px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
-        {/* Kiri: Brand Logo & Kampus */}
+    <header className="sticky top-0 z-50 w-full border-b border-[var(--border)] bg-[var(--card)]">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
+        {/* Kiri: Brand Editorial Wordmark + Titik Aksen */}
         <button
           type="button"
           onClick={() => handleNavClick('beranda')}
-          className="flex items-center gap-2.5 shrink-0 group text-left"
+          className="group flex shrink-0 items-center gap-2.5 text-left"
           title="Class Hub FTIA"
         >
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full overflow-hidden border border-white/20 bg-[#16161C] shrink-0 shadow-md group-hover:scale-105 transition-transform duration-200">
+          <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]">
             <img
               src={logoFtia}
               alt="Logo FTIA"
-              className="w-full h-full object-cover"
-              width={40}
-              height={40}
+              className="h-full w-full object-cover"
+              width={36}
+              height={36}
             />
           </div>
           <div className="hidden sm:flex flex-col">
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-sm sm:text-base text-white tracking-tight leading-tight">
-                Class Hub
+              <span className="text-base font-extrabold tracking-tight text-[var(--text)] leading-none">
+                CLASSHUB<span className="text-[var(--accent)]">.</span>
               </span>
-              <span className="text-[10px] font-bold tracking-widest px-1.5 py-0.2 rounded-full bg-white/10 text-white/90 border border-white/15">
+              <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
                 FTIA
               </span>
             </div>
-            <span className="text-[10px] text-zinc-400 font-medium leading-tight">
+            <span className="mt-0.5 text-[10px] font-medium text-[var(--muted)] leading-none">
               Univ. Mitra Bangsa
             </span>
           </div>
         </button>
 
-        {/* Tengah: Nav Menu */}
-        <nav className="flex items-center gap-1 sm:gap-2">
+        {/* Tengah: Nav Links Bersih */}
+        <nav className="flex items-center gap-1 sm:gap-1.5">
           {navItems.map((item) => {
             const isActive = activePage === item.id || (item.id === 'prodi' && activePage === 'anggota');
 
@@ -139,10 +140,10 @@ export default function Navbar({
                       e.stopPropagation();
                       setProdiDropdownOpen((prev) => !prev);
                     }}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 shrink-0 select-none ${
+                    className={`flex shrink-0 select-none items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 ${
                       isActive
-                        ? 'bg-white text-black shadow-md font-bold'
-                        : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                        ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
+                        : 'text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
                     }`}
                   >
                     <item.Icon />
@@ -153,79 +154,79 @@ export default function Navbar({
                     </span>
                   </button>
 
-                  {/* Dropdown Menu 4 Pilihan Sesuai Permintaan */}
+                  {/* Dropdown Menu 4 Pilihan */}
                   {prodiDropdownOpen && (
-                    <div className="absolute left-0 top-full mt-2 w-64 rounded-2xl border border-white/15 bg-[#141418] p-2 shadow-2xl z-[100] text-white animate-fade-in">
-                      <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400 border-b border-white/10">
+                    <div className="absolute left-0 top-full z-[100] mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)]">
+                      <div className="font-mono-tech border-b border-[var(--border)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                         Pilih Program Studi
                       </div>
-                      <div className="py-1.5 space-y-1">
+                      <div className="space-y-1 py-1.5">
                         {/* 1. Seluruh Prodi */}
                         <button
                           type="button"
                           onClick={() => handleNavClick('prodi', 'Semua')}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
                             selectedProdi === 'Semua' && isActive
-                              ? 'bg-white text-black font-bold'
-                              : 'text-zinc-200 hover:bg-white/10 hover:text-white'
+                              ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
+                              : 'text-[var(--text)] hover:bg-[var(--surface)]'
                           }`}
                         >
                           <span className="flex items-center gap-2">
                             <span>🌟</span>
                             <span>Seluruh Prodi</span>
                           </span>
-                          <span className="text-[10px] text-zinc-400">Semua</span>
+                          <span className="font-mono-tech text-[10px] opacity-70">Semua</span>
                         </button>
 
                         {/* 2. Prodi Ilmu Komputer */}
                         <button
                           type="button"
                           onClick={() => handleNavClick('prodi', 'Ilmu Komputer')}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
                             selectedProdi?.toLowerCase() === 'ilmu komputer' && isActive
-                              ? 'bg-white text-black font-bold'
-                              : 'text-zinc-200 hover:bg-white/10 hover:text-white'
+                              ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
+                              : 'text-[var(--text)] hover:bg-[var(--surface)]'
                           }`}
                         >
                           <span className="flex items-center gap-2">
                             <span>💻</span>
                             <span>Prodi Ilmu Komputer</span>
                           </span>
-                          <span className="text-[10px] text-zinc-400">Lihat</span>
+                          <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
                         </button>
 
                         {/* 3. Prodi Sistem Informasi */}
                         <button
                           type="button"
                           onClick={() => handleNavClick('prodi', 'Sistem Informasi')}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
                             selectedProdi?.toLowerCase() === 'sistem informasi' && isActive
-                              ? 'bg-white text-black font-bold'
-                              : 'text-zinc-200 hover:bg-white/10 hover:text-white'
+                              ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
+                              : 'text-[var(--text)] hover:bg-[var(--surface)]'
                           }`}
                         >
                           <span className="flex items-center gap-2">
                             <span>📊</span>
                             <span>Prodi Sistem Informasi</span>
                           </span>
-                          <span className="text-[10px] text-zinc-400">Lihat</span>
+                          <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
                         </button>
 
                         {/* 4. Prodi Aktuaria */}
                         <button
                           type="button"
                           onClick={() => handleNavClick('prodi', 'Aktuaria')}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors ${
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
                             selectedProdi?.toLowerCase() === 'aktuaria' && isActive
-                              ? 'bg-white text-black font-bold'
-                              : 'text-zinc-200 hover:bg-white/10 hover:text-white'
+                              ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
+                              : 'text-[var(--text)] hover:bg-[var(--surface)]'
                           }`}
                         >
                           <span className="flex items-center gap-2">
                             <span>📈</span>
                             <span>Prodi Aktuaria</span>
                           </span>
-                          <span className="text-[10px] text-zinc-400">Lihat</span>
+                          <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
                         </button>
                       </div>
                     </div>
@@ -239,10 +240,10 @@ export default function Navbar({
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full text-xs sm:text-sm font-semibold transition-all duration-200 shrink-0 ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 ${
                   isActive
-                    ? 'bg-white text-black shadow-md font-bold'
-                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
+                    ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
+                    : 'text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
                 }`}
               >
                 <item.Icon />
@@ -252,21 +253,33 @@ export default function Navbar({
           })}
         </nav>
 
-        {/* Kanan: Tombol Admin Portal Kapsul */}
-        <div className="shrink-0">
+        {/* Kanan: Toggle Tema Pill (Titik Aksen) + Tombol Mini Admin */}
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
+            title={isDark ? 'Ganti ke Warm Paper (Light)' : 'Ganti ke Charcoal (Dark)'}
+            className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
+          >
+            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+            <span className="hidden md:inline font-mono-tech text-[11px]">
+              {isDark ? 'Dark' : 'Paper'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => setActivePage('admin')}
-            className={`flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs font-bold border transition-all duration-200 ${
+            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-opacity sm:px-3.5 ${
               activePage === 'admin'
-                ? 'bg-white text-black border-white shadow-md'
-                : 'border-white/15 bg-white/5 text-zinc-300 hover:text-white hover:bg-white/10 hover:border-white/30'
+                ? 'bg-[var(--accent)] text-white'
+                : 'bg-[var(--btn-bg)] text-[var(--btn-text)] hover:opacity-90'
             }`}
             title="Buka FTIA Workspace / Admin Portal"
           >
             <ShieldIcon />
-            <span className="hidden md:inline">Admin Portal</span>
-            <span className="md:hidden">Admin</span>
+            <span className="hidden md:inline">Admin</span>
           </button>
         </div>
       </div>

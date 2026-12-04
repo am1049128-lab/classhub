@@ -172,26 +172,20 @@ const emptyMember = (prodi = "") => ({
 function Toast({ toast, onClose }) {
   if (!toast) return null;
 
-  const tone =
-    toast.type === "error"
-      ? "border-rose-400/30 bg-rose-500/15 text-rose-200"
-      : toast.type === "success"
-        ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
-        : "border-indigo-400/30 bg-indigo-500/15 text-indigo-200";
-
   return (
     <div
-      className={`fixed right-4 top-20 z-[70] flex max-w-sm items-start gap-3 rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-xl ${tone}`}
+      className="fixed bottom-5 right-5 z-[70] flex max-w-sm items-start gap-3 rounded-2xl border border-[var(--border)] bg-[#141413] px-4 py-3 text-white shadow-lg"
       role="status"
     >
-      <span className="mt-0.5 text-sm" aria-hidden="true">
-        {toast.type === "error" ? "!" : toast.type === "success" ? "✓" : "i"}
-      </span>
-      <p className="flex-1 text-sm font-semibold">{toast.message}</p>
+      <span
+        className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]"
+        aria-hidden="true"
+      />
+      <p className="flex-1 text-xs font-semibold leading-relaxed">{toast.message}</p>
       <button
         type="button"
         onClick={onClose}
-        className="text-current/60 transition hover:text-current"
+        className="text-zinc-400 transition hover:text-white"
         aria-label="Tutup notifikasi"
       >
         ×
@@ -309,14 +303,14 @@ function CalendarIcon() {
   );
 }
 
-function StructurePhoto({ item, isDark }) {
+function StructurePhoto({ item }) {
   const fallback = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || item.id)}`;
 
   return (
     <img
       src={item.photo || fallback}
       alt={item.name || "Foto pengurus"}
-      className={`h-12 w-12 rounded-xl border object-cover ${isDark ? "border-white/10 bg-white/[0.05]" : "border-slate-200 bg-slate-50"}`}
+      className="h-12 w-12 rounded-xl border border-[var(--border)] bg-[var(--card)] object-cover"
       onError={(event) => {
         event.currentTarget.onerror = null;
         event.currentTarget.src = fallback;
@@ -349,13 +343,13 @@ function StructureFileInput({ onChange }) {
 function StructureCard({ item, index, isDark, inputClass, onChange }) {
   return (
     <article
-      className={`rounded-2xl border p-3 sm:p-4 ${isDark ? "border-white/10 bg-white/[0.03]" : "border-slate-200 bg-slate-50"}`}
+      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
     >
       <div className="mb-3 flex items-center gap-3">
         <StructurePhoto item={item} isDark={isDark} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-black">{item.role}</p>
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="truncate text-sm font-extrabold text-[var(--text)]">{item.role}</p>
+          <p className="mt-0.5 text-[11px] text-[var(--muted)]">
             Posisi pengurus kelas
           </p>
         </div>
@@ -401,25 +395,22 @@ function StructureCard({ item, index, isDark, inputClass, onChange }) {
   );
 }
 
-function StatCard({ label, value, detail, icon, accent }) {
+function StatCard({ label, value, detail, icon }) {
   return (
     <div
-      className="relative overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#141418] p-4 sm:p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-white/20"
+      className="editorial-card editorial-card-hover p-4 sm:p-5"
     >
-      <div
-        className={`absolute -right-7 -top-7 h-24 w-24 rounded-full blur-2xl ${accent}`}
-      />
-      <div className="relative flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-zinc-400">
+          <p className="text-xs font-semibold text-[var(--muted)]">
             {label}
           </p>
-          <p className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight text-white">{value}</p>
-          <p className="mt-1 text-[11px] text-zinc-500">
+          <p className="font-mono-tech mt-2 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">{value}</p>
+          <p className="mt-1 text-[11px] text-[var(--muted)]">
             {detail}
           </p>
         </div>
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/5 border border-white/10 text-lg text-white">
+        <span className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-lg text-[var(--text)]">
           {icon}
         </span>
       </div>
@@ -428,49 +419,40 @@ function StatCard({ label, value, detail, icon, accent }) {
 }
 
 function RecapCard({
-  isDark,
   icon,
   title,
   description,
   countLabel,
   count,
   loading,
-  accent,
   buttonLabel,
   disabledReason,
   onExport,
 }) {
   return (
     <section
-      className="relative flex flex-col overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#141418] p-5 transition-all duration-200 hover:border-white/20"
+      className="editorial-card editorial-card-hover flex flex-col p-5"
     >
-      <div
-        className={`pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full blur-2xl ${accent}`}
-      />
-      <div className="relative flex flex-1 flex-col">
+      <div className="flex flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
-          <span className="grid h-11 w-11 place-items-center rounded-xl bg-indigo-500/15 text-xl">
+          <span className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xl">
             {icon}
           </span>
           <span
-            className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${isDark ? "bg-white/[0.06] text-slate-400" : "bg-slate-100 text-slate-500"}`}
+            className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent)]"
           >
             XLS
           </span>
         </div>
-        <h2 className="mt-4 text-base font-black">{title}</h2>
-        <p
-          className={`mt-1 text-xs leading-relaxed ${isDark ? "text-slate-500" : "text-slate-400"}`}
-        >
+        <h2 className="mt-4 text-base font-extrabold text-[var(--text)]">{title}</h2>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
           {description}
         </p>
         <div className="mt-5 flex items-end gap-2">
-          <span className="text-3xl font-black tracking-tight">
+          <span className="font-mono-tech text-3xl font-bold tracking-tight text-[var(--text)]">
             {loading ? "…" : count}
           </span>
-          <span
-            className={`pb-1 text-xs font-semibold ${isDark ? "text-slate-400" : "text-slate-500"}`}
-          >
+          <span className="pb-1 text-xs font-semibold text-[var(--muted)]">
             {countLabel}
           </span>
         </div>
@@ -478,12 +460,12 @@ function RecapCard({
           type="button"
           onClick={onExport}
           disabled={Boolean(disabledReason)}
-          className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+          className="editorial-btn-primary mt-5 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span aria-hidden="true">↓</span> {buttonLabel}
         </button>
         {disabledReason && (
-          <p className="mt-2 text-center text-[11px] text-slate-500">
+          <p className="mt-2 text-center text-[11px] text-[var(--muted)]">
             {disabledReason}
           </p>
         )}
@@ -508,10 +490,10 @@ function StrukturSection({
         <div>
           <h2 className="font-black">Struktur Pengurus</h2>
           <p
-            className={`mt-1 max-w-2xl text-xs leading-5 ${isDark ? "text-slate-500" : "text-slate-400"}`}
+            className="mt-1 max-w-2xl text-xs leading-5 text-zinc-400"
           >
-            Atur nama mahasiswa, jabatan, dan foto untuk setiap posisi pengurus
-            kelas.
+            Atur nama mahasiswa, jabatan, dan foto untuk Ketua Kelas dan Wakil
+            Ketua Kelas.
           </p>
         </div>
         <span className="inline-flex w-fit items-center rounded-full border border-indigo-400/20 bg-indigo-500/10 px-3 py-1.5 text-xs font-bold text-indigo-400">
@@ -519,7 +501,7 @@ function StrukturSection({
         </span>
       </div>
       <form onSubmit={handleStrukturSubmit}>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {strukturList.map((item, index) => (
             <StructureCard
               key={item.id}
@@ -537,14 +519,14 @@ function StrukturSection({
           <button
             type="button"
             onClick={handleStrukturReset}
-            className={`rounded-xl border px-5 py-2.5 text-sm font-bold ${isDark ? "border-white/10 text-slate-300 hover:bg-white/[0.05]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}
+            className="editorial-btn-secondary px-5 py-2.5 text-sm"
           >
             Batalkan perubahan
           </button>
           <button
             type="submit"
             disabled={strukturSaving}
-            className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-60"
+            className="editorial-btn-primary px-5 py-2.5 text-sm disabled:opacity-60"
           >
             {strukturSaving ? "Menyimpan..." : "Simpan Struktur Pengurus"}
           </button>
@@ -567,7 +549,7 @@ export default function Admin({
   classInfo = defaultClassInfo,
   onUpdateClassInfo,
 }) {
-  const { isDark } = useTheme();
+  const { isDark, toggleTheme } = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
@@ -636,11 +618,20 @@ export default function Admin({
     setSupaUrl(config.url || "");
     setSupaKey(config.key || "");
     const savedStruktur = safeGet("classhub_struktur_data");
-    setStrukturList(
-      Array.isArray(savedStruktur) ? savedStruktur : defaultStruktur,
-    );
-    if (!Array.isArray(savedStruktur))
+    if (Array.isArray(savedStruktur)) {
+      const savedById = new Map(savedStruktur.map((item) => [item?.id, item]));
+      const normalizedStruktur = defaultStruktur.map((defaultItem) => ({
+        ...defaultItem,
+        ...(savedById.get(defaultItem.id) || {}),
+        id: defaultItem.id,
+        level: defaultItem.level,
+      }));
+      setStrukturList(normalizedStruktur);
+      safeSet("classhub_struktur_data", normalizedStruktur);
+    } else {
+      setStrukturList(defaultStruktur);
       safeSet("classhub_struktur_data", defaultStruktur);
+    }
     const savedGallery = safeGet("classhub_galeri_data");
     setGaleriList(Array.isArray(savedGallery) ? savedGallery : defaultGaleri);
     if (!Array.isArray(savedGallery))
@@ -1194,21 +1185,21 @@ export default function Admin({
 
   if (!isLoggedIn) {
     return (
-      <section className="fixed inset-0 z-40 flex items-center justify-center bg-black/90 backdrop-blur-md p-4 h-[100dvh] w-screen overflow-hidden">
+      <section className="fixed inset-0 z-40 flex h-[100dvh] w-screen items-center justify-center overflow-hidden bg-[var(--bg)] p-4">
         <Toast toast={toast} onClose={() => setToast(null)} />
         <div
-          className="relative m-auto max-h-full w-full max-w-[440px] overflow-y-auto rounded-[28px] border border-white/10 bg-[#141418] p-7 sm:p-10 text-white shadow-2xl"
+          className="editorial-card relative m-auto max-h-full w-full max-w-[440px] overflow-y-auto p-7 text-[var(--text)] sm:p-10"
         >
           <div className="mb-7 flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white/5 border border-white/10 text-xl text-white">
+              <div className="grid h-11 w-11 place-items-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-lg text-[var(--text)]">
                 ⌘
               </div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.2em] text-zinc-400">
-                  Class Hub FTIA
+                <p className="font-mono-tech text-xs font-bold uppercase tracking-[0.16em] text-[var(--text)]">
+                  CLASSHUB<span className="text-[var(--accent)]">.</span> FTIA
                 </p>
-                <p className="mt-0.5 text-xs text-zinc-500">
+                <p className="mt-0.5 text-xs text-[var(--muted)]">
                   Secure administration portal
                 </p>
               </div>
@@ -1217,16 +1208,16 @@ export default function Admin({
               <button
                 type="button"
                 onClick={onBackToHome}
-                className="rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/10 transition"
+                className="editorial-btn-secondary px-3.5 py-1.5 text-xs"
               >
                 ← Beranda
               </button>
             )}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Selamat datang kembali.
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
+            Selamat datang kembali<span className="text-[var(--accent)]">.</span>
           </h1>
-          <p className="mt-2 text-xs sm:text-sm leading-relaxed text-zinc-400">
+          <p className="mt-2 text-xs leading-relaxed text-[var(--muted)] sm:text-sm">
             Masuk untuk mengelola data fakultas, anggota, dan aktivitas Class Hub.
           </p>
           <form onSubmit={handleLogin} className="mt-7 space-y-4">
@@ -1238,7 +1229,7 @@ export default function Admin({
                 onChange={(event) => setEmail(event.target.value)}
                 autoComplete="email"
                 placeholder="admin@contoh.com"
-                className="w-full rounded-xl border border-white/10 bg-[#18181D] px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white/30"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]"
               />
             </Field>
             <Field label="Password">
@@ -1249,13 +1240,13 @@ export default function Admin({
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete="current-password"
                 placeholder="Masukkan password"
-                className="w-full rounded-xl border border-white/10 bg-[#18181D] px-4 py-3 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white/30"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]"
               />
             </Field>
             <button
               type="submit"
               disabled={loginLoading}
-              className="w-full rounded-full bg-white px-4 py-3.5 text-sm font-bold text-black shadow-lg transition hover:bg-zinc-200 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 active:scale-95"
+              className="editorial-btn-primary w-full py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loginLoading ? (
                 "Memverifikasi..."
@@ -1266,7 +1257,7 @@ export default function Admin({
               )}
             </button>
           </form>
-          <p className="mt-6 text-center text-[11px] text-zinc-500">
+          <p className="font-mono-tech mt-6 text-center text-[11px] text-[var(--muted)]">
             Akses terbatas untuk administrator Class Hub FTIA.
           </p>
         </div>
@@ -1283,25 +1274,25 @@ export default function Admin({
   const safeJadwalList = Array.isArray(jadwalList) ? jadwalList : [];
   const safeAnggotaList = Array.isArray(anggotaList) ? anggotaList : [];
   const tugasAktifList = safeTugasList.filter(isTugasAktif);
-  const inputClass = "w-full rounded-xl border border-white/10 bg-[#18181D] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 outline-none transition focus:border-white/30";
-  const panelClass = "rounded-[22px] border border-white/[0.08] bg-[#141418] p-5 sm:p-6";
+  const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]";
+  const panelClass = "editorial-card p-5 sm:p-6";
 
   return (
     <div
-      className="min-h-[calc(100vh-4rem)] bg-[#09090B] text-white"
+      className="min-h-screen bg-[var(--bg)] text-[var(--text)]"
     >
       <Toast toast={toast} onClose={() => setToast(null)} />
       <div className="mx-auto flex max-w-[1600px]">
         {sidebarOpen && (
           <button
             type="button"
-            className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm lg:hidden"
             onClick={() => setSidebarOpen(false)}
             aria-label="Tutup menu"
           />
         )}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 w-72 shrink-0 border-r border-white/[0.08] bg-[#09090B] px-4 py-5 transition-all duration-300 ease-in-out flex flex-col justify-between lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto ${
             sidebarOpen
               ? "translate-x-0 opacity-100"
               : "-translate-x-full opacity-0 pointer-events-none lg:w-0 lg:p-0 lg:border-none"
@@ -1309,40 +1300,41 @@ export default function Admin({
         >
           <div className={`${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}>
             <div className="flex items-center justify-between px-2 pb-6">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl overflow-hidden border border-white/20 bg-[#16161C] shrink-0 shadow-md">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]">
                   <img
                     src={logoFtia}
                     alt="Logo FTIA"
-                    className="w-full h-full object-cover"
+                    className="h-full w-full object-cover"
                     width={36}
                     height={36}
                   />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-bold tracking-tight text-white leading-tight truncate">
-                    Class Hub <span className="text-zinc-400">/ Admin</span>
+                  <p className="truncate text-sm font-extrabold leading-tight tracking-tight text-[var(--text)]">
+                    CLASSHUB<span className="text-[var(--accent)]">.</span>{" "}
+                    <span className="font-mono-tech text-xs font-semibold text-[var(--muted)]">/ Admin</span>
                   </p>
-                  <p className="mt-0.5 text-[10px] uppercase tracking-[0.18em] text-zinc-500 font-bold leading-tight">
+                  <p className="font-mono-tech mt-0.5 text-[10px] font-bold uppercase leading-tight tracking-[0.16em] text-[var(--muted)]">
                     FTIA WORKSPACE
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                className="grid h-8 w-8 place-items-center rounded-xl border border-white/10 bg-[#141418] text-zinc-400 hover:text-white hover:border-white/20 transition active:scale-95 shrink-0 ml-1"
+                className="ml-1 grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:border-[var(--muted)] hover:text-[var(--text)]"
                 onClick={() => setSidebarOpen(false)}
                 title="Tutup menu ke kiri"
                 aria-label="Tutup menu ke kiri"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
               </button>
             </div>
 
-            <div className="rounded-[22px] border border-white/[0.08] bg-[#141418] p-2 space-y-1">
-              <p className="px-3 pt-2 pb-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-500">
+            <div className="space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2">
+              <p className="font-mono-tech px-3 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">
                 Workspace Menu
               </p>
               <nav className="space-y-1">
@@ -1353,26 +1345,26 @@ export default function Admin({
                       key={section.id}
                       type="button"
                       onClick={() => navigate(section.id)}
-                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs sm:text-sm font-semibold transition-all duration-150 active:scale-95 ${
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-colors sm:text-sm ${
                         isActive
-                          ? "bg-white text-black shadow-md font-bold"
-                          : "text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+                          ? "bg-[var(--btn-bg)] font-bold text-[var(--btn-text)]"
+                          : "text-[var(--muted)] hover:bg-[var(--card)] hover:text-[var(--text)]"
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className={`grid h-6 w-6 place-items-center rounded-lg text-sm ${isActive ? 'bg-black/10' : 'bg-white/5'}`}>
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className={`grid h-6 w-6 place-items-center rounded-lg text-sm ${isActive ? 'opacity-90' : 'bg-[var(--card)]'}`}>
                           {renderStructureIcon(section.icon)}
                         </span>
                         <span className="truncate">{section.label}</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex shrink-0 items-center gap-1.5">
                         {section.id === "menfest" && menfestList.length > 0 && (
-                          <span className={`rounded-full px-2 py-0.2 text-[10px] font-bold ${isActive ? 'bg-black/15 text-black' : 'bg-pink-500/20 text-pink-400'}`}>
+                          <span className="font-mono-tech rounded-full bg-[var(--accent)] px-2 py-0.2 text-[10px] font-bold text-white">
                             {menfestList.length}
                           </span>
                         )}
-                        <span className={`text-xs ${isActive ? 'text-black/60' : 'text-zinc-600'}`}>›</span>
+                        <span className="text-xs opacity-60">›</span>
                       </div>
                     </button>
                   );
@@ -1381,18 +1373,18 @@ export default function Admin({
             </div>
           </div>
 
-          <div className={`mt-4 shrink-0 rounded-[20px] border border-white/[0.08] bg-[#141418] p-3.5 ${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}>
+          <div className={`mt-4 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 ${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}>
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <p className="text-xs font-bold text-white">Sesi Supabase Aktif</p>
+              <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
+              <p className="text-xs font-bold text-[var(--text)]">Sesi Supabase Aktif</p>
             </div>
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-[var(--muted)]">
               Akses Administrator Resmi
             </p>
             <button
               type="button"
               onClick={onLogout}
-              className="mt-3 w-full flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-500/20 active:scale-95"
+              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
             >
               <span>🚪</span>
               <span>Keluar dari portal</span>
@@ -1400,44 +1392,53 @@ export default function Admin({
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-5 sm:px-6 lg:px-10 lg:py-8 transition-all duration-300">
-          <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
+        <main className="min-w-0 flex-1 px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
+          <header className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-5">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               {!sidebarOpen && (
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="shrink-0 flex items-center gap-2 rounded-xl border border-white/10 bg-[#141418] px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:text-white hover:border-white/20 transition active:scale-95 shadow-md"
+                  className="editorial-btn-secondary flex shrink-0 items-center gap-2 px-3.5 py-2 text-xs"
                   title="Buka Menu Bar"
                 >
-                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                   </svg>
                   <span>Buka Menu</span>
                 </button>
               )}
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-zinc-500">
+                <p className="font-mono-tech text-xs font-semibold text-[var(--muted)]">
                   FTIA Workspace / {activeLabel}
                 </p>
-                <h1 className="mt-1 text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-white">
+                <h1 className="mt-1 text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl lg:text-3xl">
                   {activeSection === "overview"
                     ? "Selamat datang, Admin."
                     : activeLabel}
                 </h1>
               </div>
             </div>
-            <div className="flex items-center gap-2.5">
-              <div className="hidden sm:flex items-center gap-2.5 rounded-full border border-white/10 bg-[#141418] px-4 py-2 shrink-0">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
-                <span className="text-xs font-semibold text-zinc-300">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? "Ganti ke Light Mode" : "Ganti ke Dark Mode"}
+                className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
+              >
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+                <span className="font-mono-tech hidden sm:inline">{isDark ? "Dark" : "Paper"}</span>
+              </button>
+              <div className="hidden shrink-0 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 sm:flex">
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+                <span className="text-xs font-semibold text-[var(--text)]">
                   Administrator
                 </span>
               </div>
               <button
                 type="button"
                 onClick={onLogout}
-                className="flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-300 hover:bg-rose-500/20 active:scale-95 transition"
+                className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
                 title="Keluar dari Admin Portal"
               >
                 <span>🚪</span>
@@ -1482,44 +1483,44 @@ export default function Admin({
                 <section className={panelClass}>
                   <div className="mb-5 flex items-center justify-between gap-3">
                     <div>
-                      <h2 className="font-bold text-white">Aksi cepat</h2>
-                      <p className="mt-1 text-xs text-zinc-400">
+                      <h2 className="font-extrabold text-[var(--text)]">Aksi cepat</h2>
+                      <p className="mt-1 text-xs text-[var(--muted)]">
                         Kelola area penting dalam satu klik.
                       </p>
                     </div>
-                    <span className="text-xl text-zinc-400">✦</span>
+                    <span className="text-xl text-[var(--accent)]">✦</span>
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <button
                       type="button"
                       onClick={() => navigate("anggota")}
-                      className="rounded-2xl border border-white/10 bg-[#18181D] p-4 text-left transition hover:-translate-y-0.5 hover:border-white/20 active:scale-95"
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--muted)]"
                     >
-                      <span className="text-lg text-white">＋</span>
-                      <p className="mt-3 text-sm font-bold text-white">Tambah anggota</p>
-                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                      <span className="text-lg text-[var(--text)]">＋</span>
+                      <p className="mt-3 text-sm font-bold text-[var(--text)]">Tambah anggota</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--muted)]">
                         Buat profil baru
                       </p>
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate("menfest")}
-                      className="rounded-2xl border border-white/10 bg-[#18181D] p-4 text-left transition hover:-translate-y-0.5 hover:border-white/20 active:scale-95"
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--muted)]"
                     >
-                      <span className="text-lg text-pink-400">✉</span>
-                      <p className="mt-3 text-sm font-bold text-white">Moderasi Menfest</p>
-                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                      <span className="text-lg text-[var(--accent)]">✉</span>
+                      <p className="mt-3 text-sm font-bold text-[var(--text)]">Moderasi Menfest</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--muted)]">
                         Review pesan publik
                       </p>
                     </button>
                     <button
                       type="button"
                       onClick={() => navigate("settings")}
-                      className="rounded-2xl border border-white/10 bg-[#18181D] p-4 text-left transition hover:-translate-y-0.5 hover:border-white/20 active:scale-95"
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--muted)]"
                     >
-                      <span className="text-lg text-amber-400">⚙</span>
-                      <p className="mt-3 text-sm font-bold text-white">Atur website</p>
-                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                      <span className="text-lg text-[var(--text)]">⚙</span>
+                      <p className="mt-3 text-sm font-bold text-[var(--text)]">Atur website</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--muted)]">
                         Info dan identitas
                       </p>
                     </button>
@@ -1527,11 +1528,11 @@ export default function Admin({
                 </section>
                 <section className={panelClass}>
                   <div className="mb-4 flex items-center justify-between">
-                    <h2 className="font-bold text-white">Anggota terbaru</h2>
+                    <h2 className="font-extrabold text-[var(--text)]">Anggota terbaru</h2>
                     <button
                       type="button"
                       onClick={() => navigate("anggota")}
-                      className="text-xs font-bold text-zinc-400 hover:text-white"
+                      className="font-mono-tech text-xs font-bold text-[var(--accent)] hover:underline"
                     >
                       Lihat semua →
                     </button>
@@ -1539,7 +1540,7 @@ export default function Admin({
                   {anggotaList.slice(0, 5).map((member) => (
                     <div
                       key={member.id}
-                      className="flex items-center gap-3 border-b border-white/5 py-2.5 last:border-0"
+                      className="flex items-center gap-3 border-b border-[var(--border)] py-2.5 last:border-0"
                     >
                       <img
                         src={member.photo}
@@ -1547,20 +1548,20 @@ export default function Admin({
                         width={36}
                         height={36}
                         loading="lazy"
-                        className="h-9 w-9 rounded-xl bg-[#1C1C22] object-cover border border-white/10"
+                        className="h-9 w-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] object-cover"
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-white">
+                        <p className="truncate text-xs font-bold text-[var(--text)]">
                           {member.name}
                         </p>
-                        <p className="truncate text-[11px] text-zinc-400">
+                        <p className="truncate text-[11px] text-[var(--muted)]">
                           {member.prodi}
                         </p>
                       </div>
                     </div>
                   ))}
                   {anggotaList.length === 0 && (
-                    <p className="py-6 text-center text-xs text-zinc-500">
+                    <p className="py-6 text-center text-xs text-[var(--muted)]">
                       Belum ada data anggota.
                     </p>
                   )}
@@ -1713,7 +1714,7 @@ export default function Admin({
                   </Field>
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-indigo-500/20 transition hover:bg-indigo-700"
+                    className="editorial-btn-primary w-full py-3 text-sm"
                   >
                     {editingMemberId ? "Simpan perubahan" : "＋ Tambah anggota"}
                   </button>
@@ -1880,17 +1881,17 @@ export default function Admin({
           {activeSection === "rekap" && (
             <div className="space-y-6">
               <div
-                className="flex flex-col gap-3 rounded-[22px] border border-white/[0.08] bg-[#141418] p-5 sm:flex-row sm:items-center sm:justify-between"
+                className="editorial-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
-                  <h2 className="font-bold text-white">Pusat rekap data</h2>
-                  <p className="mt-1 text-xs text-zinc-400">
+                  <h2 className="font-extrabold text-[var(--text)]">Pusat rekap data</h2>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     Unduh ringkasan kelas dalam format Excel (.xls) dengan tabel
                     bergaris rapi & nama berkas otomatis memakai tanggal hari
                     ini.
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full border border-white/10 bg-[#18181D] px-3 py-1 text-[11px] font-bold text-indigo-300">
+                <span className="font-mono-tech shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] font-bold text-[var(--accent)]">
                   {buildExcelFileName("rekap")}
                 </span>
               </div>
@@ -2040,7 +2041,7 @@ export default function Admin({
                             })
                           : "Waktu tidak tersedia"}
                       </p>
-                      <p className="text-sm text-slate-200 bg-slate-900/40 p-3 rounded-lg mt-2 break-words leading-relaxed">
+                      <p className="mt-2 break-words rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-sm leading-relaxed text-[var(--text)]">
                         {item.message}
                       </p>
                     </article>
@@ -2220,7 +2221,7 @@ export default function Admin({
                     {pengumumanAdminList.map((item) => (
                       <article
                         key={item.id}
-                        className="rounded-xl border border-white/[0.08] bg-[#18181D] p-4"
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -2397,7 +2398,7 @@ export default function Admin({
                     {safeTugasList.map((item) => (
                       <article
                         key={item.id}
-                        className="rounded-xl border border-white/[0.08] bg-[#18181D] p-4"
+                        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
@@ -2852,7 +2853,7 @@ export default function Admin({
       {galleryModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
           <div
-            className={`my-8 w-full max-w-lg rounded-3xl border p-6 shadow-2xl ${isDark ? "border-white/10 bg-[#121629]" : "border-slate-200 bg-white"}`}
+            className="editorial-card my-8 w-full max-w-lg p-6 text-[var(--text)]"
           >
             <div className="mb-6 flex items-center justify-between">
               <div>

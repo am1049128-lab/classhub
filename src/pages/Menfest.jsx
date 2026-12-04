@@ -158,38 +158,40 @@ export default function Menfest({ onMenfestChange }) {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 p-4 sm:p-6 lg:p-8">
+    <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
       {/* Header & Status Banner */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
-              💌 MENFEST CAMPUS FEED
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+              MENFEST CAMPUS FEED
             </span>
-            <span className="text-xs text-zinc-500">•</span>
+            <span className="font-mono-tech text-xs text-[var(--muted)]">·</span>
             {isSupabase ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)]">
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
                 Supabase Connected
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-400">
+              <span className="font-mono-tech inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--muted)]">
                 ⚡ Mode Lokal
               </span>
             )}
+            <span className="sticker-note text-base">sampaikan dengan baik!</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            💌 Menfest & Aspirasi Mahasiswa
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-4xl">
+            Menfest & Aspirasi<span className="text-[var(--accent)]">.</span>
           </h1>
-          <p className="mt-1 max-w-2xl text-xs sm:text-sm text-zinc-400">
-            Kirim pesan anonim, curahan hati, salam apresiasi, atau semangat untuk teman sekelas dan satu fakultas secara aman dan menyenangkan.
+          <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--muted)] sm:text-sm">
+            Kirim pesan anonim, curahan hati, salam apresiasi, atau semangat untuk teman sekelas dan satu fakultas secara aman dan jujur.
           </p>
 
-          {/* 7-Day Auto-Reset Glass Capsule Banner */}
-          <div className="mt-3.5 flex items-center gap-3 rounded-[16px] border border-amber-500/25 bg-amber-500/[0.08] p-3 text-xs text-amber-300">
-            <span className="text-base shrink-0">⏳</span>
-            <p className="font-medium">
-              Feed Menfest otomatis di-reset setiap 7 hari agar selalu segar & relevan bagi civitas akademika FTIA.
+          {/* 7-Day Auto-Reset Banner */}
+          <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--text)]">
+            <span className="shrink-0 text-base">⏳</span>
+            <p className="font-medium text-[var(--muted)]">
+              Feed Menfest otomatis di-reset setiap <strong className="text-[var(--text)]">7 hari</strong> agar selalu segar & relevan bagi civitas akademika FTIA.
             </p>
           </div>
         </div>
@@ -199,29 +201,29 @@ export default function Menfest({ onMenfestChange }) {
           type="button"
           onClick={loadData}
           disabled={loading}
-          className="shrink-0 flex items-center justify-center gap-2 rounded-full border border-white/10 bg-[#141418] px-4 py-2.5 text-xs font-semibold text-zinc-300 transition hover:border-white/20 hover:text-white active:scale-95 disabled:opacity-50"
+          className="editorial-btn-secondary flex shrink-0 items-center justify-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50"
         >
           <span>🔄</span>
           <span>{loading ? "Memuat..." : "Refresh Feed"}</span>
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* KOLOM KIRI: FORM KIRIM MENFEST */}
         <div className="lg:col-span-1">
-          <div className="lg:sticky lg:top-24 rounded-[24px] border border-white/[0.08] bg-[#141418] p-5 sm:p-6 shadow-xl space-y-4">
-            <div className="flex items-center gap-3 border-b border-white/5 pb-3.5">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-white/5 border border-white/10 text-xl">
+          <div className="editorial-card space-y-4 p-5 sm:p-6 lg:sticky lg:top-24">
+            <div className="flex items-center gap-3 border-b border-[var(--border)] pb-3.5">
+              <span className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xl">
                 ✍️
               </span>
               <div>
-                <h2 className="text-base font-bold text-white">Kirim Pesan Menfest</h2>
-                <p className="text-xs text-zinc-400">Identitasmu bisa dibuat anonim</p>
+                <h2 className="text-base font-extrabold text-[var(--text)]">Kirim Pesan Menfest</h2>
+                <p className="text-xs text-[var(--muted)]">Identitasmu bisa dibuat anonim</p>
               </div>
             </div>
 
             {submitSuccess && (
-              <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs text-center font-bold animate-bounce">
+              <div className="rounded-2xl border border-[var(--accent)] bg-[var(--surface)] p-3 text-center text-xs font-bold text-[var(--accent)]">
                 🎉 Menfest kamu berhasil dikirim & diposting ke feed!
               </div>
             )}
@@ -229,26 +231,26 @@ export default function Menfest({ onMenfestChange }) {
             <form onSubmit={handleKirim} className="space-y-4 text-xs">
               {/* Kepada */}
               <div>
-                <label className="block mb-1.5 font-bold text-zinc-300">Kepada (To):</label>
+                <label className="mb-1.5 block font-bold text-[var(--text)]">Kepada (To):</label>
                 <input
                   type="text"
                   placeholder="Contoh: Teman-teman IF 2026 / Si dia di lab 3"
                   value={toWho}
                   onChange={(e) => setToWho(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#18181D] px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 outline-none transition focus:border-white/30"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]"
                 />
               </div>
 
               {/* Dari / Anonim Toggle */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-bold text-zinc-300">Dari (From):</label>
-                  <label className="flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] cursor-pointer text-zinc-300 hover:bg-white/10 transition">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="font-bold text-[var(--text)]">Dari (From):</label>
+                  <label className="flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--text)] transition-colors hover:border-[var(--muted)]">
                     <input
                       type="checkbox"
                       checked={isAnon}
                       onChange={(e) => setIsAnon(e.target.checked)}
-                      className="rounded accent-white"
+                      className="rounded accent-[var(--accent)]"
                     />
                     <span className="font-semibold">Kirim Anonim 🎭</span>
                   </label>
@@ -260,17 +262,17 @@ export default function Menfest({ onMenfestChange }) {
                     placeholder="Nama pena / inisial kamu..."
                     value={sender}
                     onChange={(e) => setSender(e.target.value)}
-                    className="w-full rounded-xl border border-white/10 bg-[#18181D] px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 outline-none transition focus:border-white/30"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]"
                   />
                 )}
               </div>
 
               {/* Pilihan Warna Kartu */}
               <div>
-                <label className="block mb-2 font-bold text-zinc-300">
+                <label className="mb-2 block font-bold text-[var(--text)]">
                   Warna Aksen Kartu:
                 </label>
-                <div className="grid grid-cols-5 gap-2.5 max-w-xs mx-auto sm:flex sm:flex-wrap sm:justify-center sm:gap-2 sm:max-w-none">
+                <div className="mx-auto grid max-w-xs grid-cols-5 gap-2.5 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center sm:gap-2">
                   {COLOR_OPTIONS.map((color) => (
                     <button
                       key={color.id}
@@ -278,10 +280,10 @@ export default function Menfest({ onMenfestChange }) {
                       title={color.label}
                       aria-label={`Pilih ${color.label}`}
                       onClick={() => setSelectedColor(color.id)}
-                      className={`h-7 w-7 rounded-full ${color.bg} shadow-md transition-all duration-200 hover:scale-110 ${
+                      className={`h-7 w-7 rounded-full ${color.bg} transition-transform duration-150 hover:scale-110 ${
                         selectedColor === color.id
-                          ? "scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#141418] shadow-lg"
-                          : "opacity-60 hover:opacity-100"
+                          ? "scale-110 ring-2 ring-[var(--text)] ring-offset-2 ring-offset-[var(--card)]"
+                          : "opacity-65 hover:opacity-100"
                       }`}
                     />
                   ))}
@@ -290,9 +292,9 @@ export default function Menfest({ onMenfestChange }) {
 
               {/* Pesan */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="font-bold text-zinc-300">Isi Pesan Menfest *</label>
-                  <span className="text-[10px] text-zinc-500 font-mono">
+                <div className="mb-1.5 flex items-center justify-between">
+                  <label className="font-bold text-[var(--text)]">Isi Pesan Menfest *</label>
+                  <span className="font-mono-tech text-[10px] text-[var(--muted)]">
                     {message.length}/500
                   </span>
                 </div>
@@ -302,15 +304,15 @@ export default function Menfest({ onMenfestChange }) {
                   maxLength={500}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Ketik pesan yang ingin kamu sampaikan... Bersikaplah sopan dan saling mendukung sesama mahasiswa! ✨"
-                  className="w-full rounded-2xl border border-white/10 bg-[#18181D] px-4 py-3 text-xs text-white placeholder-zinc-500 outline-none resize-none transition focus:border-white/30 leading-relaxed"
+                  placeholder="Ketik pesan yang ingin kamu sampaikan... Bersikaplah sopan dan saling mendukung sesama mahasiswa!"
+                  className="w-full resize-none rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs leading-relaxed text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting || !message.trim()}
-                className="w-full py-3 rounded-full font-bold bg-white text-black hover:bg-zinc-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition duration-200 flex items-center justify-center gap-2 shadow-lg"
+                className="editorial-btn-primary flex w-full items-center justify-center gap-2 py-3 text-xs disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>🚀</span>
                 <span>
@@ -322,44 +324,44 @@ export default function Menfest({ onMenfestChange }) {
         </div>
 
         {/* KOLOM KANAN: FEED MENFEST */}
-        <div className="lg:col-span-2 space-y-4">
+        <div className="space-y-4 lg:col-span-2">
           {/* Search Filter Bar */}
-          <div className="rounded-[22px] border border-white/[0.08] bg-[#141418] p-3.5 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 rounded-full border border-white/10 bg-[#18181D] px-4 py-2 text-xs w-full sm:w-auto transition focus-within:border-white/30">
-              <span className="text-zinc-400">🔍</span>
+          <div className="editorial-card flex items-center justify-between gap-3 p-3.5">
+            <div className="flex w-full items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs transition-colors focus-within:border-[var(--muted)] sm:w-auto">
+              <span className="text-[var(--muted)]">🔍</span>
               <input
                 type="text"
                 placeholder="Cari pesan, penerima, pengirim..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="bg-transparent outline-none text-white placeholder-zinc-500 w-full sm:w-60"
+                className="w-full bg-transparent text-[var(--text)] placeholder-[var(--muted)] outline-none sm:w-60"
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
-                  className="text-zinc-500 hover:text-white text-xs"
+                  className="text-xs text-[var(--muted)] hover:text-[var(--text)]"
                 >
                   ✕
                 </button>
               )}
             </div>
-            <span className="text-xs text-zinc-400 font-semibold shrink-0 pr-2 hidden sm:inline">
+            <span className="font-mono-tech hidden shrink-0 pr-2 text-xs font-semibold text-[var(--muted)] sm:inline">
               {filtered.length} Menfest
             </span>
           </div>
 
-          {/* Menfest Feed Cards (Lyrics / Now Playing Share Aesthetic) */}
+          {/* Menfest Feed Cards (Solid Editorial Card + Accent Strip) */}
           {loading ? (
-            <div className="rounded-[24px] border border-white/[0.08] bg-[#141418] py-16 text-center text-zinc-400 space-y-3">
-              <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-              <p className="text-xs font-semibold text-zinc-300">Memuat pesan Menfest...</p>
+            <div className="editorial-card space-y-3 py-16 text-center text-[var(--muted)]">
+              <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" />
+              <p className="text-xs font-semibold text-[var(--text)]">Memuat pesan Menfest...</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-[24px] border border-white/[0.08] bg-[#141418] p-12 text-center text-zinc-400">
-              <span className="text-5xl block mb-3">💌</span>
-              <p className="font-bold text-white text-base">Belum ada pesan Menfest</p>
-              <p className="mt-1 text-xs text-zinc-500">
+            <div className="editorial-card p-12 text-center text-[var(--muted)]">
+              <span className="mb-3 block text-5xl">💌</span>
+              <p className="text-base font-bold text-[var(--text)]">Belum ada pesan Menfest</p>
+              <p className="mt-1 text-xs">
                 Jadilah yang pertama mengirim pesan di formulir sebelah kiri!
               </p>
             </div>
@@ -370,30 +372,29 @@ export default function Menfest({ onMenfestChange }) {
                 return (
                   <article
                     key={item.id}
-                    className="relative rounded-[22px] border border-white/[0.08] p-5 sm:p-6 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:border-white/20"
+                    className="editorial-card editorial-card-hover relative p-5 sm:p-6"
                     style={{
-                      background: `linear-gradient(145deg, ${accentColor.hex}14 0%, #141418 60%)`,
                       borderLeft: `4px solid ${accentColor.hex}`,
                     }}
                   >
                     {/* Header Info */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className="px-3 py-1 rounded-full text-xs font-bold border"
+                          className="rounded-full border px-3 py-1 text-xs font-bold"
                           style={{
-                            backgroundColor: `${accentColor.hex}18`,
-                            borderColor: `${accentColor.hex}40`,
+                            borderColor: `${accentColor.hex}55`,
+                            backgroundColor: `${accentColor.hex}12`,
                             color: accentColor.hex,
                           }}
                         >
                           Kepada: {item.to_who}
                         </span>
-                        <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-white/5 text-zinc-300 border border-white/10">
+                        <span className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--muted)]">
                           Dari: {item.sender}
                         </span>
                       </div>
-                      <time className="text-[11px] text-zinc-500 font-medium shrink-0">
+                      <time className="font-mono-tech shrink-0 text-[11px] font-medium text-[var(--muted)]">
                         {item.created_at
                           ? new Date(item.created_at).toLocaleString("id-ID", {
                               dateStyle: "medium",
@@ -403,8 +404,8 @@ export default function Menfest({ onMenfestChange }) {
                       </time>
                     </div>
 
-                    {/* Pesan Menfest (Lyrics Typography) */}
-                    <p className="text-sm sm:text-base leading-relaxed my-3 font-semibold break-words text-zinc-100">
+                    {/* Pesan Menfest */}
+                    <p className="my-3 break-words text-sm font-semibold leading-relaxed text-[var(--text)] sm:text-base">
                       &ldquo;{item.message}&rdquo;
                     </p>
 
@@ -420,23 +421,23 @@ export default function Menfest({ onMenfestChange }) {
                           : replies.slice(-2);
 
                       return (
-                        <div className="mt-4 space-y-2 border-l-2 border-white/10 pl-3 sm:pl-4">
+                        <div className="mt-4 space-y-2 border-l-2 border-[var(--border)] pl-3 sm:pl-4">
                           {visibleReplies.map((reply) => (
                             <div
                               key={reply.id}
-                              className="rounded-2xl rounded-tl-sm bg-black/30 border border-white/5 px-3.5 py-2.5"
+                              className="rounded-2xl rounded-tl-sm border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5"
                             >
                               <div className="flex min-w-0 items-center justify-between gap-2">
-                                <span className="truncate text-xs font-bold text-zinc-200">
+                                <span className="truncate text-xs font-bold text-[var(--text)]">
                                   {reply.sender || "Anonim 🎭"}
                                 </span>
-                                <time className="shrink-0 text-[10px] text-zinc-500">
+                                <time className="font-mono-tech shrink-0 text-[10px] text-[var(--muted)]">
                                   {reply.created_at
                                     ? new Date(reply.created_at).toLocaleDateString("id-ID")
                                     : "Baru"}
                                 </time>
                               </div>
-                              <p className="mt-1 break-words text-xs leading-relaxed text-zinc-300">
+                              <p className="mt-1 break-words text-xs leading-relaxed text-[var(--text)]">
                                 {reply.text}
                               </p>
                             </div>
@@ -451,7 +452,7 @@ export default function Menfest({ onMenfestChange }) {
                                   [item.id]: !isExpanded,
                                 }))
                               }
-                              className="px-2 text-xs font-bold text-zinc-400 hover:text-white transition"
+                              className="font-mono-tech px-2 text-xs font-bold text-[var(--accent)] hover:underline"
                             >
                               {isExpanded
                                 ? "Sembunyikan balasan ☝️"
@@ -466,14 +467,14 @@ export default function Menfest({ onMenfestChange }) {
                     {replyingTo === item.id && (
                       <form
                         onSubmit={(event) => handleReplySubmit(event, item.id)}
-                        className="mt-3.5 space-y-2.5 rounded-[18px] border border-white/10 bg-[#18181D] p-3.5"
+                        className="mt-3.5 space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
                       >
                         <input
                           type="text"
                           value={replySender}
                           onChange={(event) => setReplySender(event.target.value)}
                           placeholder="Nama pengirim (opsional / Anonim)"
-                          className="w-full rounded-xl border border-white/10 bg-[#141418] px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-white/30"
+                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--text)] placeholder-[var(--muted)] outline-none focus:border-[var(--muted)]"
                         />
                         <textarea
                           required
@@ -482,20 +483,20 @@ export default function Menfest({ onMenfestChange }) {
                           value={replyText}
                           onChange={(event) => setReplyText(event.target.value)}
                           placeholder="Tulis balasan..."
-                          className="w-full resize-none rounded-xl border border-white/10 bg-[#141418] px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-white/30"
+                          className="w-full resize-none rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--text)] placeholder-[var(--muted)] outline-none focus:border-[var(--muted)]"
                         />
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setReplyingTo(null)}
-                            className="rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+                            className="rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--muted)] hover:text-[var(--text)]"
                           >
                             Batal
                           </button>
                           <button
                             type="submit"
                             disabled={replySubmitting || !replyText.trim()}
-                            className="rounded-full bg-white px-4 py-1.5 text-xs font-bold text-black hover:bg-zinc-200 disabled:opacity-50"
+                            className="editorial-btn-primary px-4 py-1.5 text-xs disabled:opacity-50"
                           >
                             {replySubmitting ? "Mengirim..." : "Kirim Balasan"}
                           </button>
@@ -504,13 +505,13 @@ export default function Menfest({ onMenfestChange }) {
                     )}
 
                     {/* Bottom Actions: Like, Reply & Copy */}
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/5 pt-3">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">
                       <div className="flex flex-wrap items-center gap-2">
                         {/* Like Button */}
                         <button
                           type="button"
                           onClick={() => handleLike(item.id, item.likes)}
-                          className="flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-400 transition-all hover:bg-rose-500/20 active:scale-95"
+                          className="font-mono-tech flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
                         >
                           <span>❤️</span>
                           <span>{item.likes || 0}</span>
@@ -522,7 +523,7 @@ export default function Menfest({ onMenfestChange }) {
                           onClick={() =>
                             setReplyingTo(replyingTo === item.id ? null : item.id)
                           }
-                          className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-bold text-zinc-300 transition hover:bg-white/10 hover:text-white"
+                          className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
                         >
                           <span>💬</span>
                           <span>
@@ -538,7 +539,7 @@ export default function Menfest({ onMenfestChange }) {
                       <button
                         type="button"
                         onClick={() => handleCopy(item.message)}
-                        className="flex items-center gap-1.5 rounded-full border border-white/5 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-400 hover:bg-white/10 hover:text-white transition"
+                        className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--muted)] transition-colors hover:border-[var(--muted)] hover:text-[var(--text)]"
                         title="Salin isi pesan"
                       >
                         <span>📋</span>

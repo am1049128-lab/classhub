@@ -13,14 +13,14 @@ const Admin = lazy(() => import("./pages/Admin"));
 
 function PageFallback() {
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8 space-y-6 animate-pulse">
-      <div className="h-8 w-48 rounded-xl bg-white/5" />
-      <div className="h-4 w-72 rounded-lg bg-white/5" />
-      <div className="h-14 w-full rounded-[22px] bg-white/5" />
+    <div className="mx-auto max-w-5xl px-4 sm:px-6 py-8 space-y-6 animate-pulse">
+      <div className="h-8 w-48 rounded-xl bg-[var(--surface)]" />
+      <div className="h-4 w-72 rounded-lg bg-[var(--surface)]" />
+      <div className="h-14 w-full rounded-2xl bg-[var(--surface)]" />
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
-        <div className="h-44 rounded-[22px] bg-white/5" />
-        <div className="h-44 rounded-[22px] bg-white/5" />
-        <div className="h-44 rounded-[22px] bg-white/5" />
+        <div className="h-44 rounded-2xl bg-[var(--surface)]" />
+        <div className="h-44 rounded-2xl bg-[var(--surface)]" />
+        <div className="h-44 rounded-2xl bg-[var(--surface)]" />
       </div>
     </div>
   );
@@ -261,8 +261,17 @@ function AppContent() {
 
   return (
     <div
-      className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#09090B] text-white selection:bg-white/20 selection:text-white"
+      className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]"
     >
+      {isPublicPage && (
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[120] focus:rounded-full focus:bg-[var(--btn-bg)] focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-[var(--btn-text)]"
+        >
+          Langsung ke isi
+        </a>
+      )}
+
       {isPublicPage && (
         <Navbar
           activePage={activePage}
@@ -273,7 +282,7 @@ function AppContent() {
         />
       )}
 
-      <main className="flex-1 pb-16">
+      <main id="main-content" className="flex-1 pb-16">
         <Suspense fallback={<PageFallback />}>
           {pages[activePage] || pages.beranda}
         </Suspense>

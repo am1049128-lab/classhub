@@ -221,7 +221,7 @@ export default function Anggota({
             <button
               type="button"
               onClick={() => setSelectedProdi?.('Semua')}
-              className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+              className={`spring-press whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                 activeProdi === 'Semua'
                   ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
                   : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]'
@@ -237,7 +237,7 @@ export default function Anggota({
                   key={prodi}
                   type="button"
                   onClick={() => setSelectedProdi?.(prodi)}
-                  className={`flex whitespace-nowrap items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                  className={`spring-press flex whitespace-nowrap items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                     isActive
                       ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
                       : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]'
@@ -304,14 +304,15 @@ export default function Anggota({
             <p className="mt-1 text-xs">Coba ubah kata kunci pencarian atau ganti filter Program Studi.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-            {filtered.map(member => {
+          <div key={activeProdi} className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+            {filtered.map((member, index) => {
               const birthdayToday = isBirthdayToday(member.birthday);
               return (
               <div
                 key={member.id}
                 onClick={() => setSelectedAnggota(member)}
-                className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-colors ${
+                style={{ '--stagger-index': Math.min(index, 8) }}
+                className={`animate-card-stagger spring-press group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-colors ${
                   birthdayToday
                     ? 'birthday-card border-[var(--accent)] bg-[var(--surface)]'
                     : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
@@ -369,7 +370,7 @@ export default function Anggota({
 
                 <div className="relative z-[1] mt-3.5 flex items-center justify-between border-t border-[var(--border)] pt-2.5 text-[11px] text-[var(--muted)]">
                   <span>Klik untuk detail</span>
-                  <span className="font-bold text-[var(--text)]">→</span>
+                  <span className="font-bold text-[var(--text)] transition-transform duration-150 group-hover:translate-x-0.5">→</span>
                 </div>
               </div>
               );
@@ -407,7 +408,7 @@ export default function Anggota({
           onClick={() => setSelectedAnggota(null)}
         >
           <div
-            className={`editorial-card relative w-full max-w-md overflow-hidden p-6 sm:p-8 text-center ${
+            className={`animate-modal-enter editorial-card relative w-full max-w-md overflow-hidden p-6 sm:p-8 text-center ${
               selectedIsBirthday ? 'border-[var(--accent)]' : ''
             }`}
             onClick={event => event.stopPropagation()}

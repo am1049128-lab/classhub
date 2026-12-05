@@ -45,6 +45,7 @@ export default function Menfest({ onMenfestChange }) {
   const [replySender, setReplySender] = useState("");
   const [replyText, setReplyText] = useState("");
   const [replySubmitting, setReplySubmitting] = useState(false);
+  const [likedPopId, setLikedPopId] = useState(null);
 
   // Load menfest
   const loadData = async () => {
@@ -103,6 +104,10 @@ export default function Menfest({ onMenfestChange }) {
   };
 
   const handleLike = async (id, currentLikes = 0) => {
+    setLikedPopId(id);
+    setTimeout(() => {
+      setLikedPopId((current) => (current === id ? null : current));
+    }, 300);
     // Optimistic UI update
     setMenfestList((prev) =>
       prev.map((m) => (m.id === id ? { ...m, likes: (m.likes || 0) + 1 } : m)),
@@ -124,12 +129,12 @@ export default function Menfest({ onMenfestChange }) {
         const nextList = prev.map((item) =>
           item.id === itemId
             ? {
-                ...item,
-                replies: [
-                  ...(Array.isArray(item.replies) ? item.replies : []),
-                  reply,
-                ],
-              }
+              ...item,
+              replies: [
+                ...(Array.isArray(item.replies) ? item.replies : []),
+                reply,
+              ],
+            }
             : item,
         );
         onMenfestChange?.(nextList);
@@ -223,7 +228,7 @@ export default function Menfest({ onMenfestChange }) {
             </div>
 
             {submitSuccess && (
-              <div className="rounded-2xl border border-[var(--accent)] bg-[var(--surface)] p-3 text-center text-xs font-bold text-[var(--accent)]">
+              <div className="animate-dropdown-enter rounded-2xl border border-[var(--accent)] bg-[var(--surface)] p-3 text-center text-xs font-bold text-[var(--accent)]">
                 🎉 Menfest kamu berhasil dikirim & diposting ke feed!
               </div>
             )}
@@ -280,11 +285,10 @@ export default function Menfest({ onMenfestChange }) {
                       title={color.label}
                       aria-label={`Pilih ${color.label}`}
                       onClick={() => setSelectedColor(color.id)}
-                      className={`h-7 w-7 rounded-full ${color.bg} transition-transform duration-150 hover:scale-110 ${
-                        selectedColor === color.id
+                      className={`h-7 w-7 rounded-full ${color.bg} transition-transform duration-150 hover:scale-110 ${selectedColor === color.id
                           ? "scale-110 ring-2 ring-[var(--text)] ring-offset-2 ring-offset-[var(--card)]"
                           : "opacity-65 hover:opacity-100"
-                      }`}
+                        }`}
                     />
                   ))}
                 </div>
@@ -367,15 +371,16 @@ export default function Menfest({ onMenfestChange }) {
             </div>
           ) : (
             <div className="space-y-4">
-              {filtered.map((item) => {
+              {filtered.map((item, index) => {
                 const accentColor = getColorOption(item.color);
                 return (
                   <article
                     key={item.id}
-                    className="editorial-card editorial-card-hover relative p-5 sm:p-6"
                     style={{
                       borderLeft: `4px solid ${accentColor.hex}`,
+                      '--stagger-index': Math.min(index, 6),
                     }}
+                    className="animate-card-stagger editorial-card editorial-card-hover relative p-5 sm:p-6"
                   >
                     {/* Header Info */}
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -397,9 +402,9 @@ export default function Menfest({ onMenfestChange }) {
                       <time className="font-mono-tech shrink-0 text-[11px] font-medium text-[var(--muted)]">
                         {item.created_at
                           ? new Date(item.created_at).toLocaleString("id-ID", {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            })
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })
                           : "Baru saja"}
                       </time>
                     </div>
@@ -467,7 +472,7 @@ export default function Menfest({ onMenfestChange }) {
                     {replyingTo === item.id && (
                       <form
                         onSubmit={(event) => handleReplySubmit(event, item.id)}
-                        className="mt-3.5 space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
+                        className="animate-dropdown-enter mt-3.5 space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
                       >
                         <input
                           type="text"
@@ -511,9 +516,9 @@ export default function Menfest({ onMenfestChange }) {
                         <button
                           type="button"
                           onClick={() => handleLike(item.id, item.likes)}
-                          className="font-mono-tech flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
+                          className="spring-press font-mono-tech flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
                         >
-                          <span>❤️</span>
+                          <span className={likedPopId === item.id ? "animate-heart-pop" : ""}>❤️</span>
                           <span>{item.likes || 0}</span>
                         </button>
 
@@ -523,7 +528,7 @@ export default function Menfest({ onMenfestChange }) {
                           onClick={() =>
                             setReplyingTo(replyingTo === item.id ? null : item.id)
                           }
-                          className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
+                          className="spring-press flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
                         >
                           <span>💬</span>
                           <span>

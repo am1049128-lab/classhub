@@ -221,9 +221,125 @@
     }
   }
 
+  /* ===== Crisp Editorial Micro-Animations ===== */
+  @keyframes pageEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+  .animate-page-enter {
+    animation: pageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes dropdownEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, -6px, 0) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+  .animate-dropdown-enter {
+    transform-origin: top left;
+    animation: dropdownEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes modalEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+  .animate-modal-enter {
+    animation: modalEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes cardStagger {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+  .animate-card-stagger {
+    animation: cardStagger 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--stagger-index, 0) * 30ms);
+  }
+
+  @keyframes tickerEnter {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+  .animate-ticker-enter {
+    animation: tickerEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes heartPop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.32); }
+    75% { transform: scale(0.92); }
+    100% { transform: scale(1); }
+  }
+  .animate-heart-pop {
+    display: inline-block;
+    animation: heartPop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes eqBar1 {
+    0%, 100% { transform: scaleY(0.35); }
+    50% { transform: scaleY(1); }
+  }
+  @keyframes eqBar2 {
+    0%, 100% { transform: scaleY(0.85); }
+    45% { transform: scaleY(0.3); }
+    75% { transform: scaleY(1); }
+  }
+  @keyframes eqBar3 {
+    0%, 100% { transform: scaleY(0.5); }
+    35% { transform: scaleY(1); }
+    70% { transform: scaleY(0.35); }
+  }
+  .animate-eq-1,
+  .animate-eq-2,
+  .animate-eq-3 {
+    transform-origin: bottom;
+  }
+  .animate-eq-1 { animation: eqBar1 0.8s ease-in-out infinite; }
+  .animate-eq-2 { animation: eqBar2 0.65s ease-in-out infinite; }
+  .animate-eq-3 { animation: eqBar3 0.9s ease-in-out infinite; }
+
   @media (prefers-reduced-motion: reduce) {
     .birthday-spark,
-    .birthday-confetti {
+    .birthday-confetti,
+    .animate-page-enter,
+    .animate-dropdown-enter,
+    .animate-modal-enter,
+    .animate-card-stagger,
+    .animate-ticker-enter,
+    .animate-heart-pop,
+    .animate-eq-1,
+    .animate-eq-2,
+    .animate-eq-3 {
       animation: none;
     }
     .birthday-spark { opacity: 0.6; }

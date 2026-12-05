@@ -98,7 +98,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
                   key={hari}
                   type="button"
                   onClick={() => setActiveHari(hari)}
-                  className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                  className={`spring-press flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                     isActive
                       ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
                       : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]'
@@ -168,13 +168,14 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
                 </p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {listJadwal.map(item => {
+              <div key={`${activeHari}-${filterProdi}`} className="space-y-3">
+                {listJadwal.map((item, index) => {
                   const isOngoing = isClassActiveNow(item.hari, item.jam);
                   return (
                     <article
                       key={item.id}
-                      className={`group relative flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors sm:flex-row sm:items-center ${
+                      style={{ '--stagger-index': Math.min(index, 8) }}
+                      className={`animate-card-stagger group relative flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors sm:flex-row sm:items-center ${
                         isOngoing
                           ? 'border-[var(--accent)] bg-[var(--surface)]'
                           : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--muted)]'

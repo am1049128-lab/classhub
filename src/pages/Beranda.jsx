@@ -701,13 +701,13 @@ export default function Beranda({
               key={stat.label}
               type="button"
               onClick={stat.action}
-              className="editorial-card editorial-card-hover flex min-h-[112px] flex-col justify-between p-4 text-left"
+              className="group spring-press editorial-card editorial-card-hover flex min-h-[112px] flex-col justify-between p-4 text-left"
             >
               <div className="flex items-center justify-between">
                 <span className="font-mono-tech text-[11px] font-bold text-[var(--accent)]">
                   {stat.num}
                 </span>
-                <span className="font-mono-tech text-xs text-[var(--muted)]">→</span>
+                <span className="font-mono-tech text-xs text-[var(--muted)] transition-transform duration-150 group-hover:translate-x-0.5">→</span>
               </div>
               <div>
                 <div
@@ -826,7 +826,7 @@ export default function Beranda({
                   <button
                     type="button"
                     onClick={() => setSelectedStudentDetail(mhs)}
-                    className="shrink-0 rounded-full p-2 text-sm text-[var(--muted)] hover:bg-[var(--card)] hover:text-[var(--text)]"
+                    className="spring-press shrink-0 rounded-full p-2 text-sm text-[var(--muted)] transition-colors hover:bg-[var(--card)] hover:text-[var(--text)]"
                     title="Lihat detail quote & info"
                     aria-label="Detail Mahasiswa"
                   >
@@ -1104,7 +1104,7 @@ export default function Beranda({
           aria-modal="true"
         >
           <div
-            className="editorial-card relative w-full max-w-sm space-y-4 p-6 text-center"
+            className="animate-modal-enter editorial-card relative w-full max-w-sm space-y-4 p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
             <button

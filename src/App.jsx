@@ -284,7 +284,12 @@ function AppContent() {
 
       <main id="main-content" className="flex-1 pb-16">
         <Suspense fallback={<PageFallback />}>
-          {pages[activePage] || pages.beranda}
+          <div
+            key={activePage === "anggota" ? "prodi" : activePage}
+            className="animate-page-enter"
+          >
+            {pages[activePage] || pages.beranda}
+          </div>
         </Suspense>
       </main>
 

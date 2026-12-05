@@ -133,16 +133,16 @@ export default function BottomLiveBar({
         </div>
 
         {/* Bagian Tengah: Live Info */}
-        <div className="min-w-0 flex-1">
+        <div key={modeIndex} className="min-w-0 flex-1 animate-ticker-enter">
           <p className="text-[13px] sm:text-[14px] font-bold text-white truncate group-hover:text-white/90">
             {title}
           </p>
           <div className="flex items-center gap-2 text-[11px] sm:text-[12px] text-[#9E9EA9] truncate">
             {/* 3-Bar Equalizer animation */}
             <div className="flex items-end gap-[2px] h-[10px] w-[11px] shrink-0" aria-hidden="true">
-              <span className={`w-[2.5px] h-full bg-white/80 rounded-sm ${isPlaying ? 'animate-eq-1' : 'h-[3px]'}`} />
-              <span className={`w-[2.5px] h-full bg-white/80 rounded-sm ${isPlaying ? 'animate-eq-2' : 'h-[7px]'}`} />
-              <span className={`w-[2.5px] h-full bg-white/80 rounded-sm ${isPlaying ? 'animate-eq-3' : 'h-[5px]'}`} />
+              <span className={`w-[2.5px] bg-white/80 rounded-sm ${isPlaying ? 'h-full animate-eq-1' : 'h-[3px]'}`} />
+              <span className={`w-[2.5px] bg-white/80 rounded-sm ${isPlaying ? 'h-full animate-eq-2' : 'h-[7px]'}`} />
+              <span className={`w-[2.5px] bg-white/80 rounded-sm ${isPlaying ? 'h-full animate-eq-3' : 'h-[5px]'}`} />
             </div>
             <span className="truncate">{subtitle}</span>
           </div>

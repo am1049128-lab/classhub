@@ -98,7 +98,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
         {/* Sedang Proses */}
         <div
           onClick={() => setFilterStatus(filterStatus === 'Proses' ? 'Semua' : 'Proses')}
-          className={`cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
+          className={`spring-press cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
             filterStatus === 'Proses'
               ? 'border-[var(--accent)] bg-[var(--surface)]'
               : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
@@ -112,7 +112,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
         {/* Sudah Selesai */}
         <div
           onClick={() => setFilterStatus(filterStatus === 'Selesai' ? 'Semua' : 'Selesai')}
-          className={`cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
+          className={`spring-press cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
             filterStatus === 'Selesai'
               ? 'border-[var(--accent)] bg-[var(--surface)]'
               : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
@@ -136,7 +136,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
                   key={st}
                   type="button"
                   onClick={() => setFilterStatus(st)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                  className={`spring-press shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
                     isActive
                       ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
                       : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]'
@@ -188,8 +188,8 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
 
       {/* Task Cards Grid */}
       {!loading && !tugasLoading && filteredTugas.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {filteredTugas.map(t => {
+        <div key={`${filterStatus}-${filterProdi}`} className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {filteredTugas.map((t, index) => {
             const deadlineValue = String(t.deadline || '');
             const isValidDate = isValidDeadline(deadlineValue)
               || (deadlineValue.includes('T') && Number.isFinite(new Date(deadlineValue).getTime()));
@@ -204,7 +204,8 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
             return (
               <div
                 key={t.id}
-                className={`flex flex-col justify-between rounded-2xl border p-5 transition-colors ${
+                style={{ '--stagger-index': Math.min(index, 8) }}
+                className={`animate-card-stagger flex flex-col justify-between rounded-2xl border p-5 transition-colors ${
                   isUrgent
                     ? 'border-[var(--accent)] bg-[var(--surface)]'
                     : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'

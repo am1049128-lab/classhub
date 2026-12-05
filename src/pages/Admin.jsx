@@ -43,11 +43,11 @@ const sections = [
   { id: "struktur", label: "Struktur Pengurus", icon: "structure" },
   { id: "menfest", label: "Moderasi Menfest", icon: "✉" },
   { id: "galeri", label: "Kelola Galeri", icon: "gallery" },
-  { id: "pengumuman", label: "Kelola Pengumuman", icon: "📣" },
+  { id: "pengumuman", label: "Kelola Pengumuman", icon: "announcement" },
   { id: "database", label: "Database", icon: "◈" },
   { id: "tugas", label: "Kelola Tugas", icon: "task" },
   { id: "jadwal", label: "Kelola Jadwal", icon: "calendar" },
-  { id: "rekap", label: "Rekap & Export", icon: "📊" },
+  { id: "rekap", label: "Rekap & Export", icon: "rekap" },
   { id: "security", label: "Keamanan Akun", icon: "lock" },
 ];
 
@@ -296,6 +296,50 @@ function CalendarIcon() {
       <rect x="3" y="5" width="18" height="16" rx="2" />
       <path
         d="M3 10h18M8 3v4M16 3v4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function AnnouncementIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <path
+        d="m3 11 18-5v12L3 14v-3Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11.6 16.8a3 3 0 1 1-5.8-1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function RecapIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path
+        d="M8 16v-4m4 4V8m4 8v-6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -762,6 +806,8 @@ export default function Admin({
     if (icon === "lock") return <LockIcon />;
     if (icon === "task") return <TaskIcon />;
     if (icon === "calendar") return <CalendarIcon />;
+    if (icon === "announcement") return <AnnouncementIcon />;
+    if (icon === "rekap") return <RecapIcon />;
     return icon;
   };
 

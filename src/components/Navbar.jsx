@@ -51,6 +51,42 @@ function ShieldIcon() {
   );
 }
 
+function AllProdiIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ComputerIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <rect x="4" y="5" width="16" height="11" rx="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2 19h20" />
+    </svg>
+  );
+}
+
+function InfoSysIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 20h16M7 16v-4m5 4V8m5 8v-6" />
+    </svg>
+  );
+}
+
+function ActuarialIcon() {
+  return (
+    <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5" />
+    </svg>
+  );
+}
+
 export default function Navbar({
   activePage,
   setActivePage,
@@ -140,11 +176,10 @@ export default function Navbar({
                       e.stopPropagation();
                       setProdiDropdownOpen((prev) => !prev);
                     }}
-                    className={`flex shrink-0 select-none items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 ${
-                      isActive
+                    className={`spring-press flex shrink-0 select-none items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 ${isActive
                         ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
                         : 'text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
-                    }`}
+                      }`}
                   >
                     <item.Icon />
                     <span className="hidden md:inline">{item.label}</span>
@@ -156,7 +191,7 @@ export default function Navbar({
 
                   {/* Dropdown Menu 4 Pilihan */}
                   {prodiDropdownOpen && (
-                    <div className="absolute left-0 top-full z-[100] mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)]">
+                    <div className="animate-dropdown-enter absolute left-0 top-full z-[100] mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)]">
                       <div className="font-mono-tech border-b border-[var(--border)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                         Pilih Program Studi
                       </div>
@@ -165,14 +200,13 @@ export default function Navbar({
                         <button
                           type="button"
                           onClick={() => handleNavClick('prodi', 'Semua')}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                            selectedProdi === 'Semua' && isActive
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${selectedProdi === 'Semua' && isActive
                               ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
                               : 'text-[var(--text)] hover:bg-[var(--surface)]'
-                          }`}
+                            }`}
                         >
                           <span className="flex items-center gap-2">
-                            <span>🌟</span>
+                            <AllProdiIcon />
                             <span>Seluruh Prodi</span>
                           </span>
                           <span className="font-mono-tech text-[10px] opacity-70">Semua</span>
@@ -182,14 +216,13 @@ export default function Navbar({
                         <button
                           type="button"
                           onClick={() => handleNavClick('prodi', 'Ilmu Komputer')}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                            selectedProdi?.toLowerCase() === 'ilmu komputer' && isActive
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${selectedProdi?.toLowerCase() === 'ilmu komputer' && isActive
                               ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
                               : 'text-[var(--text)] hover:bg-[var(--surface)]'
-                          }`}
+                            }`}
                         >
                           <span className="flex items-center gap-2">
-                            <span>💻</span>
+                            <ComputerIcon />
                             <span>Prodi Ilmu Komputer</span>
                           </span>
                           <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
@@ -199,14 +232,13 @@ export default function Navbar({
                         <button
                           type="button"
                           onClick={() => handleNavClick('prodi', 'Sistem Informasi')}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                            selectedProdi?.toLowerCase() === 'sistem informasi' && isActive
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${selectedProdi?.toLowerCase() === 'sistem informasi' && isActive
                               ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
                               : 'text-[var(--text)] hover:bg-[var(--surface)]'
-                          }`}
+                            }`}
                         >
                           <span className="flex items-center gap-2">
-                            <span>📊</span>
+                            <InfoSysIcon />
                             <span>Prodi Sistem Informasi</span>
                           </span>
                           <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
@@ -216,14 +248,13 @@ export default function Navbar({
                         <button
                           type="button"
                           onClick={() => handleNavClick('prodi', 'Aktuaria')}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                            selectedProdi?.toLowerCase() === 'aktuaria' && isActive
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${selectedProdi?.toLowerCase() === 'aktuaria' && isActive
                               ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
                               : 'text-[var(--text)] hover:bg-[var(--surface)]'
-                          }`}
+                            }`}
                         >
                           <span className="flex items-center gap-2">
-                            <span>📈</span>
+                            <ActuarialIcon />
                             <span>Prodi Aktuaria</span>
                           </span>
                           <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
@@ -240,11 +271,10 @@ export default function Navbar({
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 ${
-                  isActive
+                className={`spring-press flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 ${isActive
                     ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
                     : 'text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
-                }`}
+                  }`}
               >
                 <item.Icon />
                 <span className="hidden sm:inline">{item.label}</span>
@@ -260,7 +290,7 @@ export default function Navbar({
             onClick={toggleTheme}
             aria-label={isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
             title={isDark ? 'Ganti ke Warm Paper (Light)' : 'Ganti ke Charcoal (Dark)'}
-            className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
+            className="spring-press flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
           >
             <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
             <span className="hidden md:inline font-mono-tech text-[11px]">
@@ -271,11 +301,10 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => setActivePage('admin')}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-opacity sm:px-3.5 ${
-              activePage === 'admin'
+            className={`spring-press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-opacity sm:px-3.5 ${activePage === 'admin'
                 ? 'bg-[var(--accent)] text-white'
                 : 'bg-[var(--btn-bg)] text-[var(--btn-text)] hover:opacity-90'
-            }`}
+              }`}
             title="Buka FTIA Workspace / Admin Portal"
           >
             <ShieldIcon />

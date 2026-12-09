@@ -1,13 +1,13 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { initialProdi } from '../data/dummy';
 import { useTheme } from '../context/ThemeContext';
 import { getTugasList } from '../lib/supabase';
-
-const isValidDeadline = value => {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T23:59:59`);
-  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value);
-};
+import {
+  TUGAS_STATUS_AKTIF,
+  TUGAS_STATUS_SELESAI,
+  parseTugasDeadline,
+  getEffectiveTugasStatus,
+} from '../utils/tugasStatus';
 
 export default function Tugas({ prodiList = initialProdi, tugasList: initialTugas, tugasLoading, onUpdateTugas }) {
   const { isDark } = useTheme();
@@ -17,6 +17,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
   const [isCloud, setIsCloud] = useState(false);
   const [filterStatus, setFilterStatus] = useState('Semua');
   const [filterProdi, setFilterProdi] = useState('Semua');
+  const hasFetchedRef = useRef(false);
 
   // Fetch tugas dari Supabase / localStorage
   const fetchTugas = useCallback(async () => {
@@ -36,22 +37,26 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
   }, [onUpdateTugas]);
 
   useEffect(() => {
-    if (Array.isArray(initialTugas) && initialTugas.length > 0) {
+    if (Array.isArray(initialTugas)) {
       setTugasList(initialTugas);
-    } else {
-      fetchTugas();
     }
-  }, [initialTugas, fetchTugas]);
+  }, [initialTugas]);
+
+  useEffect(() => {
+    if (hasFetchedRef.current) return;
+    hasFetchedRef.current = true;
+    fetchTugas();
+  }, [fetchTugas]);
 
   const filteredTugas = tugasList.filter(t => {
-    const matchStatus = filterStatus === 'Semua' || t.status === filterStatus;
+    const effectiveStatus = getEffectiveTugasStatus(t);
+    const matchStatus = filterStatus === 'Semua' || effectiveStatus === filterStatus;
     const matchProdi = filterProdi === 'Semua' || t.prodi === filterProdi || t.prodi === 'Semua';
     return matchStatus && matchProdi;
   });
 
-  const countBelum = tugasList.filter(t => t.status === 'Belum').length;
-  const countProses = tugasList.filter(t => t.status === 'Proses').length;
-  const countSelesai = tugasList.filter(t => t.status === 'Selesai').length;
+  const countAdaTugas = tugasList.filter(t => getEffectiveTugasStatus(t) === TUGAS_STATUS_AKTIF).length;
+  const countTugasSelesai = tugasList.filter(t => getEffectiveTugasStatus(t) === TUGAS_STATUS_SELESAI).length;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
@@ -79,48 +84,34 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
         </div>
       </div>
 
-      {/* Top 3 Summary Cards */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        {/* Belum Selesai */}
+      {/* Top 2 Summary Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        {/* Ada Tugas */}
         <div
-          onClick={() => setFilterStatus(filterStatus === 'Belum' ? 'Semua' : 'Belum')}
-          className={`cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
-            filterStatus === 'Belum'
+          onClick={() => setFilterStatus(filterStatus === TUGAS_STATUS_AKTIF ? 'Semua' : TUGAS_STATUS_AKTIF)}
+          className={`spring-press cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
+            filterStatus === TUGAS_STATUS_AKTIF
               ? 'border-[var(--accent)] bg-[var(--surface)]'
               : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
           }`}
         >
-          <p className="font-mono-tech text-2xl font-bold text-[var(--accent)] sm:text-4xl">{countBelum}</p>
-          <p className="mt-1 text-xs font-bold text-[var(--text)] sm:text-sm">📌 Belum</p>
-          <span className="mt-1 block text-[10px] text-[var(--muted)]">Harus dikerjakan</span>
+          <p className="font-mono-tech text-2xl font-bold text-[var(--accent)] sm:text-4xl">{countAdaTugas}</p>
+          <p className="mt-1 text-xs font-bold text-[var(--text)] sm:text-sm">📌 Ada Tugas</p>
+          <span className="mt-1 block text-[10px] text-[var(--muted)]">Masih dalam tenggat waktu</span>
         </div>
 
-        {/* Sedang Proses */}
+        {/* Tugas Selesai */}
         <div
-          onClick={() => setFilterStatus(filterStatus === 'Proses' ? 'Semua' : 'Proses')}
+          onClick={() => setFilterStatus(filterStatus === TUGAS_STATUS_SELESAI ? 'Semua' : TUGAS_STATUS_SELESAI)}
           className={`spring-press cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
-            filterStatus === 'Proses'
+            filterStatus === TUGAS_STATUS_SELESAI
               ? 'border-[var(--accent)] bg-[var(--surface)]'
               : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
           }`}
         >
-          <p className="font-mono-tech text-2xl font-bold text-[var(--text)] sm:text-4xl">{countProses}</p>
-          <p className="mt-1 text-xs font-bold text-[var(--text)] sm:text-sm">⏳ Proses</p>
-          <span className="mt-1 block text-[10px] text-[var(--muted)]">Sedang berlangsung</span>
-        </div>
-
-        {/* Sudah Selesai */}
-        <div
-          onClick={() => setFilterStatus(filterStatus === 'Selesai' ? 'Semua' : 'Selesai')}
-          className={`spring-press cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
-            filterStatus === 'Selesai'
-              ? 'border-[var(--accent)] bg-[var(--surface)]'
-              : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
-          }`}
-        >
-          <p className="font-mono-tech text-2xl font-bold text-[var(--muted)] sm:text-4xl">{countSelesai}</p>
-          <p className="mt-1 text-xs font-bold text-[var(--text)] sm:text-sm">✅ Selesai</p>
-          <span className="mt-1 block text-[10px] text-[var(--muted)]">Telah dikumpulkan</span>
+          <p className="font-mono-tech text-2xl font-bold text-[var(--muted)] sm:text-4xl">{countTugasSelesai}</p>
+          <p className="mt-1 text-xs font-bold text-[var(--text)] sm:text-sm">✅ Tugas Selesai</p>
+          <span className="mt-1 block text-[10px] text-[var(--muted)]">Melewati deadline / ditutup</span>
         </div>
       </div>
 
@@ -129,7 +120,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           {/* Status Pills */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
-            {['Semua', 'Belum', 'Proses', 'Selesai'].map(st => {
+            {['Semua', TUGAS_STATUS_AKTIF, TUGAS_STATUS_SELESAI].map(st => {
               const isActive = filterStatus === st;
               return (
                 <button
@@ -190,16 +181,15 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
       {!loading && !tugasLoading && filteredTugas.length > 0 && (
         <div key={`${filterStatus}-${filterProdi}`} className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredTugas.map((t, index) => {
-            const deadlineValue = String(t.deadline || '');
-            const isValidDate = isValidDeadline(deadlineValue)
-              || (deadlineValue.includes('T') && Number.isFinite(new Date(deadlineValue).getTime()));
-            const deadlineDate = isValidDate
-              ? new Date(deadlineValue + (deadlineValue.includes('T') ? '' : 'T23:59:59'))
-              : null;
-            const timestamp = deadlineDate?.getTime();
-            const diffDays = isValidDate ? Math.ceil((timestamp - Date.now()) / 86400000) : null;
-            const isExpired = isValidDate && diffDays < 0 && t.status !== 'Selesai';
-            const isUrgent = isValidDate && !isExpired && diffDays <= 1 && t.status !== 'Selesai';
+            const {
+              date: deadlineDate,
+              isValid: isValidDate,
+              isExpired,
+              diffDays,
+            } = parseTugasDeadline(t.deadline);
+            const effectiveStatus = getEffectiveTugasStatus(t);
+            const isSelesai = effectiveStatus === TUGAS_STATUS_SELESAI;
+            const isUrgent = !isSelesai && isValidDate && diffDays <= 1;
 
             return (
               <div
@@ -219,14 +209,12 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
                     </span>
                     <span
                       className={`font-mono-tech rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
-                        t.status === 'Selesai'
+                        isSelesai
                           ? 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]'
-                          : t.status === 'Proses'
-                            ? 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
-                            : 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
+                          : 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
                       }`}
                     >
-                      {t.status || 'Belum'}
+                      {effectiveStatus}
                     </span>
                   </div>
 
@@ -251,7 +239,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
                     <span>⏰</span>
                     <span
                       className={`font-mono-tech text-[11px] font-semibold ${
-                        isExpired || isUrgent
+                        isUrgent
                           ? 'text-[var(--accent)]'
                           : 'text-[var(--muted)]'
                       }`}
@@ -266,10 +254,12 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
                       {isValidDate && (
                         <span>
                           {isExpired
-                            ? ' (Lewat)'
-                            : isUrgent
-                              ? ' (Besok!)'
-                              : ` (${Math.max(0, diffDays)} hari lagi)`}
+                            ? ' (Deadline lewat)'
+                            : isSelesai
+                              ? ' (Selesai)'
+                              : diffDays <= 1
+                                ? ' (Besok!)'
+                                : ` (${Math.max(0, diffDays)} hari lagi)`}
                         </span>
                       )}
                     </span>

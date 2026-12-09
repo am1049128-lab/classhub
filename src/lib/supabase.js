@@ -153,16 +153,57 @@ export async function getMenfestList() {
         .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        // Balasan disimpan sebagai overlay lokal agar aplikasi tetap kompatibel
-        // dengan schema lama yang belum memiliki kolom `replies`.
+        const freshItems = data.filter(isFresh);
+        const freshIds = freshItems
+          .map(item => Number(item.id))
+          .filter(num => Number.isInteger(num) && num > 0);
+
+        const repliesByMenfestId = new Map();
+        let cloudRepliesLoaded = false;
+
+        if (freshIds.length > 0) {
+          try {
+            const { data: repliesData, error: repliesError } = await client
+              .from('menfest_replies')
+              .select('*')
+              .in('menfest_id', freshIds)
+              .order('created_at', { ascending: true });
+
+            if (!repliesError && Array.isArray(repliesData)) {
+              cloudRepliesLoaded = true;
+              repliesData.forEach(reply => {
+                const key = String(reply.menfest_id);
+                const list = repliesByMenfestId.get(key) || [];
+                list.push({
+                  id: reply.id,
+                  sender: reply.sender || 'Anonim 🎭',
+                  text: reply.text || '',
+                  created_at: reply.created_at,
+                });
+                repliesByMenfestId.set(key, list);
+              });
+            } else if (repliesError) {
+              console.warn('Supabase menfest_replies fetch dilewati:', repliesError.message);
+            }
+          } catch (replyFetchError) {
+            console.warn('Supabase menfest_replies fetch exception:', replyFetchError);
+          }
+        }
+
         const saved = safeGet(MENFEST_STORAGE_KEY, []);
         const localSaved = Array.isArray(saved) ? saved : [];
-        const merged = data
-          .filter(isFresh)
-          .map(item => {
-            const localItem = localSaved.find(savedItem => String(savedItem.id) === String(item.id));
-            return { ...item, replies: Array.isArray(item.replies) ? item.replies : (Array.isArray(localItem?.replies) ? localItem.replies : []) };
-          });
+        const merged = freshItems.map(item => {
+          const cloudReplies = repliesByMenfestId.get(String(item.id)) || [];
+          const localItem = localSaved.find(savedItem => String(savedItem.id) === String(item.id));
+          const fallbackReplies = Array.isArray(item.replies)
+            ? item.replies
+            : (Array.isArray(localItem?.replies) ? localItem.replies : []);
+
+          return {
+            ...item,
+            replies: cloudRepliesLoaded ? cloudReplies : fallbackReplies,
+          };
+        });
         safeSet(MENFEST_STORAGE_KEY, merged);
 
         // Cleanup cloud lama bersifat best-effort; RLS atau kegagalan jaringan
@@ -240,26 +281,91 @@ export async function addMenfestReply(id, reply) {
 
   if (!normalizedReply.text) throw new Error('Balasan tidak boleh kosong');
 
+  const client = getSupabaseClient();
+  let savedReply = normalizedReply;
+
+  if (client) {
+    const numericId = Number(id);
+    if (Number.isInteger(numericId) && numericId > 0) {
+      const { data, error } = await client
+        .from('menfest_replies')
+        .insert([
+          {
+            id: normalizedReply.id,
+            menfest_id: numericId,
+            sender: normalizedReply.sender,
+            text: normalizedReply.text,
+            created_at: normalizedReply.created_at,
+          },
+        ])
+        .select()
+        .single();
+
+      if (error) {
+        console.warn('Gagal simpan balasan menfest ke Supabase:', error.message);
+        throw new Error(error.message || 'Gagal menyimpan balasan ke server.');
+      }
+
+      if (data) {
+        savedReply = {
+          id: data.id,
+          sender: data.sender || normalizedReply.sender,
+          text: data.text || normalizedReply.text,
+          created_at: data.created_at || normalizedReply.created_at,
+        };
+      }
+    }
+  }
+
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.map(item => item.id === id ? { ...item, replies: [...(Array.isArray(item.replies) ? item.replies : []), normalizedReply] } : item);
+  const updated = current.map(item =>
+    String(item.id) === String(id)
+      ? { ...item, replies: [...(Array.isArray(item.replies) ? item.replies : []), savedReply] }
+      : item,
+  );
   safeSet(MENFEST_STORAGE_KEY, updated);
 
-  // Balasan memakai overlay localStorage sehingga schema Supabase lama
-  // tetap kompatibel tanpa mengirim kolom baru yang belum tersedia.
-  return normalizedReply;
+  return savedReply;
 }
 
 export async function toggleLikeMenfest(id, currentLikes = 0) {
-  const nextLikes = (currentLikes || 0) + 1;
+  const optimisticLikes = (Number(currentLikes) || 0) + 1;
+  let finalLikes = optimisticLikes;
+  let synced = false;
   const client = getSupabaseClient();
 
   if (client) {
     try {
-      await client
-        .from('menfest')
-        .update({ likes: nextLikes })
-        .eq('id', id);
+      const numericId = Number(id);
+      if (Number.isInteger(numericId) && numericId > 0) {
+        const { data: rpcLikes, error: rpcError } = await client.rpc(
+          'increment_menfest_likes',
+          { row_id: numericId },
+        );
+
+        if (!rpcError && typeof rpcLikes === 'number') {
+          finalLikes = rpcLikes;
+          synced = true;
+        } else {
+          if (rpcError) {
+            console.warn('RPC increment_menfest_likes belum tersedia/gagal, mencoba update langsung:', rpcError.message);
+          }
+          const { data: updatedRow, error: updateError } = await client
+            .from('menfest')
+            .update({ likes: optimisticLikes })
+            .eq('id', id)
+            .select('likes')
+            .maybeSingle();
+
+          if (!updateError && updatedRow && typeof updatedRow.likes === 'number') {
+            finalLikes = updatedRow.likes;
+            synced = true;
+          } else if (updateError) {
+            console.warn('Gagal update like di Supabase:', updateError.message);
+          }
+        }
+      }
     } catch (err) {
       console.warn('Gagal update like di Supabase:', err);
     }
@@ -268,9 +374,9 @@ export async function toggleLikeMenfest(id, currentLikes = 0) {
   // Update local storage
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.map(m => String(m.id) === String(id) ? { ...m, likes: nextLikes } : m);
+  const updated = current.map(m => (String(m.id) === String(id) ? { ...m, likes: finalLikes } : m));
   safeSet(MENFEST_STORAGE_KEY, updated);
-  return nextLikes;
+  return { likes: finalLikes, synced };
 }
 
 export async function deleteMenfestItem(id) {
@@ -652,7 +758,7 @@ export async function addTugas(item) {
     judul: item.judul,
     deskripsi: item.deskripsi || null,
     deadline: item.deadline,
-    status: item.status || 'Belum',
+    status: item.status || 'Ada Tugas',
     guru: item.guru || null,
     created_at: new Date().toISOString(),
   };
@@ -697,7 +803,7 @@ export async function updateTugas(id, updates) {
     ...(updates.judul !== undefined && { judul: updates.judul }),
     ...(updates.deskripsi !== undefined && { deskripsi: updates.deskripsi || null }),
     ...(updates.deadline !== undefined && { deadline: updates.deadline }),
-    ...(updates.status !== undefined && { status: updates.status || 'Belum' }),
+    ...(updates.status !== undefined && { status: updates.status || 'Ada Tugas' }),
     ...(updates.guru !== undefined && { guru: updates.guru || null }),
   };
 
@@ -734,7 +840,7 @@ export async function updateTugas(id, updates) {
 }
 
 /**
- * Update status tugas (Belum → Proses → Selesai → Belum).
+ * Update status tugas ('Ada Tugas' <-> 'Tugas Selesai').
  */
 export async function updateTugasStatus(id, newStatus) {
   const client = getSupabaseClient();
@@ -897,4 +1003,141 @@ export async function deletePengumumanItem(id) {
   const current = Array.isArray(saved) ? saved : [];
   safeSet(PENGUMUMAN_STORAGE_KEY, current.filter(item => String(item.id) !== String(id)));
   return true;
+}
+
+
+// ==========================================
+// GALERI API
+// ==========================================
+const GALERI_STORAGE_KEY = 'classhub_galeri_data';
+const GALERI_TABLE = 'galeri';
+
+function normalizeGaleriItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const url = String(item.url || '').trim();
+  const caption = String(item.caption || '').trim();
+  if (!url || !caption) return null;
+  return {
+    id: String(item.id ?? `galeri_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+    url,
+    fileName: String(item.fileName ?? item.file_name ?? '').trim(),
+    caption,
+    date: String(item.date || '').trim(),
+    created_at: item.created_at || new Date().toISOString(),
+  };
+}
+
+/**
+ * Mengambil daftar foto galeri dari Supabase (fallback ke localStorage).
+ */
+export async function getGaleriList() {
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data, error } = await client
+        .from(GALERI_TABLE)
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        if (data.length > 0) {
+          const normalized = data.map(normalizeGaleriItem).filter(Boolean);
+          safeSet(GALERI_STORAGE_KEY, normalized);
+          return { data: normalized, isSupabase: true };
+        }
+        return { data: null, isSupabase: true };
+      }
+      console.warn('Supabase galeri fetch error, fallback ke local storage:', error?.message);
+    } catch (e) {
+      console.warn('Supabase galeri fetch exception, fallback ke local storage:', e);
+    }
+  }
+
+  const saved = safeGet(GALERI_STORAGE_KEY, null);
+  if (Array.isArray(saved)) {
+    return { data: saved.map(normalizeGaleriItem).filter(Boolean), isSupabase: false };
+  }
+  return { data: null, isSupabase: false };
+}
+
+/**
+ * Menyimpan seluruh daftar galeri ke Supabase dan localStorage agar perubahan Admin
+ * langsung tersinkronisasi untuk seluruh pengunjung.
+ */
+export async function saveGaleriList(items) {
+  const normalizedList = (Array.isArray(items) ? items : [])
+    .map(normalizeGaleriItem)
+    .filter(Boolean);
+
+  safeSet(GALERI_STORAGE_KEY, normalizedList);
+
+  const client = getSupabaseClient();
+  let synced = false;
+  let syncError = null;
+
+  if (client) {
+    try {
+      const payload = normalizedList.map((item, index) => ({
+        id: String(item.id),
+        url: item.url,
+        file_name: item.fileName || '',
+        caption: item.caption,
+        date: item.date || '',
+        created_at: item.created_at || new Date(Date.now() - index * 1000).toISOString(),
+      }));
+
+      if (payload.length > 0) {
+        const { error } = await client
+          .from(GALERI_TABLE)
+          .upsert(payload, { onConflict: 'id' });
+        if (error) {
+          syncError = error.message;
+          console.warn('Gagal sync galeri ke Supabase:', error.message);
+        } else {
+          synced = true;
+        }
+      } else {
+        synced = true;
+      }
+    } catch (err) {
+      syncError = err.message || 'Gagal menghubungi Supabase';
+      console.warn('Exception sync galeri ke Supabase:', err);
+    }
+  }
+
+  return { data: normalizedList, synced, error: syncError };
+}
+
+/**
+ * Menghapus 1 foto galeri dari Supabase dan localStorage.
+ */
+export async function deleteGaleriItem(id, remainingItems = []) {
+  const normalizedRemaining = (Array.isArray(remainingItems) ? remainingItems : [])
+    .map(normalizeGaleriItem)
+    .filter(Boolean);
+  safeSet(GALERI_STORAGE_KEY, normalizedRemaining);
+
+  const client = getSupabaseClient();
+  let synced = false;
+  let syncError = null;
+
+  if (client) {
+    try {
+      const { error } = await client
+        .from(GALERI_TABLE)
+        .delete()
+        .eq('id', String(id));
+      if (error) {
+        syncError = error.message;
+        console.warn('Gagal menghapus galeri di Supabase:', error.message);
+      } else {
+        synced = true;
+      }
+    } catch (err) {
+      syncError = err.message || 'Gagal menghapus galeri di Supabase';
+      console.warn('Exception delete galeri di Supabase:', err);
+    }
+  }
+
+  return { data: normalizedRemaining, synced, error: syncError };
 }

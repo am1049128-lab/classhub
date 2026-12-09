@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import logoFtia from '../assets/logoftia.jpeg';
+import { isTugasAktif } from '../utils/tugasStatus';
 
 // Royalty-free ambient lofi audio stream for study focus
 const AMBIENT_AUDIO_URL = 'https://stream.zeno.fm/f3wvbbqmdg8uv';
@@ -65,7 +66,7 @@ export default function BottomLiveBar({
   };
 
   // Urgent pending tasks
-  const pendingTasks = tugasList.filter((t) => t.status !== 'Selesai' && t.status !== 'selesai');
+  const pendingTasks = tugasList.filter((t) => isTugasAktif(t));
   const nearestTask = pendingTasks[0] || {
     judul: 'Tugas Kuliah Terjadwal',
     mapel: 'FTIA UMIBA',
@@ -92,7 +93,7 @@ export default function BottomLiveBar({
     clickTarget = 'jadwal';
   } else if (modeIndex === 1) {
     // Mode Tugas
-    title = `${pendingTasks.length} Tugas Belum Selesai • ${nearestTask.judul}`;
+    title = `${pendingTasks.length} Ada Tugas Aktif • ${nearestTask.judul}`;
     subtitle = `${nearestTask.mapel} • Deadline: ${nearestTask.deadline || 'Segera'}`;
     clickTarget = 'tugas';
   } else {

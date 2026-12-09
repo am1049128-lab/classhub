@@ -108,11 +108,27 @@ export default function Menfest({ onMenfestChange }) {
     setTimeout(() => {
       setLikedPopId((current) => (current === id ? null : current));
     }, 300);
-    // Optimistic UI update
-    setMenfestList((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, likes: (m.likes || 0) + 1 } : m)),
-    );
-    await toggleLikeMenfest(id, currentLikes);
+
+    const optimisticLikes = (Number(currentLikes) || 0) + 1;
+    // Optimistic UI update + sinkronisasi ke Beranda (Menfest of the Week)
+    setMenfestList((prev) => {
+      const nextList = prev.map((m) =>
+        String(m.id) === String(id) ? { ...m, likes: optimisticLikes } : m,
+      );
+      onMenfestChange?.(nextList);
+      return nextList;
+    });
+
+    const result = await toggleLikeMenfest(id, currentLikes);
+    if (result && typeof result.likes === "number" && result.likes !== optimisticLikes) {
+      setMenfestList((prev) => {
+        const syncedList = prev.map((m) =>
+          String(m.id) === String(id) ? { ...m, likes: result.likes } : m,
+        );
+        onMenfestChange?.(syncedList);
+        return syncedList;
+      });
+    }
   };
 
   const handleReplySubmit = async (event, itemId) => {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { initialProdi } from '../data/dummy';
 import { useTheme } from '../context/ThemeContext';
 import { getJadwalList } from '../lib/supabase';
@@ -30,6 +30,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
   const [jadwalFlat, setJadwalFlat] = useState(Array.isArray(jadwalList) && jadwalList.length > 0 ? jadwalList : []);
   const [loading, setLoading] = useState(false);
   const [isCloud, setIsCloud] = useState(false);
+  const hasFetchedRef = useRef(false);
 
   const fetchJadwal = useCallback(async () => {
     setLoading(true);
@@ -48,12 +49,16 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
   }, [onUpdateJadwal]);
 
   useEffect(() => {
-    if (Array.isArray(jadwalList) && jadwalList.length > 0) {
+    if (Array.isArray(jadwalList)) {
       setJadwalFlat(jadwalList);
-    } else {
-      fetchJadwal();
     }
-  }, [jadwalList, fetchJadwal]);
+  }, [jadwalList]);
+
+  useEffect(() => {
+    if (hasFetchedRef.current) return;
+    hasFetchedRef.current = true;
+    fetchJadwal();
+  }, [fetchJadwal]);
 
   const listJadwal = jadwalFlat.filter(item => (
     item.hari === activeHari && (filterProdi === 'Semua' || item.prodi === filterProdi || item.prodi === 'Semua')

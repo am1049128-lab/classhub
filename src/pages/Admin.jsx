@@ -27,6 +27,9 @@ import {
   getPengumumanList,
   addPengumuman,
   deletePengumumanItem,
+  getGaleriList,
+  saveGaleriList,
+  deleteGaleriItem,
 } from "../lib/supabase";
 import { JADWAL_UMIBA_S1_FTIA } from "../data/jadwalUmibaPreset";
 import { safeGet, safeSet } from "../utils/storage";
@@ -35,6 +38,14 @@ import {
   defaultStruktur,
   galeri as defaultGaleri,
 } from "../data/dummy";
+import {
+  TUGAS_STATUS_AKTIF,
+  TUGAS_STATUS_SELESAI,
+  getEffectiveTugasStatus,
+  isTugasAktif,
+  normalizeAdminTugasStatus,
+  parseTugasDeadline,
+} from "../utils/tugasStatus";
 
 const sections = [
   { id: "overview", label: "Overview", icon: "⌂" },
@@ -70,10 +81,42 @@ const PENGUMUMAN_KATEGORI = [
   "Penting",
 ];
 
-const isTugasAktif = (tugas) =>
-  String(tugas?.status || "Belum")
-    .trim()
-    .toLowerCase() !== "selesai";
+/**
+ * Kompres foto galeri di browser agar ukuran tetap ringan (<250 KB) saat
+ * disimpan ke Supabase maupun cache localStorage.
+ */
+const compressGalleryImage = (file, maxDimension = 1280, quality = 0.82) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawDataUrl = String(reader.result || "");
+      if (file.type === "image/svg+xml" || rawDataUrl.length < 180 * 1024) {
+        resolve(rawDataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = Math.max(img.width || 1, img.height || 1);
+        const scale = maxSide > maxDimension ? maxDimension / maxSide : 1;
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(rawDataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const outputType = file.type === "image/png" ? "image/webp" : "image/jpeg";
+        const compressed = canvas.toDataURL(outputType, quality);
+        resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+      };
+      img.onerror = () => resolve(rawDataUrl);
+      img.src = rawDataUrl;
+    };
+    reader.onerror = () => reject(new Error("Foto gagal dibaca."));
+    reader.readAsDataURL(file);
+  });
 
 // Definisi kolom rekap dipisah dari komponen agar header & urutan nilai
 // konsisten antara kartu rekap dan berkas Excel yang diunduh.
@@ -118,7 +161,7 @@ const rekapExport = {
         item.mapel || "-",
         item.judul || "-",
         item.deadline || "-",
-        item.status || "Belum",
+        getEffectiveTugasStatus(item),
         item.deskripsi || "",
       ]),
   },
@@ -340,6 +383,30 @@ function RecapIcon() {
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path
         d="M8 16v-4m4 4V8m4 8v-6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function LogoutIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      className="h-3.5 w-3.5 shrink-0"
+      aria-hidden="true"
+    >
+      <path
+        d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="m16 17 5-5-5-5M21 12H9"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -626,7 +693,7 @@ export default function Admin({
     judul: "",
     deskripsi: "",
     deadline: "",
-    status: "Belum",
+    status: TUGAS_STATUS_AKTIF,
     guru: "",
   });
   const [jadwalList, setJadwalList] = useState([]);
@@ -676,10 +743,23 @@ export default function Admin({
       setStrukturList(defaultStruktur);
       safeSet("classhub_struktur_data", defaultStruktur);
     }
+    let isMounted = true;
     const savedGallery = safeGet("classhub_galeri_data");
     setGaleriList(Array.isArray(savedGallery) ? savedGallery : defaultGaleri);
     if (!Array.isArray(savedGallery))
       safeSet("classhub_galeri_data", defaultGaleri);
+
+    getGaleriList()
+      .then((res) => {
+        if (isMounted && Array.isArray(res?.data) && res.data.length > 0) {
+          setGaleriList(res.data);
+        }
+      })
+      .catch((err) => console.warn("Galeri gagal dimuat dari Supabase:", err));
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
   useEffect(() => {
     let isMounted = true;
@@ -939,10 +1019,11 @@ export default function Admin({
     notify("Konfigurasi Supabase berhasil disimpan.");
   };
 
-  const persistGallery = (nextList) => {
+  const persistGallery = async (nextList) => {
     setGaleriList(nextList);
-    safeSet("classhub_galeri_data", nextList);
+    const result = await saveGaleriList(nextList);
     window.dispatchEvent(new Event("classhub:galeri-updated"));
+    return result;
   };
 
   const openGalleryForm = (item = null) => {
@@ -960,7 +1041,7 @@ export default function Admin({
     setGalleryModalOpen(true);
   };
 
-  const handleGalleryFileChange = (event) => {
+  const handleGalleryFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
@@ -971,19 +1052,19 @@ export default function Admin({
       notify("Ukuran foto maksimal 5 MB.", "error");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () =>
+    try {
+      const compressedUrl = await compressGalleryImage(file);
       setGalleryForm((prev) => ({
         ...prev,
-        url: String(reader.result),
+        url: compressedUrl,
         fileName: file.name,
       }));
-    reader.onerror = () =>
+    } catch {
       notify("Foto gagal dibaca. Silakan coba lagi.", "error");
-    reader.readAsDataURL(file);
+    }
   };
 
-  const handleGallerySubmit = (event) => {
+  const handleGallerySubmit = async (event) => {
     event.preventDefault();
     if (!galleryForm.url || !galleryForm.caption.trim()) {
       notify("Pilih foto dan isi judul kegiatan terlebih dahulu.", "error");
@@ -997,29 +1078,50 @@ export default function Admin({
       return;
     }
     const record = {
-      id: editingGalleryId || `galeri_${Date.now()}`,
+      id: editingGalleryId ? String(editingGalleryId) : `galeri_${Date.now()}`,
       url: galleryForm.url,
       fileName: galleryForm.fileName,
       caption: galleryForm.caption.trim(),
       date: galleryForm.date.trim(),
+      created_at: new Date().toISOString(),
     };
     const nextList = editingGalleryId
       ? galeriList.map((item) =>
           String(item.id) === String(editingGalleryId) ? record : item,
         )
       : [record, ...galeriList];
-    persistGallery(nextList);
+    const result = await persistGallery(nextList);
     setGalleryModalOpen(false);
+    if (result?.error) {
+      notify(
+        `Tersimpan lokal, tapi gagal sinkron ke Supabase: ${result.error}`,
+        "error",
+      );
+      return;
+    }
     notify(
       editingGalleryId
-        ? "Foto galeri berhasil diedit."
-        : "Foto galeri berhasil ditambahkan.",
+        ? "Foto galeri berhasil diedit & disinkronkan."
+        : "Foto galeri berhasil ditambahkan & disinkronkan.",
     );
   };
 
-  const handleDeleteGallery = (id) => {
+  const handleDeleteGallery = async (id) => {
     if (!window.confirm("Hapus foto galeri ini?")) return;
-    persistGallery(galeriList.filter((item) => String(item.id) !== String(id)));
+    const remaining = galeriList.filter((item) => String(item.id) !== String(id));
+    setGaleriList(remaining);
+    const deleteResult = await deleteGaleriItem(id, remaining);
+    if (remaining.length > 0) {
+      await saveGaleriList(remaining);
+    }
+    window.dispatchEvent(new Event("classhub:galeri-updated"));
+    if (deleteResult?.error) {
+      notify(
+        `Terhapus lokal, tapi gagal hapus di Supabase: ${deleteResult.error}`,
+        "error",
+      );
+      return;
+    }
     notify("Foto galeri berhasil dihapus.");
   };
 
@@ -1338,10 +1440,10 @@ export default function Admin({
           />
         )}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-72 shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto ${
+          className={`fixed inset-y-0 left-0 z-40 flex h-[100dvh] w-72 shrink-0 flex-col justify-between overflow-y-auto border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen ${
             sidebarOpen
               ? "translate-x-0 opacity-100"
-              : "-translate-x-full opacity-0 pointer-events-none lg:w-0 lg:p-0 lg:border-none"
+              : "-translate-x-full opacity-0 pointer-events-none lg:w-0 lg:overflow-hidden lg:p-0 lg:border-none"
           }`}
         >
           <div className={`${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}>
@@ -1427,25 +1529,91 @@ export default function Admin({
             <p className="mt-1 text-[11px] text-[var(--muted)]">
               Akses Administrator Resmi
             </p>
+            {onBackToHome && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  onBackToHome();
+                }}
+                className="spring-press mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] py-2 text-xs font-bold text-[var(--text)] transition-colors hover:border-[var(--muted)] hover:bg-[var(--surface)]"
+              >
+                <span aria-hidden="true">←</span>
+                <span>Ke Beranda</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onLogout}
-              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
+              className="spring-press mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
             >
-              <span>🚪</span>
+              <LogoutIcon />
               <span>Keluar dari portal</span>
             </button>
           </div>
         </aside>
 
         <main className="min-w-0 flex-1 px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
-          <header className="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-5">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
+          <header className="mb-6 flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex w-full items-center justify-between gap-2 lg:order-2 lg:w-auto lg:justify-end">
               {!sidebarOpen && (
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="editorial-btn-secondary flex shrink-0 items-center gap-2 px-3.5 py-2 text-xs"
+                  className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-2 px-3.5 py-2 text-xs lg:hidden"
+                  title="Buka Menu Bar"
+                >
+                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                  <span>Menu</span>
+                </button>
+              )}
+              <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+                {onBackToHome && (
+                  <button
+                    type="button"
+                    onClick={onBackToHome}
+                    className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs"
+                    title="Buka halaman Beranda tanpa logout"
+                  >
+                    <span aria-hidden="true">←</span>
+                    <span>Beranda</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={isDark ? "Ganti ke Light Mode" : "Ganti ke Dark Mode"}
+                  className="spring-press flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)] sm:px-3"
+                >
+                  <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+                  <span className="font-mono-tech">{isDark ? "Dark" : "Paper"}</span>
+                </button>
+                <div className="hidden shrink-0 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 sm:flex">
+                  <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
+                  <span className="text-xs font-semibold text-[var(--text)]">
+                    Administrator
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="spring-press flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)] sm:px-4"
+                  title="Keluar dari Admin Portal"
+                >
+                  <LogoutIcon />
+                  <span>Logout</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex min-w-0 items-center gap-3 lg:order-1">
+              {!sidebarOpen && (
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen(true)}
+                  className="editorial-btn-secondary spring-press hidden shrink-0 items-center gap-2 px-3.5 py-2 text-xs lg:flex"
                   title="Buka Menu Bar"
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -1455,41 +1623,15 @@ export default function Admin({
                 </button>
               )}
               <div className="min-w-0">
-                <p className="font-mono-tech text-xs font-semibold text-[var(--muted)]">
+                <p className="font-mono-tech truncate text-[11px] font-semibold text-[var(--muted)] sm:text-xs">
                   FTIA Workspace / {activeLabel}
                 </p>
-                <h1 className="mt-1 text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl lg:text-3xl">
+                <h1 className="mt-1 truncate text-2xl font-extrabold tracking-tight text-[var(--text)] lg:text-3xl">
                   {activeSection === "overview"
                     ? "Selamat datang, Admin."
                     : activeLabel}
                 </h1>
               </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={isDark ? "Ganti ke Light Mode" : "Ganti ke Dark Mode"}
-                className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
-              >
-                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-                <span className="font-mono-tech hidden sm:inline">{isDark ? "Dark" : "Paper"}</span>
-              </button>
-              <div className="hidden shrink-0 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 sm:flex">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-                <span className="text-xs font-semibold text-[var(--text)]">
-                  Administrator
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={onLogout}
-                className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-4 py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
-                title="Keluar dari Admin Portal"
-              >
-                <span>🚪</span>
-                <span>Logout</span>
-              </button>
             </div>
           </header>
 
@@ -2401,9 +2543,8 @@ export default function Admin({
                         }
                         className={inputClass}
                       >
-                        <option>Belum</option>
-                        <option>Proses</option>
-                        <option>Selesai</option>
+                        <option value={TUGAS_STATUS_AKTIF}>{TUGAS_STATUS_AKTIF}</option>
+                        <option value={TUGAS_STATUS_SELESAI}>{TUGAS_STATUS_SELESAI}</option>
                       </select>
                     </Field>
                   </div>
@@ -2441,7 +2582,11 @@ export default function Admin({
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {safeTugasList.map((item) => (
+                    {safeTugasList.map((item) => {
+                      const effectiveStatus = getEffectiveTugasStatus(item);
+                      const { isExpired } = parseTugasDeadline(item.deadline);
+                      const storedStatus = normalizeAdminTugasStatus(item.status);
+                      return (
                       <article
                         key={item.id}
                         className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -2465,9 +2610,16 @@ export default function Admin({
                           {item.deskripsi}
                         </p>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                          <span>Deadline: {item.deadline || "-"}</span>
+                          <div>
+                            <span>Deadline: {item.deadline || "-"}</span>
+                            {isExpired && storedStatus === TUGAS_STATUS_AKTIF && (
+                              <span className="ml-2 font-mono-tech text-[11px] text-[var(--muted)]">
+                                (Otomatis {TUGAS_STATUS_SELESAI} — lewat deadline)
+                              </span>
+                            )}
+                          </div>
                           <select
-                            value={item.status || "Belum"}
+                            value={effectiveStatus}
                             onChange={(event) =>
                               handleTugasStatusChange(
                                 item.id,
@@ -2476,13 +2628,13 @@ export default function Admin({
                             }
                             className={inputClass}
                           >
-                            <option>Belum</option>
-                            <option>Proses</option>
-                            <option>Selesai</option>
+                            <option value={TUGAS_STATUS_AKTIF}>{TUGAS_STATUS_AKTIF}</option>
+                            <option value={TUGAS_STATUS_SELESAI}>{TUGAS_STATUS_SELESAI}</option>
                           </select>
                         </div>
                       </article>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>

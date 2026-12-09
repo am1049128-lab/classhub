@@ -202,12 +202,12 @@ export const jadwalPelajaran = {
 };
 
 export const initialTugas = [
-  { id: 1, prodi: "Ilmu Komputer", mapel: "Algoritma & Pemrograman", judul: "Implementasi Binary Search Tree", deskripsi: "Buat program BST di C++/Python lengkap dengan visualisasi traversal", deadline: "2026-11-12", status: "Belum", guru: "Dr. Agus Supriadi" },
-  { id: 2, prodi: "Sistem Informasi", mapel: "Analisis Sistem", judul: "Dokumen SRS & Diagram UML", deskripsi: "Analisis use case dan rancang class diagram sistem perpustakaan", deadline: "2026-11-10", status: "Proses", guru: "Ibu Rina Lestari" },
-  { id: 3, prodi: "Aktuaria", mapel: "Matematika Keuangan", judul: "Kalkulasi Nilai Tunai Anuitas", deskripsi: "Selesaikan 10 soal anuitas muka dan anuitas akhir beserta spreadsheet", deadline: "2026-11-09", status: "Belum", guru: "Bpk. Hendra Gunawan" },
-  { id: 4, prodi: "Semua", mapel: "Kalkulus Lanjut", judul: "Latihan Soal Integral Lipat Dua", deskripsi: "Kerjakan lembar kerja bab integral lipat untuk menentukan volume ruang", deadline: "2026-11-08", status: "Selesai", guru: "Dr. Yoga Pratama" },
-  { id: 5, prodi: "Ilmu Komputer", mapel: "Basis Data", judul: "Normalisasi 1NF sampai 3NF", deskripsi: "Rancang ERD sistem e-commerce dan lakukan proses normalisasi tabel", deadline: "2026-11-15", status: "Belum", guru: "Ibu Dewi Kartika" },
-  { id: 6, prodi: "Sistem Informasi", mapel: "Manajemen Bisnis", judul: "Presentasi Business Model Canvas", deskripsi: "Pilih 1 startup lokal dan bedah 9 blok BMC dalam bentuk slide presentasi", deadline: "2026-11-14", status: "Proses", guru: "Bpk. Danu Wijaya" },
+  { id: 1, prodi: "Ilmu Komputer", mapel: "Algoritma & Pemrograman", judul: "Implementasi Binary Search Tree", deskripsi: "Buat program BST di C++/Python lengkap dengan visualisasi traversal", deadline: "2026-11-12", status: "Ada Tugas", guru: "Dr. Agus Supriadi" },
+  { id: 2, prodi: "Sistem Informasi", mapel: "Analisis Sistem", judul: "Dokumen SRS & Diagram UML", deskripsi: "Analisis use case dan rancang class diagram sistem perpustakaan", deadline: "2026-11-10", status: "Ada Tugas", guru: "Ibu Rina Lestari" },
+  { id: 3, prodi: "Aktuaria", mapel: "Matematika Keuangan", judul: "Kalkulasi Nilai Tunai Anuitas", deskripsi: "Selesaikan 10 soal anuitas muka dan anuitas akhir beserta spreadsheet", deadline: "2026-11-09", status: "Ada Tugas", guru: "Bpk. Hendra Gunawan" },
+  { id: 4, prodi: "Semua", mapel: "Kalkulus Lanjut", judul: "Latihan Soal Integral Lipat Dua", deskripsi: "Kerjakan lembar kerja bab integral lipat untuk menentukan volume ruang", deadline: "2026-11-08", status: "Tugas Selesai", guru: "Dr. Yoga Pratama" },
+  { id: 5, prodi: "Ilmu Komputer", mapel: "Basis Data", judul: "Normalisasi 1NF sampai 3NF", deskripsi: "Rancang ERD sistem e-commerce dan lakukan proses normalisasi tabel", deadline: "2026-11-15", status: "Ada Tugas", guru: "Ibu Dewi Kartika" },
+  { id: 6, prodi: "Sistem Informasi", mapel: "Manajemen Bisnis", judul: "Presentasi Business Model Canvas", deskripsi: "Pilih 1 startup lokal dan bedah 9 blok BMC dalam bentuk slide presentasi", deadline: "2026-11-14", status: "Ada Tugas", guru: "Bpk. Danu Wijaya" },
 ];
 
 export const galeri = [

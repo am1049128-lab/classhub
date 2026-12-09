@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS public.tugas (
   judul TEXT NOT NULL,
   deskripsi TEXT,
   deadline TEXT NOT NULL,
-  status TEXT DEFAULT 'Belum',
+  status TEXT DEFAULT 'Ada Tugas',
   guru TEXT
 );
 
@@ -137,3 +137,87 @@ ON public.pengumuman FOR SELECT USING (true);
 
 CREATE POLICY "Izinkan admin mengelola pengumuman"
 ON public.pengumuman FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+
+-- 6. Tabel Galeri Kegiatan (dikelola admin, dibaca publik di Beranda)
+CREATE TABLE IF NOT EXISTS public.galeri (
+  id TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+  url TEXT NOT NULL,
+  file_name TEXT,
+  caption TEXT NOT NULL,
+  date TEXT
+);
+
+ALTER TABLE public.galeri ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Izinkan siapa saja membaca galeri" ON public.galeri;
+DROP POLICY IF EXISTS "Izinkan admin mengelola galeri" ON public.galeri;
+
+CREATE POLICY "Izinkan siapa saja membaca galeri"
+ON public.galeri FOR SELECT USING (true);
+
+CREATE POLICY "Izinkan admin mengelola galeri"
+ON public.galeri FOR ALL TO authenticated USING (true) WITH CHECK (true);
+
+
+-- 6b. Tabel Balasan Menfest (dibaca & dikirim publik, dihapus admin / cascade)
+CREATE TABLE IF NOT EXISTS public.menfest_replies (
+  id TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+  menfest_id BIGINT NOT NULL REFERENCES public.menfest(id) ON DELETE CASCADE,
+  sender TEXT NOT NULL DEFAULT 'Anonim 🎭',
+  text TEXT NOT NULL
+);
+
+ALTER TABLE public.menfest_replies ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Izinkan siapa saja membaca balasan menfest" ON public.menfest_replies;
+DROP POLICY IF EXISTS "Izinkan siapa saja membalas menfest" ON public.menfest_replies;
+DROP POLICY IF EXISTS "Izinkan admin menghapus balasan menfest" ON public.menfest_replies;
+
+CREATE POLICY "Izinkan siapa saja membaca balasan menfest"
+ON public.menfest_replies FOR SELECT USING (true);
+
+CREATE POLICY "Izinkan siapa saja membalas menfest"
+ON public.menfest_replies FOR INSERT WITH CHECK (true);
+
+CREATE POLICY "Izinkan admin menghapus balasan menfest"
+ON public.menfest_replies FOR DELETE TO authenticated USING (true);
+
+
+-- 7. RPC aman untuk menambah jumlah like Menfest secara atomik oleh publik (anon)
+CREATE OR REPLACE FUNCTION public.increment_menfest_likes(row_id BIGINT)
+RETURNS INTEGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  updated_likes INTEGER;
+BEGIN
+  UPDATE public.menfest
+  SET likes = COALESCE(likes, 0) + 1
+  WHERE id = row_id
+  RETURNING likes INTO updated_likes;
+
+  RETURN updated_likes;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.increment_menfest_likes(BIGINT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.increment_menfest_likes(BIGINT) TO anon, authenticated;
+
+
+-- 8. Hak akses PostgreSQL (GRANT) agar role anon & authenticated dapat
+--    mengakses tabel/sequence sebelum pengecekan RLS dijalankan.
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+
+GRANT SELECT, INSERT ON public.menfest TO anon;
+GRANT SELECT, INSERT ON public.menfest_replies TO anon;
+GRANT SELECT, INSERT ON public.anggota TO anon;
+GRANT SELECT ON public.tugas, public.jadwal, public.pengumuman, public.galeri TO anon;
+
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
+

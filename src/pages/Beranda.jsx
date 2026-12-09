@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { classInfo as defaultClassInfo, galeri as defaultGaleri, defaultStruktur, initialProdi } from '../data/dummy';
-import logoFtia from '../assets/logoftia.jpeg';
 import { safeGet, safeSet } from '../utils/storage';
 import {
   getWIBTodayParts,
@@ -10,7 +9,8 @@ import {
   formatBirthdayIndo,
 } from '../utils/birthday';
 import JadwalHariIniLive from '../components/JadwalHariIniLive';
-import { getPengumumanList } from '../lib/supabase';
+import { getPengumumanList, getGaleriList } from '../lib/supabase';
+import { isTugasAktif } from '../utils/tugasStatus';
 
 const ANNOUNCEMENT_PAGE_SIZE = 3;
 
@@ -340,7 +340,6 @@ export default function Beranda({
   const [showPengumumanModal, setShowPengumumanModal] = useState(false);
   const [selectedStudentDetail, setSelectedStudentDetail] = useState(null);
   const [pengumumanList, setPengumumanList] = useState([]);
-  const [previewMemberIdx, setPreviewMemberIdx] = useState(0);
 
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
@@ -357,20 +356,35 @@ export default function Beranda({
   }, [showPengumumanModal]);
 
   useEffect(() => {
-    const loadGaleri = () => {
-      const saved = safeGet('classhub_galeri_data');
-      if (!Array.isArray(saved)) {
-        safeSet('classhub_galeri_data', defaultGaleri);
-        setGaleri(defaultGaleri);
+    let isMounted = true;
+
+    const loadGaleri = async () => {
+      const cached = safeGet('classhub_galeri_data', null);
+      if (isMounted && Array.isArray(cached) && cached.length > 0) {
+        setGaleri(cached);
+      }
+
+      const { data } = await getGaleriList();
+      if (!isMounted) return;
+
+      if (Array.isArray(data) && data.length > 0) {
+        setGaleri(data);
         return;
       }
-      setGaleri(saved);
+
+      if (!Array.isArray(cached)) {
+        safeSet('classhub_galeri_data', defaultGaleri);
+        setGaleri(defaultGaleri);
+      } else {
+        setGaleri(cached);
+      }
     };
 
     loadGaleri();
     window.addEventListener('storage', loadGaleri);
     window.addEventListener('classhub:galeri-updated', loadGaleri);
     return () => {
+      isMounted = false;
       window.removeEventListener('storage', loadGaleri);
       window.removeEventListener('classhub:galeri-updated', loadGaleri);
     };
@@ -454,7 +468,7 @@ export default function Beranda({
     : liveActivities.slice(0, ANNOUNCEMENT_PAGE_SIZE);
   const remainingActivities = liveActivities.length - visibleActivities.length;
 
-  const activeTugas = sourceTugas.filter((t) => t.status !== 'Selesai' && t.status !== 'selesai');
+  const activeTugas = sourceTugas.filter((t) => isTugasAktif(t));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -481,15 +495,6 @@ export default function Beranda({
     const parsed = parseBirthdayMonthDay(s?.birthday);
     return Boolean(parsed) && parsed.month === thisMonthWib;
   }).length;
-
-  const handleShuffleMember = () => {
-    if (anggotaList.length === 0) return;
-    const randomIdx = Math.floor(Math.random() * anggotaList.length);
-    setPreviewMemberIdx(randomIdx);
-    setSelectedStudentDetail(anggotaList[randomIdx]);
-  };
-
-  const previewMember = anggotaList.length > 0 ? anggotaList[previewMemberIdx % anggotaList.length] : null;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12 space-y-12">
@@ -542,89 +547,6 @@ export default function Beranda({
           <p className="font-mono-tech text-xs text-[var(--muted)]">
             TA {classInfo.academicYear} · {prodiList.length} Program Studi · {anggotaList.length} Mahasiswa · {activeTugas.length} Tugas Aktif
           </p>
-        </div>
-
-        {/* Dual Preview Frames [A] & [B] */}
-        <div className="grid grid-cols-1 gap-4 pt-2 md:grid-cols-2">
-          {/* Frame [A]: Identitas Fakultas */}
-          <div className="editorial-card editorial-card-hover flex flex-col justify-between p-5">
-            <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
-              <span className="font-mono-tech text-[11px] font-bold text-[var(--accent)]">[A] IDENTITAS KAMPUS</span>
-              <span className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-                Semester Ganjil Aktif
-              </span>
-            </div>
-            <div className="flex items-center gap-4">
-              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
-                <img
-                  src={logoFtia}
-                  alt="Logo FTIA"
-                  className="h-full w-full object-cover"
-                  width={56}
-                  height={56}
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="truncate text-sm font-bold text-[var(--text)] sm:text-base">
-                  Fakultas Teknologi Informasi & Aktuaria
-                </h2>
-                <p className="mt-0.5 truncate text-xs text-[var(--muted)]">
-                  Ilmu Komputer · Sistem Informasi · Aktuaria
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Frame [B]: Simulasi Interaktif Profil Acak */}
-          <div className="editorial-card editorial-card-hover flex flex-col justify-between p-5">
-            <div className="mb-4 flex items-center justify-between border-b border-[var(--border)] pb-3">
-              <span className="font-mono-tech text-[11px] font-bold text-[var(--accent)]">[B] PROFIL ACAK MAHASISWA</span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (anggotaList.length > 0) {
-                    setPreviewMemberIdx((prev) => (prev + 1) % anggotaList.length);
-                  }
-                }}
-                className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
-              >
-                Acak ↻
-              </button>
-            </div>
-            {previewMember ? (
-              <div className="flex items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedStudentDetail(previewMember)}
-                  className="flex min-w-0 flex-1 items-center gap-3.5 text-left"
-                >
-                  <img
-                    src={previewMember.photo}
-                    alt={previewMember.name}
-                    className="h-14 w-14 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] object-cover"
-                    width={56}
-                    height={56}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="truncate text-sm font-bold text-[var(--text)]">{previewMember.name}</h3>
-                    <p className="truncate text-xs text-[var(--muted)]">
-                      {previewMember.prodi} · &ldquo;{previewMember.nickname || previewMember.name.split(' ')[0]}&rdquo;
-                    </p>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedStudentDetail(previewMember)}
-                  className="font-mono-tech shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--text)] hover:border-[var(--muted)]"
-                >
-                  Detail →
-                </button>
-              </div>
-            ) : (
-              <p className="text-xs text-[var(--muted)]">Belum ada data mahasiswa.</p>
-            )}
-          </div>
         </div>
       </section>
 
@@ -684,7 +606,7 @@ export default function Beranda({
             },
             {
               num: '03',
-              label: 'Tugas Belum Selesai',
+              label: 'Ada Tugas',
               value: activeTugas.length,
               highlight: activeTugas.length > 0,
               action: () => setActivePage('tugas'),
@@ -770,26 +692,16 @@ export default function Beranda({
 
       {/* SECTION 03: PILIHAN CEPAT MAHASISWA FTIA */}
       <section className="space-y-5 border-t border-[var(--border)] pt-10">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-baseline gap-3">
-              <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">03</span>
-              <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
-                Pilihan Cepat: Mahasiswa FTIA
-              </h2>
-            </div>
-            <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">
-              Kenali teman sekelas di berbagai program studi secara langsung.
-            </p>
+        <div>
+          <div className="flex items-baseline gap-3">
+            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">03</span>
+            <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
+              Pilihan Cepat: Mahasiswa FTIA
+            </h2>
           </div>
-          <button
-            type="button"
-            onClick={handleShuffleMember}
-            className="editorial-btn-secondary flex items-center gap-1.5 px-4 py-2 text-xs"
-            title="Pilih profil anggota secara acak"
-          >
-            <span>🔀</span> Acak Profil
-          </button>
+          <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">
+            Kenali teman sekelas di berbagai program studi secara langsung.
+          </p>
         </div>
 
         <div className="editorial-card p-5">

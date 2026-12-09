@@ -31,3 +31,6 @@ class hub/
 class hub id/
 memory/
 build-output.txt
+
+.vercel
+.env*

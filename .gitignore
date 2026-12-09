@@ -34,3 +34,4 @@ build-output.txt
 
 .vercel
 .env*
+!.env.example

@@ -9,6 +9,8 @@ import {
   formatBirthdayIndo,
 } from '../utils/birthday';
 import JadwalHariIniLive from '../components/JadwalHariIniLive';
+import TentangPengembang from '../components/TentangPengembang';
+import AnimatedCounter from '../components/AnimatedCounter';
 import { getPengumumanList, getGaleriList } from '../lib/supabase';
 import { isTugasAktif } from '../utils/tugasStatus';
 
@@ -35,26 +37,6 @@ function getTimeGreeting() {
   if (hour >= 11 && hour < 15) return 'Selamat siang';
   if (hour >= 15 && hour < 18) return 'Selamat sore';
   return 'Selamat malam';
-}
-
-function AnimatedCounter({ value, duration = 1200 }) {
-  const [displayValue, setDisplayValue] = useState(0);
-
-  useEffect(() => {
-    const target = Math.max(0, Number(value) || 0);
-    const start = performance.now();
-    let frameId;
-    const animate = (now) => {
-      const progress = Math.min((now - start) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setDisplayValue(Math.round(target * eased));
-      if (progress < 1) frameId = requestAnimationFrame(animate);
-    };
-    frameId = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frameId);
-  }, [value, duration]);
-
-  return <>{displayValue.toLocaleString('id-ID')}</>;
 }
 
 function CountdownCard({ tugas }) {
@@ -102,7 +84,7 @@ function CountdownCard({ tugas }) {
         <span
           className={`font-mono-tech shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
             isUrgent
-              ? 'border-[var(--accent)] bg-[var(--card)] text-[var(--accent)]'
+              ? 'badge-shimmer border-[var(--accent)] bg-[var(--card)] text-[var(--accent)]'
               : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
           }`}
         >
@@ -1006,6 +988,9 @@ export default function Beranda({
           </div>
         </div>
       </section>
+
+      {/* SECTION 08: TENTANG CLASSHUB FTIA & TIM PENGEMBANG */}
+      <TentangPengembang />
 
       {/* Modal Detail Mahasiswa */}
       {selectedStudentDetail && (

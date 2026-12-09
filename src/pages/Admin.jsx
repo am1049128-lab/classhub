@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import logoFtia from "../assets/logoftia.jpeg";
+import AnimatedCounter from "../components/AnimatedCounter";
 import { formatBirthdayIndo } from "../utils/birthday";
 import {
   buildExcelFileName,
@@ -516,7 +516,9 @@ function StatCard({ label, value, detail, icon }) {
           <p className="text-xs font-semibold text-[var(--muted)]">
             {label}
           </p>
-          <p className="font-mono-tech mt-2 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">{value}</p>
+          <p className="font-mono-tech mt-2 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
+            {typeof value === "number" ? <AnimatedCounter value={value} /> : value}
+          </p>
           <p className="mt-1 text-[11px] text-[var(--muted)]">
             {detail}
           </p>
@@ -1449,11 +1451,11 @@ export default function Admin({
           <div className={`${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}>
             <div className="flex items-center justify-between px-2 pb-6">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]">
+                <div className="h-9 w-9 aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/10">
                   <img
-                    src={logoFtia}
+                    src="/logo-ftia.webp"
                     alt="Logo FTIA"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full aspect-square rounded-full object-cover"
                     width={36}
                     height={36}
                   />
@@ -1919,17 +1921,21 @@ export default function Admin({
                     </p>
                   </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[650px] text-left text-xs">
+                <div className="overflow-x-auto relative scrollbar-thin">
+                  <table className="w-full min-w-[700px] text-left text-xs">
                     <thead>
                       <tr
                         className={`border-b text-[10px] uppercase tracking-wider ${isDark ? "border-white/10 text-slate-500" : "border-slate-200 text-slate-400"}`}
                       >
-                        <th className="px-3 py-3">Profil</th>
-                        <th className="px-3 py-3">Prodi</th>
-                        <th className="px-3 py-3">NIM</th>
+                        <th
+                          className={`sticky left-0 z-20 px-3 py-3 backdrop-blur border-r ${isDark ? "bg-zinc-900/95 border-white/10" : "bg-white/95 border-slate-200"}`}
+                        >
+                          Profil
+                        </th>
+                        <th className="whitespace-nowrap px-3 py-3">Prodi</th>
+                        <th className="whitespace-nowrap px-3 py-3">NIM</th>
                         <th className="px-3 py-3">Quote</th>
-                        <th className="px-3 py-3 text-right">Aksi</th>
+                        <th className="whitespace-nowrap px-3 py-3 text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1938,33 +1944,35 @@ export default function Admin({
                           key={member.id}
                           className={`border-b last:border-0 ${isDark ? "border-white/5 hover:bg-white/[0.03]" : "border-slate-100 hover:bg-slate-50"}`}
                         >
-                          <td className="px-3 py-3">
+                          <td
+                            className={`sticky left-0 z-10 px-3 py-3 border-r ${isDark ? "bg-zinc-900 border-white/10" : "bg-white border-slate-200"}`}
+                          >
                             <div className="flex items-center gap-3">
                               <img
                                 src={member.photo}
                                 alt={member.name}
-                                className="h-9 w-9 rounded-xl object-cover"
+                                className="h-9 w-9 shrink-0 rounded-xl object-cover"
                               />
-                              <div>
-                                <p className="font-bold">{member.name}</p>
-                                <p className="text-[10px] text-slate-500">
+                              <div className="min-w-0">
+                                <p className="whitespace-nowrap font-bold">{member.name}</p>
+                                <p className="whitespace-nowrap text-[10px] text-slate-500">
                                   {member.instagram || "Tanpa Instagram"}
                                 </p>
                               </div>
                             </div>
                           </td>
-                          <td className="px-3 py-3">
-                            <span className="rounded-full bg-indigo-500/10 px-2 py-1 text-[10px] font-bold text-indigo-400">
+                          <td className="whitespace-nowrap px-3 py-3">
+                            <span className="inline-block whitespace-nowrap rounded-full bg-indigo-500/10 px-2 py-1 text-[10px] font-bold text-indigo-400">
                               {member.prodi}
                             </span>
                           </td>
-                          <td className="px-3 py-3 text-slate-400 text-[11px]">
+                          <td className="whitespace-nowrap px-3 py-3 text-slate-400 text-[11px]">
                             {member.nim || "-"}
                           </td>
                           <td className="max-w-[240px] truncate px-3 py-3 text-slate-500">
                             {member.quote}
                           </td>
-                          <td className="px-3 py-3 text-right">
+                          <td className="whitespace-nowrap px-3 py-3 text-right">
                             <button
                               type="button"
                               onClick={() => {
@@ -1975,14 +1983,14 @@ export default function Admin({
                                 });
                                 window.scrollTo({ top: 0, behavior: "smooth" });
                               }}
-                              className="mr-3 font-bold text-indigo-400"
+                              className="mr-3 whitespace-nowrap font-bold text-indigo-400"
                             >
                               Edit
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteMember(member.id)}
-                              className="font-bold text-rose-400"
+                              className="whitespace-nowrap font-bold text-rose-400"
                             >
                               Hapus
                             </button>

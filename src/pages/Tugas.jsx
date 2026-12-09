@@ -211,7 +211,9 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
                       className={`font-mono-tech rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
                         isSelesai
                           ? 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)]'
-                          : 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
+                          : isUrgent
+                            ? 'badge-shimmer border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
+                            : 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)]'
                       }`}
                     >
                       {effectiveStatus}

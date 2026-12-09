@@ -1,5 +1,4 @@
 import { useState, useEffect, useRef } from 'react';
-import logoFtia from '../assets/logoftia.jpeg';
 import { isTugasAktif } from '../utils/tugasStatus';
 
 // Royalty-free ambient lofi audio stream for study focus
@@ -83,7 +82,7 @@ export default function BottomLiveBar({
   // Card view definitions
   let title = '';
   let subtitle = '';
-  let thumbnail = logoFtia;
+  let thumbnail = '/logo-ftia.webp';
   let clickTarget = 'jadwal';
 
   if (modeIndex === 0) {

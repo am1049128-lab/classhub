@@ -1,55 +1,16 @@
 import { useState, useEffect, useRef } from 'react';
-import logoFtia from '../assets/logoftia.jpeg';
+import {
+  Home,
+  GraduationCap,
+  Calendar,
+  ClipboardList,
+  Heart,
+  Shield,
+  ChevronDown,
+  Sun,
+  Moon,
+} from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
-
-/* SVG Icons */
-function HomeIcon() {
-  return (
-    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-    </svg>
-  );
-}
-
-function UsersIcon() {
-  return (
-    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-    </svg>
-  );
-}
-
-function CalendarIcon() {
-  return (
-    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-    </svg>
-  );
-}
-
-function TaskIcon() {
-  return (
-    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-    </svg>
-  );
-}
-
-function HeartIcon() {
-  return (
-    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-    </svg>
-  );
-}
-
-function ShieldIcon() {
-  return (
-    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  );
-}
 
 function AllProdiIcon() {
   return (
@@ -87,6 +48,21 @@ function ActuarialIcon() {
   );
 }
 
+const PRODI_OPTIONS = [
+  { id: 'Semua', label: 'Seluruh Prodi', badge: 'Semua', Icon: AllProdiIcon },
+  { id: 'Ilmu Komputer', label: 'Prodi Ilmu Komputer', badge: 'Lihat', Icon: ComputerIcon },
+  { id: 'Sistem Informasi', label: 'Prodi Sistem Informasi', badge: 'Lihat', Icon: InfoSysIcon },
+  { id: 'Aktuaria', label: 'Prodi Aktuaria', badge: 'Lihat', Icon: ActuarialIcon },
+];
+
+const NAV_ITEMS = [
+  { id: 'beranda', label: 'Beranda', shortLabel: 'Beranda', Icon: Home },
+  { id: 'prodi', label: 'Prodi & Anggota', shortLabel: 'Prodi', Icon: GraduationCap },
+  { id: 'jadwal', label: 'Jadwal', shortLabel: 'Jadwal', Icon: Calendar },
+  { id: 'tugas', label: 'Tugas', shortLabel: 'Tugas', Icon: ClipboardList },
+  { id: 'menfest', label: 'Menfest', shortLabel: 'Menfest', Icon: Heart },
+];
+
 export default function Navbar({
   activePage,
   setActivePage,
@@ -95,22 +71,59 @@ export default function Navbar({
 }) {
   const { isDark, toggleTheme } = useTheme();
   const [prodiDropdownOpen, setProdiDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
+  const [mobileProdiOpen, setMobileProdiOpen] = useState(false);
 
-  // Close dropdown on click outside
+  // Scroll & hover detection states untuk Dual Island
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [showMobileDock, setShowMobileDock] = useState(true);
+  const [isDesktopHovered, setIsDesktopHovered] = useState(false);
+
+  const desktopDropdownRef = useRef(null);
+  const mobileDropdownRef = useRef(null);
+  const lastScrollYRef = useRef(0);
+
+  // Deteksi posisi dan arah scroll
+  useEffect(() => {
+    lastScrollYRef.current = window.scrollY;
+
+    const handleScroll = () => {
+      const currentY = window.scrollY;
+      setIsScrolled(currentY > 60);
+
+      if (currentY < 20) {
+        setShowMobileDock(true);
+      } else if (currentY > lastScrollYRef.current + 4) {
+        setShowMobileDock(false);
+        setMobileProdiOpen(false);
+      } else if (currentY < lastScrollYRef.current - 4) {
+        setShowMobileDock(true);
+      }
+
+      lastScrollYRef.current = currentY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Tutup dropdown saat klik di luar
   useEffect(() => {
     function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+      if (desktopDropdownRef.current && !desktopDropdownRef.current.contains(event.target)) {
         setProdiDropdownOpen(false);
       }
+      if (mobileDropdownRef.current && !mobileDropdownRef.current.contains(event.target)) {
+        setMobileProdiOpen(false);
+      }
     }
-    if (prodiDropdownOpen) {
+
+    if (prodiDropdownOpen || mobileProdiOpen) {
       document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
-  }, [prodiDropdownOpen]);
+  }, [prodiDropdownOpen, mobileProdiOpen]);
 
   const handleNavClick = (pageId, prodiName = null) => {
     setActivePage(pageId);
@@ -118,148 +131,159 @@ export default function Navbar({
       setSelectedProdi(prodiName);
     }
     setProdiDropdownOpen(false);
+    setMobileProdiOpen(false);
   };
 
-  const navItems = [
-    { id: 'beranda', label: 'Beranda', Icon: HomeIcon },
-    { id: 'prodi', label: 'Prodi & Anggota', Icon: UsersIcon },
-    { id: 'jadwal', label: 'Jadwal', Icon: CalendarIcon },
-    { id: 'tugas', label: 'Tugas', Icon: TaskIcon },
-    { id: 'menfest', label: 'Menfest', Icon: HeartIcon },
-  ];
+  const isDesktopCompact = isScrolled && !isDesktopHovered && !prodiDropdownOpen;
+
+  const renderProdiDropdownList = (isProdiActive) => (
+    <>
+      <div className="font-mono-tech border-b border-[var(--border)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
+        Pilih Program Studi
+      </div>
+      <div className="space-y-1 py-1.5">
+        {PRODI_OPTIONS.map((opt) => {
+          const isSelected =
+            opt.id === 'Semua'
+              ? selectedProdi === 'Semua' && isProdiActive
+              : selectedProdi?.toLowerCase() === opt.id.toLowerCase() && isProdiActive;
+
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => handleNavClick('prodi', opt.id)}
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
+                isSelected
+                  ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
+                  : 'text-[var(--text)] hover:bg-[var(--surface)]'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <opt.Icon />
+                <span>{opt.label}</span>
+              </span>
+              <span className="font-mono-tech text-[10px] opacity-70">{opt.badge}</span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[var(--border)] bg-[var(--card)]">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-3 sm:px-6">
-        {/* Kiri: Brand Editorial Wordmark + Titik Aksen */}
+    <>
+      {/* Spacer agar konten halaman tidak tertutup navbar fixed di atas */}
+      <div className="h-16 md:h-20" aria-hidden="true" />
+
+      {/* ========================================================= */}
+      {/* 1. DESKTOP DYNAMIC ISLAND (Layar md ke atas)              */}
+      {/* ========================================================= */}
+      <header
+        onMouseEnter={() => setIsDesktopHovered(true)}
+        onMouseLeave={() => setIsDesktopHovered(false)}
+        className={`hidden md:flex fixed top-4 left-1/2 -translate-x-1/2 z-50 items-center backdrop-blur-xl shadow-2xl rounded-full transition-all duration-300 ease-out border ${
+          isDark
+            ? 'bg-zinc-950/80 border-white/10 text-white'
+            : 'bg-white/85 border-zinc-200/70 text-zinc-900'
+        } ${isDesktopCompact ? 'px-2.5 py-1.5 gap-1.5' : 'px-4 py-2 gap-3'}`}
+      >
+        {/* Kiri: Brand Logo FTIA + Teks ClassHub */}
         <button
           type="button"
           onClick={() => handleNavClick('beranda')}
-          className="group flex shrink-0 items-center gap-2.5 text-left"
+          className="group flex shrink-0 items-center gap-2 text-left"
           title="Class Hub FTIA"
         >
-          <div className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface)]">
+          <div
+            className={`aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/10 transition-all duration-300 ${
+              isDesktopCompact ? 'h-7 w-7' : 'h-8 w-8'
+            }`}
+          >
             <img
-              src={logoFtia}
+              src="/logo-ftia.webp"
               alt="Logo FTIA"
-              className="h-full w-full object-cover"
-              width={36}
-              height={36}
+              className="h-full w-full aspect-square rounded-full object-cover"
+              width={32}
+              height={32}
             />
           </div>
-          <div className="hidden sm:flex flex-col">
-            <div className="flex items-center gap-1.5">
-              <span className="text-base font-extrabold tracking-tight text-[var(--text)] leading-none">
-                CLASSHUB<span className="text-[var(--accent)]">.</span>
-              </span>
-              <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
-                FTIA
-              </span>
-            </div>
-            <span className="mt-0.5 text-[10px] font-medium text-[var(--muted)] leading-none">
-              Univ. Mitra Bangsa
+
+          <div
+            className={`flex items-center gap-1.5 overflow-hidden transition-all duration-300 ease-out ${
+              isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[160px] opacity-100 pr-1'
+            }`}
+          >
+            <span className="whitespace-nowrap text-sm font-extrabold tracking-tight leading-none">
+              CLASSHUB<span className="text-[var(--accent)]">.</span>
+            </span>
+            <span
+              className={`font-mono-tech whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                isDark
+                  ? 'border-white/15 bg-white/10 text-zinc-300'
+                  : 'border-zinc-200 bg-zinc-100 text-zinc-600'
+              }`}
+            >
+              FTIA
             </span>
           </div>
         </button>
 
-        {/* Tengah: Nav Links Bersih */}
-        <nav className="flex items-center gap-1 sm:gap-1.5">
-          {navItems.map((item) => {
-            const isActive = activePage === item.id || (item.id === 'prodi' && activePage === 'anggota');
+        {/* Pemisah halus */}
+        <span
+          className={`h-4 w-px shrink-0 ${isDark ? 'bg-white/10' : 'bg-zinc-200'}`}
+          aria-hidden="true"
+        />
+
+        {/* Tengah: Nav Links */}
+        <nav className="flex items-center gap-1" aria-label="Navigasi Utama">
+          {NAV_ITEMS.map((item) => {
+            const isActive =
+              activePage === item.id || (item.id === 'prodi' && activePage === 'anggota');
+            const Icon = item.Icon;
 
             if (item.id === 'prodi') {
               return (
-                <div key={item.id} className="relative" ref={dropdownRef}>
+                <div key={item.id} className="relative" ref={desktopDropdownRef}>
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setProdiDropdownOpen((prev) => !prev);
                     }}
-                    className={`spring-press flex shrink-0 select-none items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 ${isActive
-                        ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
-                        : 'text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
-                      }`}
+                    title={item.label}
+                    className={`spring-press flex shrink-0 select-none items-center rounded-full text-xs font-semibold transition-all duration-200 ${
+                      isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
+                    } ${
+                      isActive
+                        ? isDark
+                          ? 'bg-white/15 text-orange-400 font-bold'
+                          : 'bg-zinc-900 text-white font-bold'
+                        : isDark
+                          ? 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                          : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+                    }`}
                   >
-                    <item.Icon />
-                    <span className="hidden md:inline">{item.label}</span>
-                    <span className="md:hidden">Prodi</span>
-                    <span className={`text-[10px] transition-transform duration-200 ${prodiDropdownOpen ? 'rotate-180' : ''}`}>
-                      ▾
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span
+                      className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
+                        isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[130px] opacity-100'
+                      }`}
+                    >
+                      {item.label}
                     </span>
+                    {!isDesktopCompact && (
+                      <ChevronDown
+                        className={`h-3 w-3 shrink-0 transition-transform duration-200 ${
+                          prodiDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    )}
                   </button>
 
-                  {/* Dropdown Menu 4 Pilihan */}
                   {prodiDropdownOpen && (
-                    <div className="animate-dropdown-enter absolute left-0 top-full z-[100] mt-2 w-64 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)]">
-                      <div className="font-mono-tech border-b border-[var(--border)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-                        Pilih Program Studi
-                      </div>
-                      <div className="space-y-1 py-1.5">
-                        {/* 1. Seluruh Prodi */}
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick('prodi', 'Semua')}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${selectedProdi === 'Semua' && isActive
-                              ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
-                              : 'text-[var(--text)] hover:bg-[var(--surface)]'
-                            }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <AllProdiIcon />
-                            <span>Seluruh Prodi</span>
-                          </span>
-                          <span className="font-mono-tech text-[10px] opacity-70">Semua</span>
-                        </button>
-
-                        {/* 2. Prodi Ilmu Komputer */}
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick('prodi', 'Ilmu Komputer')}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${selectedProdi?.toLowerCase() === 'ilmu komputer' && isActive
-                              ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
-                              : 'text-[var(--text)] hover:bg-[var(--surface)]'
-                            }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <ComputerIcon />
-                            <span>Prodi Ilmu Komputer</span>
-                          </span>
-                          <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
-                        </button>
-
-                        {/* 3. Prodi Sistem Informasi */}
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick('prodi', 'Sistem Informasi')}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${selectedProdi?.toLowerCase() === 'sistem informasi' && isActive
-                              ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
-                              : 'text-[var(--text)] hover:bg-[var(--surface)]'
-                            }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <InfoSysIcon />
-                            <span>Prodi Sistem Informasi</span>
-                          </span>
-                          <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
-                        </button>
-
-                        {/* 4. Prodi Aktuaria */}
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick('prodi', 'Aktuaria')}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${selectedProdi?.toLowerCase() === 'aktuaria' && isActive
-                              ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
-                              : 'text-[var(--text)] hover:bg-[var(--surface)]'
-                            }`}
-                        >
-                          <span className="flex items-center gap-2">
-                            <ActuarialIcon />
-                            <span>Prodi Aktuaria</span>
-                          </span>
-                          <span className="font-mono-tech text-[10px] opacity-70">Lihat</span>
-                        </button>
-                      </div>
+                    <div className="animate-dropdown-enter absolute left-0 top-full z-[100] mt-3 w-64 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)] shadow-2xl">
+                      {renderProdiDropdownList(isActive)}
                     </div>
                   )}
                 </div>
@@ -271,47 +295,262 @@ export default function Navbar({
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
-                className={`spring-press flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors sm:px-3.5 ${isActive
-                    ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
-                    : 'text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]'
-                  }`}
+                title={item.label}
+                className={`spring-press flex shrink-0 items-center rounded-full text-xs font-semibold transition-all duration-200 ${
+                  isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
+                } ${
+                  isActive
+                    ? isDark
+                      ? 'bg-white/15 text-orange-400 font-bold'
+                      : 'bg-zinc-900 text-white font-bold'
+                    : isDark
+                      ? 'text-zinc-300 hover:bg-white/10 hover:text-white'
+                      : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
+                }`}
               >
-                <item.Icon />
-                <span className="hidden sm:inline">{item.label}</span>
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span
+                  className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
+                    isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[90px] opacity-100'
+                  }`}
+                >
+                  {item.label}
+                </span>
               </button>
             );
           })}
         </nav>
 
-        {/* Kanan: Toggle Tema Pill (Titik Aksen) + Tombol Mini Admin */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Pemisah halus */}
+        <span
+          className={`h-4 w-px shrink-0 ${isDark ? 'bg-white/10' : 'bg-zinc-200'}`}
+          aria-hidden="true"
+        />
+
+        {/* Kanan: Toggle Tema + Tombol Admin */}
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
             title={isDark ? 'Ganti ke Warm Paper (Light)' : 'Ganti ke Charcoal (Dark)'}
-            className="spring-press flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
+            className={`spring-press flex items-center rounded-full border text-xs font-semibold transition-all duration-200 ${
+              isDesktopCompact ? 'p-2' : 'gap-1.5 px-2.5 py-1.5'
+            } ${
+              isDark
+                ? 'border-white/15 bg-white/10 text-zinc-200 hover:bg-white/15'
+                : 'border-zinc-200 bg-zinc-100 text-zinc-700 hover:bg-zinc-200/70'
+            }`}
           >
-            <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-            <span className="hidden md:inline font-mono-tech text-[11px]">
+            {isDark ? (
+              <Moon className="h-3.5 w-3.5 text-orange-400 shrink-0" />
+            ) : (
+              <Sun className="h-3.5 w-3.5 text-orange-500 shrink-0" />
+            )}
+            <span
+              className={`font-mono-tech overflow-hidden whitespace-nowrap text-[11px] transition-all duration-300 ${
+                isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[48px] opacity-100'
+              }`}
+            >
               {isDark ? 'Dark' : 'Paper'}
             </span>
           </button>
 
           <button
             type="button"
-            onClick={() => setActivePage('admin')}
-            className={`spring-press flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition-opacity sm:px-3.5 ${activePage === 'admin'
-                ? 'bg-[var(--accent)] text-white'
-                : 'bg-[var(--btn-bg)] text-[var(--btn-text)] hover:opacity-90'
-              }`}
+            onClick={() => handleNavClick('admin')}
             title="Buka FTIA Workspace / Admin Portal"
+            className={`spring-press flex items-center rounded-full text-xs font-bold transition-all duration-200 ${
+              isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
+            } ${
+              activePage === 'admin'
+                ? 'bg-[var(--accent)] text-white'
+                : isDark
+                  ? 'bg-white text-zinc-950 hover:bg-zinc-200'
+                  : 'bg-zinc-900 text-white hover:bg-zinc-800'
+            }`}
           >
-            <ShieldIcon />
-            <span className="hidden md:inline">Admin</span>
+            <Shield className="h-3.5 w-3.5 shrink-0" />
+            <span
+              className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
+                isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[56px] opacity-100'
+              }`}
+            >
+              Admin
+            </span>
           </button>
         </div>
-      </div>
-    </header>
+      </header>
+
+      {/* ========================================================= */}
+      {/* 2. MOBILE TOP BAR (Layar HP < md)                         */}
+      {/* ========================================================= */}
+      <header
+        className={`md:hidden fixed top-3 left-4 right-4 z-40 flex items-center justify-between px-4 py-2 rounded-full backdrop-blur-xl border shadow-lg transition-colors duration-200 ${
+          isDark
+            ? 'bg-zinc-950/75 border-white/10 text-white'
+            : 'bg-white/85 border-zinc-200/70 text-zinc-900'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => handleNavClick('beranda')}
+          className="flex shrink-0 items-center gap-2 text-left"
+          title="Class Hub FTIA"
+        >
+          <div className="h-7 w-7 aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/10">
+            <img
+              src="/logo-ftia.webp"
+              alt="Logo FTIA"
+              className="h-full w-full aspect-square rounded-full object-cover"
+              width={28}
+              height={28}
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm font-extrabold tracking-tight leading-none">
+              CLASSHUB<span className="text-[var(--accent)]">.</span>
+            </span>
+            <span
+              className={`font-mono-tech rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${
+                isDark
+                  ? 'border-white/15 bg-white/10 text-zinc-300'
+                  : 'border-zinc-200 bg-zinc-100 text-zinc-600'
+              }`}
+            >
+              FTIA
+            </span>
+          </div>
+        </button>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
+            className={`spring-press flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+              isDark
+                ? 'border-white/15 bg-white/10 text-orange-400'
+                : 'border-zinc-200 bg-zinc-100 text-orange-500'
+            }`}
+          >
+            {isDark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('admin')}
+            aria-label="Buka Admin Portal"
+            className={`spring-press flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold transition-opacity ${
+              activePage === 'admin'
+                ? 'bg-[var(--accent)] text-white'
+                : isDark
+                  ? 'bg-white text-zinc-950'
+                  : 'bg-zinc-900 text-white'
+            }`}
+          >
+            <Shield className="h-3 w-3" />
+            <span>Admin</span>
+          </button>
+        </div>
+      </header>
+
+      {/* ========================================================= */}
+      {/* 3. MOBILE BOTTOM FLOATING DOCK (Layar HP < md)            */}
+      {/* ========================================================= */}
+      <nav
+        aria-label="Navigasi Mobile"
+        className={`md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-in-out ${
+          showMobileDock
+            ? 'translate-y-0 opacity-100 scale-100'
+            : 'translate-y-20 opacity-0 scale-95 pointer-events-none'
+        }`}
+      >
+        <div
+          className={`flex items-center gap-1 sm:gap-2 px-3 py-2 rounded-full backdrop-blur-2xl border shadow-[0_10px_30px_rgba(0,0,0,0.5)] ${
+            isDark
+              ? 'bg-zinc-950/90 border-white/15 text-white'
+              : 'bg-white/95 border-zinc-200/80 text-zinc-900'
+          }`}
+        >
+          {NAV_ITEMS.map((item) => {
+            const isActive =
+              activePage === item.id || (item.id === 'prodi' && activePage === 'anggota');
+            const Icon = item.Icon;
+
+            if (item.id === 'prodi') {
+              return (
+                <div key={item.id} className="relative" ref={mobileDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMobileProdiOpen((prev) => !prev);
+                    }}
+                    aria-label={item.label}
+                    aria-expanded={mobileProdiOpen}
+                    className={`spring-press relative flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-all duration-200 ${
+                      isActive
+                        ? isDark
+                          ? 'bg-white/10 text-orange-400'
+                          : 'bg-orange-500/10 text-orange-600'
+                        : isDark
+                          ? 'text-zinc-400 hover:text-white'
+                          : 'text-zinc-500 hover:text-zinc-900'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="text-[10px] font-semibold leading-none">
+                      {item.shortLabel}
+                    </span>
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 h-1 w-1 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"
+                      />
+                    )}
+                  </button>
+
+                  {mobileProdiOpen && (
+                    <div className="animate-dropdown-enter absolute bottom-full left-1/2 -translate-x-1/2 z-[100] mb-3 w-64 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)] shadow-2xl">
+                      {renderProdiDropdownList(isActive)}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavClick(item.id)}
+                aria-label={item.label}
+                className={`spring-press relative flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-all duration-200 ${
+                  isActive
+                    ? isDark
+                      ? 'bg-white/10 text-orange-400'
+                      : 'bg-orange-500/10 text-orange-600'
+                    : isDark
+                      ? 'text-zinc-400 hover:text-white'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="text-[10px] font-semibold leading-none">
+                  {item.shortLabel}
+                </span>
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="mt-0.5 h-1 w-1 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+    </>
   );
 }

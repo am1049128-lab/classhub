@@ -263,6 +263,10 @@ function AppContent() {
     <div
       className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]"
     >
+      <div
+        className="fixed inset-0 pointer-events-none z-[45] bg-noise opacity-[0.035] dark:opacity-[0.045] mix-blend-screen"
+        aria-hidden="true"
+      />
       {isPublicPage && (
         <a
           href="#main-content"

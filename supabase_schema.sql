@@ -320,3 +320,28 @@ BEGIN
   END IF;
 END $$;
 
+
+-- 11. Tabel Pengunjung Harian (Daily Visitors Analytics)
+CREATE TABLE IF NOT EXISTS public.daily_visitors (
+  visit_date DATE PRIMARY KEY,
+  count INTEGER DEFAULT 0 NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.daily_visitors ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Izinkan siapa saja membaca daily_visitors" ON public.daily_visitors;
+DROP POLICY IF EXISTS "Izinkan siapa saja mencatat daily_visitors" ON public.daily_visitors;
+DROP POLICY IF EXISTS "Izinkan siapa saja memperbarui daily_visitors" ON public.daily_visitors;
+
+CREATE POLICY "Izinkan siapa saja membaca daily_visitors"
+ON public.daily_visitors FOR SELECT USING (true);
+
+CREATE POLICY "Izinkan siapa saja mencatat daily_visitors"
+ON public.daily_visitors FOR INSERT WITH CHECK (true);
+
+CREATE POLICY "Izinkan siapa saja memperbarui daily_visitors"
+ON public.daily_visitors FOR UPDATE USING (true) WITH CHECK (true);
+
+GRANT SELECT, INSERT, UPDATE ON public.daily_visitors TO anon, authenticated;
+

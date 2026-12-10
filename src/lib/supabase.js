@@ -1356,26 +1356,25 @@ export async function getSiteVisitorCount() {
   }
 }
 
-
 // ==========================================
 // STRUKTUR PENGURUS API (SUPABASE + STORAGE)
 // ==========================================
-const STRUKTUR_STORAGE_KEY = 'classhub_struktur_data';
-const STRUKTUR_TABLE = 'struktur_pengurus';
-const STRUKTUR_BUCKET = 'avatars';
+const STRUKTUR_STORAGE_KEY = "classhub_struktur_data";
+const STRUKTUR_TABLE = "struktur_pengurus";
+const STRUKTUR_BUCKET = "avatars";
 
 function normalizeStrukturItem(item) {
-  if (!item || typeof item !== 'object') return null;
-  const id = String(item.id || '').trim();
-  const name = String(item.name || '').trim();
-  const role = String(item.role || '').trim();
+  if (!item || typeof item !== "object") return null;
+  const id = String(item.id || "").trim();
+  const name = String(item.name || "").trim();
+  const role = String(item.role || "").trim();
   if (!id || !name || !role) return null;
   return {
     id,
     name,
     role,
     level: Number(item.level) || 1,
-    photo: item.photo ? String(item.photo).trim() : '',
+    photo: item.photo ? String(item.photo).trim() : "",
   };
 }
 
@@ -1385,8 +1384,8 @@ export async function getStrukturList() {
     try {
       const { data, error } = await client
         .from(STRUKTUR_TABLE)
-        .select('*')
-        .order('level', { ascending: true });
+        .select("*")
+        .order("level", { ascending: true });
 
       if (!error && Array.isArray(data)) {
         const normalized = data.map(normalizeStrukturItem).filter(Boolean);
@@ -1398,26 +1397,31 @@ export async function getStrukturList() {
       return {
         data: [],
         isSupabase: false,
-        error: error?.message || 'Gagal mengambil Struktur Pengurus dari Supabase.',
+        error:
+          error?.message || "Gagal mengambil Struktur Pengurus dari Supabase.",
       };
     } catch (err) {
       return {
         data: [],
         isSupabase: false,
-        error: err?.message || 'Gagal menghubungi Supabase.',
+        error: err?.message || "Gagal menghubungi Supabase.",
       };
     }
   }
 
   const saved = safeGet(STRUKTUR_STORAGE_KEY, []);
-  const list = Array.isArray(saved) ? saved.map(normalizeStrukturItem).filter(Boolean) : [];
+  const list = Array.isArray(saved)
+    ? saved.map(normalizeStrukturItem).filter(Boolean)
+    : [];
   return { data: list, isSupabase: false, error: null };
 }
 
 export async function saveStrukturList(items) {
   const client = getSupabaseClient();
   if (!client) {
-    throw new Error('Supabase belum dikonfigurasi. Data tidak dapat disimpan ke cloud.');
+    throw new Error(
+      "Supabase belum dikonfigurasi. Data tidak dapat disimpan ke cloud.",
+    );
   }
 
   const now = new Date().toISOString();
@@ -1434,16 +1438,18 @@ export async function saveStrukturList(items) {
     }));
 
   if (payloads.length === 0) {
-    throw new Error('Data Struktur Pengurus tidak valid.');
+    throw new Error("Data Struktur Pengurus tidak valid.");
   }
 
   const { data, error } = await client
     .from(STRUKTUR_TABLE)
-    .upsert(payloads, { onConflict: 'id' })
+    .upsert(payloads, { onConflict: "id" })
     .select();
 
   if (error) {
-    throw new Error(error.message || 'Gagal menyimpan Struktur Pengurus ke Supabase.');
+    throw new Error(
+      error.message || "Gagal menyimpan Struktur Pengurus ke Supabase.",
+    );
   }
 
   const normalized = (Array.isArray(data) ? data : payloads)
@@ -1451,7 +1457,7 @@ export async function saveStrukturList(items) {
     .filter(Boolean);
 
   safeSet(STRUKTUR_STORAGE_KEY, normalized);
-  emitWindowEvent('classhub:struktur-updated');
+  emitWindowEvent("classhub:struktur-updated");
   return { data: normalized, isSupabase: true };
 }
 
@@ -1462,16 +1468,19 @@ function compressImageToBlob(file, maxSize = 480, maxBytes = 150 * 1024) {
 
     img.onload = () => {
       URL.revokeObjectURL(objectUrl);
-      const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+      const scale = Math.min(
+        1,
+        maxSize / Math.max(img.width || 1, img.height || 1),
+      );
       const width = Math.max(1, Math.round((img.width || maxSize) * scale));
       const height = Math.max(1, Math.round((img.height || maxSize) * scale));
 
-      const canvas = document.createElement('canvas');
+      const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext("2d");
       if (!ctx) {
-        reject(new Error('Canvas tidak tersedia untuk kompresi gambar.'));
+        reject(new Error("Canvas tidak tersedia untuk kompresi gambar."));
         return;
       }
       ctx.drawImage(img, 0, 0, width, height);
@@ -1484,31 +1493,31 @@ function compressImageToBlob(file, maxSize = 480, maxBytes = 150 * 1024) {
       (async () => {
         const qualities = [0.82, 0.68, 0.54, 0.4];
         for (const q of qualities) {
-          const webpBlob = await tryEncode('image/webp', q);
+          const webpBlob = await tryEncode("image/webp", q);
           if (webpBlob && webpBlob.size <= maxBytes) {
-            resolve({ blob: webpBlob, ext: 'webp', mime: 'image/webp' });
+            resolve({ blob: webpBlob, ext: "webp", mime: "image/webp" });
             return;
           }
         }
         for (const q of qualities) {
-          const jpegBlob = await tryEncode('image/jpeg', q);
+          const jpegBlob = await tryEncode("image/jpeg", q);
           if (jpegBlob && jpegBlob.size <= maxBytes) {
-            resolve({ blob: jpegBlob, ext: 'jpg', mime: 'image/jpeg' });
+            resolve({ blob: jpegBlob, ext: "jpg", mime: "image/jpeg" });
             return;
           }
         }
-        const fallbackBlob = await tryEncode('image/jpeg', 0.35);
+        const fallbackBlob = await tryEncode("image/jpeg", 0.35);
         if (fallbackBlob) {
-          resolve({ blob: fallbackBlob, ext: 'jpg', mime: 'image/jpeg' });
+          resolve({ blob: fallbackBlob, ext: "jpg", mime: "image/jpeg" });
         } else {
-          reject(new Error('Gagal mengompres gambar.'));
+          reject(new Error("Gagal mengompres gambar."));
         }
       })();
     };
 
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(new Error('File gambar tidak dapat dibaca.'));
+      reject(new Error("File gambar tidak dapat dibaca."));
     };
 
     img.src = objectUrl;
@@ -1519,17 +1528,17 @@ function blobToDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Gagal mengonversi gambar.'));
+    reader.onerror = () => reject(new Error("Gagal mengonversi gambar."));
     reader.readAsDataURL(blob);
   });
 }
 
-export async function uploadStrukturPhoto(file, positionId = 'pengurus') {
-  if (!file || !file.type?.startsWith('image/')) {
-    throw new Error('File harus berupa gambar (JPG, PNG, atau WebP).');
+export async function uploadStrukturPhoto(file, positionId = "pengurus") {
+  if (!file || !file.type?.startsWith("image/")) {
+    throw new Error("File harus berupa gambar (JPG, PNG, atau WebP).");
   }
   if (file.size > 5 * 1024 * 1024) {
-    throw new Error('Ukuran file gambar maksimal 5 MB.');
+    throw new Error("Ukuran file gambar maksimal 5 MB.");
   }
 
   const { blob, ext, mime } = await compressImageToBlob(file, 480, 150 * 1024);
@@ -1537,7 +1546,7 @@ export async function uploadStrukturPhoto(file, positionId = 'pengurus') {
 
   if (client) {
     try {
-      const filePath = `struktur/${String(positionId).replace(/[^a-z0-9_-]/gi, '')}-${Date.now()}.${ext}`;
+      const filePath = `struktur/${String(positionId).replace(/[^a-z0-9_-]/gi, "")}-${Date.now()}.${ext}`;
       const { error: uploadError } = await client.storage
         .from(STRUKTUR_BUCKET)
         .upload(filePath, blob, {
@@ -1550,14 +1559,158 @@ export async function uploadStrukturPhoto(file, positionId = 'pengurus') {
           .from(STRUKTUR_BUCKET)
           .getPublicUrl(filePath);
         if (publicData?.publicUrl) {
-          return { url: publicData.publicUrl, mode: 'storage' };
+          return { url: publicData.publicUrl, mode: "storage" };
         }
       }
     } catch (err) {
-      console.warn('Supabase Storage upload gagal, gunakan kompresi Base64 untuk DB:', err);
+      console.warn(
+        "Supabase Storage upload gagal, gunakan kompresi Base64 untuk DB:",
+        err,
+      );
     }
   }
 
   const dataUrl = await blobToDataUrl(blob);
-  return { url: dataUrl, mode: 'compressed_base64' };
+  return { url: dataUrl, mode: "compressed_base64" };
+}
+
+// ==========================================
+// DAILY VISITORS ANALYTICS API (PAGE VIEWS)
+// ==========================================
+const DAILY_VISITORS_TABLE = "daily_visitors";
+
+function getWibDateKey(offsetDays = 0) {
+  const target = new Date(Date.now() + offsetDays * 86400000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(
+    target,
+  );
+}
+
+function formatShortDayLabel(dateKey) {
+  const days = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ];
+  const [y, m, d] = String(dateKey).split("-").map(Number);
+  const dt = new Date(Date.UTC(y, (m || 1) - 1, d || 1));
+  return {
+    dayShort: days[dt.getUTCDay()] || "Sen",
+    dateLabel: `${d || 1} ${months[(m || 1) - 1] || ""}`.trim(),
+  };
+}
+
+function buildFallbackWeeklyVisitors() {
+  const result = [];
+  for (let i = -6; i <= 0; i += 1) {
+    const visit_date = getWibDateKey(i);
+    const { dayShort, dateLabel } = formatShortDayLabel(visit_date);
+    result.push({
+      visit_date,
+      label: dayShort,
+      dateLabel,
+      count: 0,
+    });
+  }
+  return result;
+}
+
+export async function recordDailyVisit() {
+  const todayKey = getWibDateKey(0);
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data: existing } = await client
+      .from(DAILY_VISITORS_TABLE)
+      .select("count")
+      .eq("visit_date", todayKey)
+      .maybeSingle();
+
+    const nextCount = (Number(existing?.count) || 0) + 1;
+    const { data, error } = await client
+      .from(DAILY_VISITORS_TABLE)
+      .upsert(
+        {
+          visit_date: todayKey,
+          count: nextCount,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "visit_date" },
+      )
+      .select("count")
+      .single();
+
+    if (!error) {
+      return data?.count ?? nextCount;
+    }
+    return null;
+  } catch (err) {
+    console.warn("Exception recordDailyVisit (fallback aman):", err);
+    return null;
+  }
+}
+
+export async function getTotalVisitors() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client
+      .from(DAILY_VISITORS_TABLE)
+      .select('count');
+
+    if (error || !Array.isArray(data)) {
+      return null;
+    }
+
+    return data.reduce((sum, row) => sum + (Number(row.count) || 0), 0);
+  } catch (err) {
+    console.warn('Exception getTotalVisitors (fallback aman):', err);
+    return null;
+  }
+}
+
+export async function getWeeklyVisitors() {
+  const baseDays = buildFallbackWeeklyVisitors();
+  const startKey = baseDays[0]?.visit_date || getWibDateKey(-6);
+  const client = getSupabaseClient();
+  if (!client) return baseDays;
+
+  try {
+    const { data, error } = await client
+      .from(DAILY_VISITORS_TABLE)
+      .select("visit_date, count")
+      .gte("visit_date", startKey)
+      .order("visit_date", { ascending: true });
+
+    if (error || !Array.isArray(data)) {
+      return baseDays;
+    }
+
+    const byDate = new Map(
+      data.map((row) => [
+        String(row.visit_date).slice(0, 10),
+        Number(row.count) || 0,
+      ]),
+    );
+
+    return baseDays.map((day) => ({
+      ...day,
+      count: byDate.get(day.visit_date) ?? 0,
+    }));
+  } catch (err) {
+    console.warn("Exception getWeeklyVisitors (fallback aman):", err);
+    return baseDays;
+  }
 }

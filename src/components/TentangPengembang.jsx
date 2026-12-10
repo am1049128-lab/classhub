@@ -26,7 +26,7 @@ const TECH_STACK = ["React 19", "Tailwind CSS", "Supabase", "Vercel"];
 const DEVELOPERS = [
   {
     id: "jay",
-    codeTag: "DEV // 01",
+    codeTag: "DEV / 01",
     name: "Abdul Ziyad Al Hadi",
     alias: "Jay",
     initials: "AZ",
@@ -40,7 +40,7 @@ const DEVELOPERS = [
   },
   {
     id: "Ahmad",
-    codeTag: "DEV // 02",
+    codeTag: "DEV / 02",
     name: "Ahmad Abdul Mujahid",
     alias: "Matt",
     initials: "AH",

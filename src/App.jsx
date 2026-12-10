@@ -1,4 +1,11 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  lazy,
+  Suspense,
+} from "react";
 import { safeGet, safeSet } from "./utils/storage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -34,8 +41,9 @@ import {
   getMenfestList,
   getTugasList,
   getJadwalList,
+  getTotalVisitors,
   onAuthStateChange,
-  recordSiteVisit,
+  recordDailyVisit,
   signOutAdmin,
 } from "./lib/supabase";
 
@@ -48,16 +56,15 @@ function AppContent() {
   const [visitorLoaded, setVisitorLoaded] = useState(false);
   const hasRecordedVisit = useRef(false);
 
-  // Catat kunjungan situs sekali per page load / refresh
+  // Catat kunjungan situs sekali per page load / refresh ke daily_visitors
   useEffect(() => {
     if (hasRecordedVisit.current) return;
     hasRecordedVisit.current = true;
-    recordSiteVisit()
-      .then((count) => {
-        if (typeof count === "number") {
-          setVisitorCount((prev) =>
-            typeof prev === "number" ? Math.max(prev, count) : count,
-          );
+    recordDailyVisit()
+      .then(() => getTotalVisitors())
+      .then((total) => {
+        if (typeof total === "number") {
+          setVisitorCount(total);
         }
       })
       .finally(() => setVisitorLoaded(true));
@@ -134,7 +141,9 @@ function AppContent() {
     );
     return Array.isArray(saved) ? saved : [];
   });
-  const [tugasLoading, setTugasLoading] = useState(() => tugasList.length === 0);
+  const [tugasLoading, setTugasLoading] = useState(
+    () => tugasList.length === 0,
+  );
   const [jadwalList, setJadwalList] = useState(() => {
     const saved = safeGet("classhub_jadwal_v2", []);
     return Array.isArray(saved) ? saved : [];
@@ -245,7 +254,7 @@ function AppContent() {
         isLoggedIn={isAdminLoggedIn}
         onLogin={handleAdminLogin}
         onLogout={handleAdminLogout}
-        onBackToHome={() => setActivePage('beranda')}
+        onBackToHome={() => setActivePage("beranda")}
         anggotaList={anggotaList}
         onUpdateAnggota={handleUpdateAnggota}
         prodiList={prodiList}
@@ -264,13 +273,18 @@ function AppContent() {
 
   // Daftar halaman publik mahasiswa yang menampilkan Navbar & Footer.
   // "admin" memiliki layout login / workspace mandiri tanpa navbar publik yang menutupi konten.
-  const PUBLIC_PAGES = ["beranda", "prodi", "anggota", "jadwal", "tugas", "menfest"];
+  const PUBLIC_PAGES = [
+    "beranda",
+    "prodi",
+    "anggota",
+    "jadwal",
+    "tugas",
+    "menfest",
+  ];
   const isPublicPage = PUBLIC_PAGES.includes(activePage);
 
   return (
-    <div
-      className="min-h-screen w-full overflow-x-clip flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]"
-    >
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]">
       <div
         className="fixed inset-0 pointer-events-none hidden sm:block z-[45] bg-noise opacity-[0.035] dark:opacity-[0.045] mix-blend-screen"
         aria-hidden="true"
@@ -294,7 +308,10 @@ function AppContent() {
         />
       )}
 
-      <main id="main-content" className={`flex-1 ${isPublicPage ? "pb-16" : ""}`}>
+      <main
+        id="main-content"
+        className={`flex-1 ${isPublicPage ? "pb-16" : ""}`}
+      >
         <Suspense fallback={<PageFallback />}>
           <div
             key={activePage === "anggota" ? "prodi" : activePage}

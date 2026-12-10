@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Eye } from "lucide-react";
-import { getSiteVisitorCount, getSupabaseClient } from "../lib/supabase";
+import { getTotalVisitors, getSupabaseClient } from "../lib/supabase";
 
 export default function Footer({
   setActivePage,
@@ -30,7 +30,7 @@ export default function Footer({
 
     // Jika parent (App) belum menangani fetch kunjungan, ambil langsung dari Footer.
     if (typeof propVisitorLoaded !== "boolean") {
-      getSiteVisitorCount()
+      getTotalVisitors()
         .then((count) => {
           applyVisitorCount(count);
         })
@@ -51,17 +51,18 @@ export default function Footer({
     const subscribeTimer = window.setTimeout(() => {
       if (!isMounted) return;
       channel = client
-        .channel("site-stats-realtime")
+        .channel("daily-visitors-realtime")
         .on(
           "postgres_changes",
           {
-            event: "UPDATE",
+            event: "*",
             schema: "public",
-            table: "site_stats",
-            filter: "id=eq.main",
+            table: "daily_visitors",
           },
-          (payload) => {
-            applyVisitorCount(payload?.new?.total_visits);
+          () => {
+            getTotalVisitors().then((count) => {
+              applyVisitorCount(count);
+            });
           },
         )
         .subscribe();

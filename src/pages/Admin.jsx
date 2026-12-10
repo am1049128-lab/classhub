@@ -1,6 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { PanelLeftClose, PanelLeftOpen, Eye, EyeOff, ShieldCheck, ShieldAlert, Terminal } from "lucide-react";
-import AnimatedCounter from "../components/AnimatedCounter";
+import {
+  PanelLeftClose,
+  PanelLeftOpen,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  ShieldAlert,
+  Terminal,
+} from "lucide-react";
+import AdminOverview from "../components/AdminOverview";
 import ResponsiveModal from "../components/ResponsiveModal";
 import { useToast } from "../context/ToastContext";
 import { formatBirthdayIndo } from "../utils/birthday";
@@ -37,6 +45,8 @@ import {
   saveStrukturList,
   uploadStrukturPhoto,
   getSupabaseClient,
+  getWeeklyVisitors,
+  getTotalVisitors,
 } from "../lib/supabase";
 import {
   JADWAL_UMIBA_S1_FTIA,
@@ -120,9 +130,12 @@ const compressGalleryImage = (file, maxDimension = 1280, quality = 0.82) =>
           return;
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const outputType = file.type === "image/png" ? "image/webp" : "image/jpeg";
+        const outputType =
+          file.type === "image/png" ? "image/webp" : "image/jpeg";
         const compressed = canvas.toDataURL(outputType, quality);
-        resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+        resolve(
+          compressed.length < rawDataUrl.length ? compressed : rawDataUrl,
+        );
       };
       img.onerror = () => resolve(rawDataUrl);
       img.src = rawDataUrl;
@@ -470,17 +483,24 @@ function StructureFileInput({ itemId, onChange, onNotify, onUploadingChange }) {
   );
 }
 
-function StructureCard({ item, index, isDark, inputClass, onChange, onNotify }) {
+function StructureCard({
+  item,
+  index,
+  isDark,
+  inputClass,
+  onChange,
+  onNotify,
+}) {
   const [uploading, setUploading] = useState(false);
 
   return (
-    <article
-      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
-    >
+    <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
       <div className="mb-3 flex items-center gap-3">
         <StructurePhoto item={item} isDark={isDark} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-extrabold text-[var(--text)]">{item.role}</p>
+          <p className="truncate text-sm font-extrabold text-[var(--text)]">
+            {item.role}
+          </p>
           <p className="mt-0.5 text-[11px] text-[var(--muted)]">
             Posisi pengurus kelas
           </p>
@@ -510,7 +530,11 @@ function StructureCard({ item, index, isDark, inputClass, onChange, onNotify }) 
               value={item.photo?.startsWith("data:") ? "" : item.photo || ""}
               onChange={(event) => onChange(index, "photo", event.target.value)}
               className={`${inputClass} min-w-0 flex-1`}
-              placeholder={item.photo?.startsWith("data:") ? "Foto terkompresi siap disimpan" : "URL foto"}
+              placeholder={
+                item.photo?.startsWith("data:")
+                  ? "Foto terkompresi siap disimpan"
+                  : "URL foto"
+              }
             />
             <label
               className={`shrink-0 cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
@@ -532,31 +556,6 @@ function StructureCard({ item, index, isDark, inputClass, onChange, onNotify }) 
   );
 }
 
-function StatCard({ label, value, detail, icon }) {
-  return (
-    <div
-      className="editorial-card editorial-card-hover p-4 sm:p-5"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold text-[var(--muted)]">
-            {label}
-          </p>
-          <p className="font-mono-tech mt-2 text-2xl font-bold tracking-tight text-[var(--text)] sm:text-3xl">
-            {typeof value === "number" ? <AnimatedCounter value={value} /> : value}
-          </p>
-          <p className="mt-1 text-[11px] text-[var(--muted)]">
-            {detail}
-          </p>
-        </div>
-        <span className="grid h-10 w-10 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-lg text-[var(--text)]">
-          {icon}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function RecapCard({
   icon,
   title,
@@ -569,21 +568,19 @@ function RecapCard({
   onExport,
 }) {
   return (
-    <section
-      className="editorial-card editorial-card-hover flex flex-col p-5"
-    >
+    <section className="editorial-card editorial-card-hover flex flex-col p-5">
       <div className="flex flex-1 flex-col">
         <div className="flex items-start justify-between gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-xl">
             {icon}
           </span>
-          <span
-            className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent)]"
-          >
+          <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--accent)]">
             XLS
           </span>
         </div>
-        <h2 className="mt-4 text-base font-extrabold text-[var(--text)]">{title}</h2>
+        <h2 className="mt-4 text-base font-extrabold text-[var(--text)]">
+          {title}
+        </h2>
         <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
           {description}
         </p>
@@ -629,9 +626,7 @@ function StrukturSection({
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="font-black">Struktur Pengurus</h2>
-          <p
-            className="mt-1 max-w-2xl text-xs leading-5 text-zinc-400"
-          >
+          <p className="mt-1 max-w-2xl text-xs leading-5 text-zinc-400">
             Atur nama mahasiswa, jabatan, dan foto untuk Ketua Kelas dan Wakil
             Ketua Kelas.
           </p>
@@ -693,6 +688,7 @@ export default function Admin({
   onUpdateJadwal,
   classInfo = defaultClassInfo,
   onUpdateClassInfo,
+  visitorCount = 0,
 }) {
   const { isDark, toggleTheme } = useTheme();
   const [email, setEmail] = useState("");
@@ -733,7 +729,10 @@ export default function Admin({
   }, [isCollapsed]);
 
   useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
       return undefined;
     }
     const media = window.matchMedia("(max-width: 1023px)");
@@ -771,8 +770,12 @@ export default function Admin({
     fileName: "",
   });
   const [strukturList, setStrukturList] = useState(defaultStruktur);
+  const [visitorRange, setVisitorRange] = useState(7);
+  const [totalSiteVisitors, setTotalSiteVisitors] = useState(0);
   const [localTugasList, setLocalTugasList] = useState([]);
-  const tugasList = Array.isArray(externalTugasList) ? externalTugasList : localTugasList;
+  const tugasList = Array.isArray(externalTugasList)
+    ? externalTugasList
+    : localTugasList;
   const tugasListRef = useRef(tugasList);
   useEffect(() => {
     tugasListRef.current = tugasList;
@@ -784,7 +787,9 @@ export default function Admin({
   }, [onUpdateTugas]);
 
   const applyTugasUpdate = useCallback((updater) => {
-    const current = Array.isArray(tugasListRef.current) ? tugasListRef.current : [];
+    const current = Array.isArray(tugasListRef.current)
+      ? tugasListRef.current
+      : [];
     const next = typeof updater === "function" ? updater(current) : updater;
     tugasListRef.current = next;
     if (onUpdateTugasRef.current) onUpdateTugasRef.current(next);
@@ -802,7 +807,9 @@ export default function Admin({
     guru: "",
   });
   const [localJadwalList, setLocalJadwalList] = useState([]);
-  const jadwalList = Array.isArray(externalJadwalList) ? externalJadwalList : localJadwalList;
+  const jadwalList = Array.isArray(externalJadwalList)
+    ? externalJadwalList
+    : localJadwalList;
   const jadwalListRef = useRef(jadwalList);
   useEffect(() => {
     jadwalListRef.current = jadwalList;
@@ -814,7 +821,9 @@ export default function Admin({
   }, [onUpdateJadwal]);
 
   const applyJadwalUpdate = useCallback((updater) => {
-    const current = Array.isArray(jadwalListRef.current) ? jadwalListRef.current : [];
+    const current = Array.isArray(jadwalListRef.current)
+      ? jadwalListRef.current
+      : [];
     const next = typeof updater === "function" ? updater(current) : updater;
     jadwalListRef.current = next;
     if (onUpdateJadwalRef.current) onUpdateJadwalRef.current(next);
@@ -840,6 +849,7 @@ export default function Admin({
   });
 
   const [pengumumanAdminList, setPengumumanAdminList] = useState([]);
+  const [weeklyVisitors, setWeeklyVisitors] = useState([]);
   const [pengumumanAdminLoading, setPengumumanAdminLoading] = useState(false);
   const [pengumumanForm, setPengumumanForm] = useState({
     judul: "",
@@ -924,7 +934,9 @@ export default function Admin({
       try {
         const result = await getMenfestList();
         if (isMounted)
-          onUpdateMenfestRef.current?.(Array.isArray(result?.data) ? result.data : []);
+          onUpdateMenfestRef.current?.(
+            Array.isArray(result?.data) ? result.data : [],
+          );
       } catch (error) {
         console.warn("Menfest gagal dimuat di Admin:", error);
       }
@@ -954,6 +966,37 @@ export default function Admin({
 
   useEffect(() => {
     if (!isLoggedIn) return;
+    if (activeSection === "overview") {
+      getWeeklyVisitors(visitorRange)
+        .then((days) => setWeeklyVisitors(Array.isArray(days) ? days : []))
+        .catch(() => setWeeklyVisitors([]));
+      getTotalVisitors()
+        .then((count) => {
+          if (typeof count === "number") setTotalSiteVisitors(count);
+        })
+        .catch(() => {});
+      getPengumumanList()
+        .then((result) =>
+          setPengumumanAdminList(
+            Array.isArray(result?.data) ? result.data : [],
+          ),
+        )
+        .catch(() => {});
+      if (tugasList.length === 0) {
+        getTugasList()
+          .then((result) =>
+            applyTugasUpdate(Array.isArray(result?.data) ? result.data : []),
+          )
+          .catch(() => {});
+      }
+      if (jadwalList.length === 0) {
+        getJadwalList()
+          .then((result) =>
+            applyJadwalUpdate(Array.isArray(result?.data) ? result.data : []),
+          )
+          .catch(() => {});
+      }
+    }
     if (activeSection === "tugas") {
       setTugasLoading(true);
       getTugasList()
@@ -1280,7 +1323,9 @@ export default function Admin({
 
   const handleDeleteGallery = async (id) => {
     if (!window.confirm("Hapus foto galeri ini?")) return;
-    const remaining = galeriList.filter((item) => String(item.id) !== String(id));
+    const remaining = galeriList.filter(
+      (item) => String(item.id) !== String(id),
+    );
     setGaleriList(remaining);
     const deleteResult = await deleteGaleriItem(id, remaining);
     if (remaining.length > 0) {
@@ -1326,7 +1371,9 @@ export default function Admin({
 
     try {
       const { data } = await saveStrukturList(nextList);
-      const savedById = new Map((data || nextList).map((item) => [item?.id, item]));
+      const savedById = new Map(
+        (data || nextList).map((item) => [item?.id, item]),
+      );
       const merged = defaultStruktur.map((defaultItem) => ({
         ...defaultItem,
         ...(savedById.get(defaultItem.id) || {}),
@@ -1334,7 +1381,10 @@ export default function Admin({
         level: defaultItem.level,
       }));
       setStrukturList(merged);
-      notify("Struktur Pengurus berhasil disimpan ke Supabase Cloud!", "success");
+      notify(
+        "Struktur Pengurus berhasil disimpan ke Supabase Cloud!",
+        "success",
+      );
     } catch (error) {
       notify(
         error?.message || "Gagal menyimpan Struktur Pengurus ke Supabase.",
@@ -1508,7 +1558,15 @@ export default function Admin({
     const selected = presetMap[presetKey] || presetMap.all;
 
     const toSignature = (item) =>
-      `${String(item.hari || "").trim().toLowerCase()}|${String(item.jam || "").replace(/\s+/g, "")}|${String(item.mapel || "").trim().toLowerCase()}|${String(item.prodi || "Semua").trim().toLowerCase()}`;
+      `${String(item.hari || "")
+        .trim()
+        .toLowerCase()}|${String(item.jam || "").replace(/\s+/g, "")}|${String(
+        item.mapel || "",
+      )
+        .trim()
+        .toLowerCase()}|${String(item.prodi || "Semua")
+        .trim()
+        .toLowerCase()}`;
 
     const existingSignatures = new Set(jadwalList.map(toSignature));
     const uniqueItems = selected.items.filter(
@@ -1623,19 +1681,33 @@ export default function Admin({
                   }`}
                 >
                   {loginError ? (
-                    <ShieldAlert className="h-5 w-5 lg:h-7 lg:w-7 animate-pulse" aria-hidden="true" />
+                    <ShieldAlert
+                      className="h-5 w-5 lg:h-7 lg:w-7 animate-pulse"
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <ShieldCheck className="h-5 w-5 lg:h-7 lg:w-7 animate-pulse" aria-hidden="true" />
+                    <ShieldCheck
+                      className="h-5 w-5 lg:h-7 lg:w-7 animate-pulse"
+                      aria-hidden="true"
+                    />
                   )}
                 </div>
 
                 <h2 className="text-lg sm:text-xl lg:text-3xl font-extrabold tracking-tight text-white">
-                  {adminGreeting}, Admin<span className={loginError ? "text-rose-400" : "text-orange-400"}>.</span>
+                  {adminGreeting}, Admin
+                  <span
+                    className={loginError ? "text-rose-400" : "text-orange-400"}
+                  >
+                    .
+                  </span>
                 </h2>
               </div>
 
               <p className="hidden lg:block text-sm leading-relaxed text-zinc-400">
-                Portal kendali terpusat <span className="font-semibold text-zinc-200">FTIA UMIBA</span>. Kelola data mahasiswa, jadwal kuliah, tugas, pengumuman, galeri, dan moderasi menfest secara real-time.
+                Portal kendali terpusat{" "}
+                <span className="font-semibold text-zinc-200">FTIA UMIBA</span>.
+                Kelola data mahasiswa, jadwal kuliah, tugas, pengumuman, galeri,
+                dan moderasi menfest secara real-time.
               </p>
 
               {loginError && (
@@ -1648,7 +1720,10 @@ export default function Admin({
 
             {/* Footer Panel Kiri (Hanya Desktop) */}
             <div className="hidden lg:flex relative z-10 items-center gap-2.5 border-t border-white/10 pt-4 text-[11px] text-zinc-400">
-              <Terminal className={`h-4 w-4 shrink-0 ${loginError ? "text-rose-400" : "text-orange-400"}`} aria-hidden="true" />
+              <Terminal
+                className={`h-4 w-4 shrink-0 ${loginError ? "text-rose-400" : "text-orange-400"}`}
+                aria-hidden="true"
+              />
               <span className="font-mono-tech">
                 Supabase Auth · Protected Workspace
               </span>
@@ -1693,10 +1768,14 @@ export default function Admin({
                 Selamat datang kembali<span className="text-orange-500">.</span>
               </h1>
               <p className="mt-1.5 lg:mt-2 text-xs sm:text-sm leading-relaxed text-zinc-400">
-                Masuk untuk mengelola data fakultas, anggota, dan aktivitas Class Hub.
+                Masuk untuk mengelola data fakultas, anggota, dan aktivitas
+                Class Hub.
               </p>
 
-              <form onSubmit={handleLogin} className="mt-5 lg:mt-7 space-y-3.5 lg:space-y-4">
+              <form
+                onSubmit={handleLogin}
+                className="mt-5 lg:mt-7 space-y-3.5 lg:space-y-4"
+              >
                 <Field label="Email">
                   <input
                     required
@@ -1776,13 +1855,12 @@ export default function Admin({
   const safeJadwalList = Array.isArray(jadwalList) ? jadwalList : [];
   const safeAnggotaList = Array.isArray(anggotaList) ? anggotaList : [];
   const tugasAktifList = safeTugasList.filter(isTugasAktif);
-  const inputClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]";
+  const inputClass =
+    "w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]";
   const panelClass = "editorial-card p-5 sm:p-6";
 
   return (
-    <div
-      className="min-h-screen lg:fixed lg:inset-0 lg:z-30 lg:overflow-hidden bg-[var(--bg)] text-[var(--text)]"
-    >
+    <div className="min-h-screen lg:fixed lg:inset-0 lg:z-30 lg:overflow-hidden bg-[var(--bg)] text-[var(--text)]">
       <div className="mx-auto flex h-full max-w-[1600px] flex-col lg:flex-row">
         {sidebarOpen && (
           <button
@@ -1800,7 +1878,9 @@ export default function Admin({
               : "-translate-x-full opacity-0 pointer-events-none"
           }`}
         >
-          <div className={`${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}>
+          <div
+            className={`${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}
+          >
             <div className="flex items-center justify-between px-2 pb-6">
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="h-9 w-9 aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/10">
@@ -1815,7 +1895,9 @@ export default function Admin({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-extrabold leading-tight tracking-tight text-[var(--text)]">
                     CLASSHUB<span className="text-[var(--accent)]">.</span>{" "}
-                    <span className="font-mono-tech text-xs font-semibold text-[var(--muted)]">/ Admin</span>
+                    <span className="font-mono-tech text-xs font-semibold text-[var(--muted)]">
+                      / Admin
+                    </span>
                   </p>
                   <p className="font-mono-tech mt-0.5 text-[10px] font-bold uppercase leading-tight tracking-[0.16em] text-[var(--muted)]">
                     FTIA WORKSPACE
@@ -1829,8 +1911,18 @@ export default function Admin({
                 title="Tutup menu ke kiri"
                 aria-label="Tutup menu ke kiri"
               >
-                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15 19l-7-7 7-7"
+                  />
                 </svg>
               </button>
             </div>
@@ -1854,7 +1946,9 @@ export default function Admin({
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className={`grid h-6 w-6 place-items-center rounded-lg text-sm ${isActive ? 'opacity-90' : 'bg-[var(--card)]'}`}>
+                        <span
+                          className={`grid h-6 w-6 place-items-center rounded-lg text-sm ${isActive ? "opacity-90" : "bg-[var(--card)]"}`}
+                        >
                           {renderStructureIcon(section.icon)}
                         </span>
                         <span className="truncate">{section.label}</span>
@@ -1875,10 +1969,14 @@ export default function Admin({
             </div>
           </div>
 
-          <div className={`mt-4 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 ${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}>
+          <div
+            className={`mt-4 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 ${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}
+          >
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
-              <p className="text-xs font-bold text-[var(--text)]">Sesi Supabase Aktif</p>
+              <p className="text-xs font-bold text-[var(--text)]">
+                Sesi Supabase Aktif
+              </p>
             </div>
             <p className="mt-1 text-[11px] text-[var(--muted)]">
               Akses Administrator Resmi
@@ -1922,7 +2020,9 @@ export default function Admin({
                 isCollapsed ? "flex-col gap-3 px-0" : "justify-between px-2"
               }`}
             >
-              <div className={`flex min-w-0 items-center ${isCollapsed ? "justify-center" : "gap-2.5"}`}>
+              <div
+                className={`flex min-w-0 items-center ${isCollapsed ? "justify-center" : "gap-2.5"}`}
+              >
                 <div className="h-9 w-9 aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/10">
                   <img
                     src="/logo-ftia.webp"
@@ -1936,7 +2036,9 @@ export default function Admin({
                   <div className="min-w-0">
                     <p className="truncate text-sm font-extrabold leading-tight tracking-tight text-[var(--text)]">
                       CLASSHUB<span className="text-[var(--accent)]">.</span>{" "}
-                      <span className="font-mono-tech text-xs font-semibold text-[var(--muted)]">/ Admin</span>
+                      <span className="font-mono-tech text-xs font-semibold text-[var(--muted)]">
+                        / Admin
+                      </span>
                     </p>
                     <p className="font-mono-tech mt-0.5 text-[10px] font-bold uppercase leading-tight tracking-[0.16em] text-[var(--muted)]">
                       FTIA WORKSPACE
@@ -1958,7 +2060,8 @@ export default function Admin({
                   <PanelLeftClose className="h-4 w-4" />
                 )}
                 {isCollapsed && (
-                  <div className="
+                  <div
+                    className="
                     absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
                     px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
                     backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
@@ -1966,7 +2069,8 @@ export default function Admin({
                     opacity-0 scale-90 -translate-x-2
                     group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
                     transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                  ">
+                  "
+                  >
                     Perluas Sidebar
                     <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
                   </div>
@@ -1975,7 +2079,9 @@ export default function Admin({
             </div>
 
             {/* Menu Navigasi Desktop */}
-            <div className={`space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${isCollapsed ? "p-1.5" : "p-2"}`}>
+            <div
+              className={`space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${isCollapsed ? "p-1.5" : "p-2"}`}
+            >
               {!isCollapsed && (
                 <p className="font-mono-tech px-3 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">
                   Workspace Menu
@@ -1990,39 +2096,51 @@ export default function Admin({
                       type="button"
                       onClick={() => navigate(section.id)}
                       className={`group relative flex w-full items-center rounded-xl text-xs font-semibold transition-colors sm:text-sm ${
-                        isCollapsed ? "justify-center px-2 py-2" : "justify-between px-3 py-2 text-left"
+                        isCollapsed
+                          ? "justify-center px-2 py-2"
+                          : "justify-between px-3 py-2 text-left"
                       } ${
                         isActive
                           ? "bg-[var(--btn-bg)] font-bold text-[var(--btn-text)]"
                           : "text-[var(--muted)] hover:bg-[var(--card)] hover:text-[var(--text)]"
                       }`}
                     >
-                      <div className={`flex min-w-0 items-center ${isCollapsed ? "justify-center" : "gap-2.5"}`}>
-                        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg text-sm ${isActive ? "opacity-90" : "bg-[var(--card)]"}`}>
+                      <div
+                        className={`flex min-w-0 items-center ${isCollapsed ? "justify-center" : "gap-2.5"}`}
+                      >
+                        <span
+                          className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg text-sm ${isActive ? "opacity-90" : "bg-[var(--card)]"}`}
+                        >
                           {renderStructureIcon(section.icon)}
                         </span>
-                        {!isCollapsed && <span className="truncate">{section.label}</span>}
+                        {!isCollapsed && (
+                          <span className="truncate">{section.label}</span>
+                        )}
                       </div>
 
                       {!isCollapsed && (
                         <div className="flex shrink-0 items-center gap-1.5">
-                          {section.id === "menfest" && menfestList.length > 0 && (
-                            <span className="font-mono-tech rounded-full bg-[var(--accent)] px-2 py-0.2 text-[10px] font-bold text-white">
-                              {menfestList.length}
-                            </span>
-                          )}
+                          {section.id === "menfest" &&
+                            menfestList.length > 0 && (
+                              <span className="font-mono-tech rounded-full bg-[var(--accent)] px-2 py-0.2 text-[10px] font-bold text-white">
+                                {menfestList.length}
+                              </span>
+                            )}
                           <span className="text-xs opacity-60">›</span>
                         </div>
                       )}
 
-                      {isCollapsed && section.id === "menfest" && menfestList.length > 0 && (
-                        <span className="font-mono-tech absolute top-1.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white shadow">
-                          {menfestList.length}
-                        </span>
-                      )}
+                      {isCollapsed &&
+                        section.id === "menfest" &&
+                        menfestList.length > 0 && (
+                          <span className="font-mono-tech absolute top-1.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white shadow">
+                            {menfestList.length}
+                          </span>
+                        )}
 
                       {isCollapsed && (
-                        <div className="
+                        <div
+                          className="
                           absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
                           px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
                           backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
@@ -2030,7 +2148,8 @@ export default function Admin({
                           opacity-0 scale-90 -translate-x-2
                           group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
                           transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                        ">
+                        "
+                        >
                           {section.label}
                           <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
                         </div>
@@ -2050,7 +2169,8 @@ export default function Admin({
                 aria-label="Sesi Supabase Aktif"
               >
                 <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)] animate-pulse" />
-                <div className="
+                <div
+                  className="
                   absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
                   px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
                   backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
@@ -2058,7 +2178,8 @@ export default function Admin({
                   opacity-0 scale-90 -translate-x-2
                   group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
                   transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                ">
+                "
+                >
                   Sesi Supabase Aktif
                   <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
                 </div>
@@ -2072,7 +2193,8 @@ export default function Admin({
                   className="group relative grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-bold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
                 >
                   <span aria-hidden="true">←</span>
-                  <div className="
+                  <div
+                    className="
                     absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
                     px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
                     backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
@@ -2080,7 +2202,8 @@ export default function Admin({
                     opacity-0 scale-90 -translate-x-2
                     group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
                     transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                  ">
+                  "
+                  >
                     Ke Beranda
                     <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
                   </div>
@@ -2094,7 +2217,8 @@ export default function Admin({
                 className="group relative grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
               >
                 <LogoutIcon />
-                <div className="
+                <div
+                  className="
                   absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
                   px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
                   backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
@@ -2102,7 +2226,8 @@ export default function Admin({
                   opacity-0 scale-90 -translate-x-2
                   group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
                   transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
-                ">
+                "
+                >
                   Keluar dari portal
                   <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
                 </div>
@@ -2112,7 +2237,9 @@ export default function Admin({
             <div className="mt-4 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
               <div className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
-                <p className="text-xs font-bold text-[var(--text)]">Sesi Supabase Aktif</p>
+                <p className="text-xs font-bold text-[var(--text)]">
+                  Sesi Supabase Aktif
+                </p>
               </div>
               <p className="mt-1 text-[11px] text-[var(--muted)]">
                 Akses Administrator Resmi
@@ -2139,9 +2266,12 @@ export default function Admin({
           )}
         </aside>
 
-        <div ref={adminScrollRef} className="min-w-0 flex-1 lg:h-full lg:max-h-full lg:min-h-0 lg:overflow-y-auto overscroll-contain px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
-          <header className="mb-6 flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex w-full flex-wrap items-center justify-between gap-2 lg:order-2 lg:w-auto lg:justify-end">
+        <div
+          ref={adminScrollRef}
+          className="min-w-0 flex-1 lg:h-full lg:max-h-full lg:min-h-0 lg:overflow-y-auto overscroll-contain px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8"
+        >
+          <header className="mb-6 flex flex-col justify-between gap-3 border-b border-[var(--border)] pb-5 sm:mb-8 sm:flex-row sm:items-center">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:order-2 sm:w-auto sm:justify-end">
               {!sidebarOpen && (
                 <button
                   type="button"
@@ -2149,8 +2279,18 @@ export default function Admin({
                   className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs lg:hidden sm:gap-2 sm:px-3.5"
                   title="Buka Menu Bar"
                 >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                  <svg
+                    className="h-4 w-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M4 6h16M4 12h16M4 18h16"
+                    />
                   </svg>
                   <span>Menu</span>
                 </button>
@@ -2170,11 +2310,15 @@ export default function Admin({
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  aria-label={isDark ? "Ganti ke Light Mode" : "Ganti ke Dark Mode"}
+                  aria-label={
+                    isDark ? "Ganti ke Light Mode" : "Ganti ke Dark Mode"
+                  }
                   className="spring-press flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)] sm:px-3"
                 >
                   <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
-                  <span className="font-mono-tech">{isDark ? "Dark" : "Paper"}</span>
+                  <span className="font-mono-tech">
+                    {isDark ? "Dark" : "Paper"}
+                  </span>
                 </button>
                 <div className="hidden shrink-0 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 sm:flex">
                   <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
@@ -2194,7 +2338,7 @@ export default function Admin({
               </div>
             </div>
 
-            <div className="flex min-w-0 items-center gap-3 lg:order-1">
+            <div className="flex min-w-0 items-center gap-3 sm:order-1">
               <div className="min-w-0">
                 <p className="font-mono-tech truncate text-[11px] font-semibold text-[var(--muted)] sm:text-xs">
                   FTIA Workspace / {activeLabel}
@@ -2209,130 +2353,16 @@ export default function Admin({
           </header>
 
           {activeSection === "overview" && (
-            <div className="space-y-7">
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
-                <StatCard
-                  label="Total Anggota"
-                  value={anggotaList.length}
-                  detail="Profil terdaftar"
-                  icon="♙"
-                  accent="bg-indigo-500/20"
-                />
-                <StatCard
-                  label="Program Studi"
-                  value={prodiList.length}
-                  detail="Prodi aktif"
-                  icon="⌘"
-                  accent="bg-violet-500/20"
-                />
-                <StatCard
-                  label="Pesan Menfest"
-                  value={menfestList.length}
-                  detail="Perlu moderasi"
-                  icon="✉"
-                  accent="bg-pink-500/20"
-                />
-                <StatCard
-                  label="Status Portal"
-                  value="Aktif"
-                  detail="Sesi tersimpan"
-                  icon="✓"
-                  accent="bg-emerald-500/20"
-                />
-              </div>
-              <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.35fr_1fr]">
-                <section className={panelClass}>
-                  <div className="mb-5 flex items-center justify-between gap-3">
-                    <div>
-                      <h2 className="font-extrabold text-[var(--text)]">Aksi cepat</h2>
-                      <p className="mt-1 text-xs text-[var(--muted)]">
-                        Kelola area penting dalam satu klik.
-                      </p>
-                    </div>
-                    <span className="text-xl text-[var(--accent)]">✦</span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    <button
-                      type="button"
-                      onClick={() => navigate("anggota")}
-                      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--muted)]"
-                    >
-                      <span className="text-lg text-[var(--text)]">＋</span>
-                      <p className="mt-3 text-sm font-bold text-[var(--text)]">Tambah anggota</p>
-                      <p className="mt-0.5 text-[11px] text-[var(--muted)]">
-                        Buat profil baru
-                      </p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate("menfest")}
-                      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--muted)]"
-                    >
-                      <span className="text-lg text-[var(--accent)]">✉</span>
-                      <p className="mt-3 text-sm font-bold text-[var(--text)]">Moderasi Menfest</p>
-                      <p className="mt-0.5 text-[11px] text-[var(--muted)]">
-                        Review pesan publik
-                      </p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate("settings")}
-                      className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors hover:border-[var(--muted)]"
-                    >
-                      <span className="text-lg text-[var(--text)]">⚙</span>
-                      <p className="mt-3 text-sm font-bold text-[var(--text)]">Atur website</p>
-                      <p className="mt-0.5 text-[11px] text-[var(--muted)]">
-                        Info dan identitas
-                      </p>
-                    </button>
-                  </div>
-                </section>
-                <section className={panelClass}>
-                  <div className="mb-4 flex items-center justify-between">
-                    <h2 className="font-extrabold text-[var(--text)]">Anggota terbaru</h2>
-                    <button
-                      type="button"
-                      onClick={() => navigate("anggota")}
-                      className="font-mono-tech text-xs font-bold text-[var(--accent)] hover:underline"
-                    >
-                      Lihat semua →
-                    </button>
-                  </div>
-                  {anggotaList.slice(0, 5).map((member) => (
-                    <div
-                      key={member.id}
-                      className="flex items-center gap-3 border-b border-[var(--border)] py-2.5 last:border-0"
-                    >
-                      <img
-                        src={member.photo}
-                        alt=""
-                        width={36}
-                        height={36}
-                        loading="lazy"
-                        className="h-9 w-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] object-cover"
-                        onError={(event) => {
-                          event.currentTarget.onerror = null;
-                          event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member.name || "user")}`;
-                        }}
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-[var(--text)]">
-                          {member.name}
-                        </p>
-                        <p className="truncate text-[11px] text-[var(--muted)]">
-                          {member.prodi}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                  {anggotaList.length === 0 && (
-                    <p className="py-6 text-center text-xs text-[var(--muted)]">
-                      Belum ada data anggota.
-                    </p>
-                  )}
-                </section>
-              </div>
-            </div>
+            <AdminOverview
+              anggotaList={safeAnggotaList}
+              tugasList={safeTugasList}
+              jadwalList={safeJadwalList}
+              menfestList={menfestList}
+              galeriList={galeriList}
+              pengumumanList={pengumumanAdminList}
+              weeklyVisitors={weeklyVisitors}
+              onNavigate={navigate}
+            />
           )}
 
           {activeSection === "anggota" && (
@@ -2417,9 +2447,12 @@ export default function Admin({
                       {memberForm.prodi &&
                         !prodiList.some(
                           (prodi) =>
-                            prodi.toLowerCase() === memberForm.prodi.toLowerCase(),
+                            prodi.toLowerCase() ===
+                            memberForm.prodi.toLowerCase(),
                         ) && (
-                          <option value={memberForm.prodi}>{memberForm.prodi}</option>
+                          <option value={memberForm.prodi}>
+                            {memberForm.prodi}
+                          </option>
                         )}
                       {prodiList.map((prodi) => (
                         <option key={prodi} value={prodi}>
@@ -2517,7 +2550,9 @@ export default function Admin({
                         <th className="whitespace-nowrap px-3 py-3">Prodi</th>
                         <th className="whitespace-nowrap px-3 py-3">NIM</th>
                         <th className="px-3 py-3">Quote</th>
-                        <th className="whitespace-nowrap px-3 py-3 text-right">Aksi</th>
+                        <th className="whitespace-nowrap px-3 py-3 text-right">
+                          Aksi
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -2540,7 +2575,9 @@ export default function Admin({
                                 }}
                               />
                               <div className="min-w-0">
-                                <p className="whitespace-nowrap font-bold">{member.name}</p>
+                                <p className="whitespace-nowrap font-bold">
+                                  {member.name}
+                                </p>
                                 <p className="whitespace-nowrap text-[10px] text-slate-500">
                                   {member.instagram || "Tanpa Instagram"}
                                 </p>
@@ -2567,13 +2604,19 @@ export default function Admin({
                                   ...emptyMember(member.prodi),
                                   ...member,
                                 });
-                                if (adminScrollRef.current && window.innerWidth >= 1024) {
+                                if (
+                                  adminScrollRef.current &&
+                                  window.innerWidth >= 1024
+                                ) {
                                   adminScrollRef.current.scrollTo({
                                     top: 0,
                                     behavior: "smooth",
                                   });
                                 } else {
-                                  window.scrollTo({ top: 0, behavior: "smooth" });
+                                  window.scrollTo({
+                                    top: 0,
+                                    behavior: "smooth",
+                                  });
                                 }
                               }}
                               className="mr-3 whitespace-nowrap font-bold text-indigo-400"
@@ -2618,7 +2661,8 @@ export default function Admin({
                 <p
                   className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
                 >
-                  Kelola daftar program studi yang tampil di Class Hub (tersimpan lokal di browser ini).
+                  Kelola daftar program studi yang tampil di Class Hub
+                  (tersimpan lokal di browser ini).
                 </p>
               </div>
               <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -2651,7 +2695,8 @@ export default function Admin({
                         {
                           anggotaList.filter(
                             (member) =>
-                              member.prodi?.toLowerCase() === prodi.toLowerCase(),
+                              member.prodi?.toLowerCase() ===
+                              prodi.toLowerCase(),
                           ).length
                         }{" "}
                         anggota
@@ -2672,11 +2717,11 @@ export default function Admin({
 
           {activeSection === "rekap" && (
             <div className="space-y-6">
-              <div
-                className="editorial-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"
-              >
+              <div className="editorial-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <h2 className="font-extrabold text-[var(--text)]">Pusat rekap data</h2>
+                  <h2 className="font-extrabold text-[var(--text)]">
+                    Pusat rekap data
+                  </h2>
                   <p className="mt-1 text-xs text-[var(--muted)]">
                     Unduh ringkasan kelas dalam format Excel (.xls) dengan tabel
                     bergaris rapi & nama berkas otomatis memakai tanggal hari
@@ -3076,9 +3121,12 @@ export default function Admin({
                       {memberForm.prodi &&
                         !prodiList.some(
                           (prodi) =>
-                            prodi.toLowerCase() === memberForm.prodi.toLowerCase(),
+                            prodi.toLowerCase() ===
+                            memberForm.prodi.toLowerCase(),
                         ) && (
-                          <option value={memberForm.prodi}>{memberForm.prodi}</option>
+                          <option value={memberForm.prodi}>
+                            {memberForm.prodi}
+                          </option>
                         )}
                       {prodiList.map((prodi) => (
                         <option key={prodi} value={prodi}>
@@ -3154,8 +3202,12 @@ export default function Admin({
                         }
                         className={inputClass}
                       >
-                        <option value={TUGAS_STATUS_AKTIF}>{TUGAS_STATUS_AKTIF}</option>
-                        <option value={TUGAS_STATUS_SELESAI}>{TUGAS_STATUS_SELESAI}</option>
+                        <option value={TUGAS_STATUS_AKTIF}>
+                          {TUGAS_STATUS_AKTIF}
+                        </option>
+                        <option value={TUGAS_STATUS_SELESAI}>
+                          {TUGAS_STATUS_SELESAI}
+                        </option>
                       </select>
                     </Field>
                   </div>
@@ -3196,54 +3248,62 @@ export default function Admin({
                     {safeTugasList.map((item) => {
                       const effectiveStatus = getEffectiveTugasStatus(item);
                       const { isExpired } = parseTugasDeadline(item.deadline);
-                      const storedStatus = normalizeAdminTugasStatus(item.status);
+                      const storedStatus = normalizeAdminTugasStatus(
+                        item.status,
+                      );
                       return (
-                      <article
-                        key={item.id}
-                        className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <h3 className="font-bold">{item.judul}</h3>
-                            <p className="mt-1 text-xs text-indigo-400">
-                              {item.mapel} · {item.prodi}
-                            </p>
+                        <article
+                          key={item.id}
+                          className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <h3 className="font-bold">{item.judul}</h3>
+                              <p className="mt-1 text-xs text-indigo-400">
+                                {item.mapel} · {item.prodi}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteTugas(item.id)}
+                              className="text-xs font-bold text-rose-400"
+                            >
+                              Hapus
+                            </button>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteTugas(item.id)}
-                            className="text-xs font-bold text-rose-400"
-                          >
-                            Hapus
-                          </button>
-                        </div>
-                        <p className="mt-3 text-xs text-slate-500">
-                          {item.deskripsi}
-                        </p>
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                          <div>
-                            <span>Deadline: {item.deadline || "-"}</span>
-                            {isExpired && storedStatus === TUGAS_STATUS_AKTIF && (
-                              <span className="ml-2 font-mono-tech text-[11px] text-[var(--muted)]">
-                                (Otomatis {TUGAS_STATUS_SELESAI} — lewat deadline)
-                              </span>
-                            )}
+                          <p className="mt-3 text-xs text-slate-500">
+                            {item.deskripsi}
+                          </p>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                            <div>
+                              <span>Deadline: {item.deadline || "-"}</span>
+                              {isExpired &&
+                                storedStatus === TUGAS_STATUS_AKTIF && (
+                                  <span className="ml-2 font-mono-tech text-[11px] text-[var(--muted)]">
+                                    (Otomatis {TUGAS_STATUS_SELESAI} — lewat
+                                    deadline)
+                                  </span>
+                                )}
+                            </div>
+                            <select
+                              value={effectiveStatus}
+                              onChange={(event) =>
+                                handleTugasStatusChange(
+                                  item.id,
+                                  event.target.value,
+                                )
+                              }
+                              className={inputClass}
+                            >
+                              <option value={TUGAS_STATUS_AKTIF}>
+                                {TUGAS_STATUS_AKTIF}
+                              </option>
+                              <option value={TUGAS_STATUS_SELESAI}>
+                                {TUGAS_STATUS_SELESAI}
+                              </option>
+                            </select>
                           </div>
-                          <select
-                            value={effectiveStatus}
-                            onChange={(event) =>
-                              handleTugasStatusChange(
-                                item.id,
-                                event.target.value,
-                              )
-                            }
-                            className={inputClass}
-                          >
-                            <option value={TUGAS_STATUS_AKTIF}>{TUGAS_STATUS_AKTIF}</option>
-                            <option value={TUGAS_STATUS_SELESAI}>{TUGAS_STATUS_SELESAI}</option>
-                          </select>
-                        </div>
-                      </article>
+                        </article>
                       );
                     })}
                   </div>
@@ -3617,7 +3677,8 @@ export default function Admin({
                 <p
                   className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
                 >
-                  Perbarui identitas yang tampil di halaman publik (tersimpan lokal di browser ini).
+                  Perbarui identitas yang tampil di halaman publik (tersimpan
+                  lokal di browser ini).
                 </p>
               </div>
               <form onSubmit={handleSaveInfo} className="space-y-4">
@@ -3665,7 +3726,8 @@ export default function Admin({
               >
                 <p className="text-sm font-bold">Sesi admin</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Sesi login tersimpan persisten di browser ini hingga Anda menekan tombol keluar atau masa berlaku token berakhir.
+                  Sesi login tersimpan persisten di browser ini hingga Anda
+                  menekan tombol keluar atau masa berlaku token berakhir.
                 </p>
                 <button
                   type="button"
@@ -3690,94 +3752,94 @@ export default function Admin({
           Foto akan langsung tampil di Beranda.
         </p>
         <form onSubmit={handleGallerySubmit} className="space-y-4">
-              <Field label="Foto kegiatan *">
-                <div
-                  className={`rounded-2xl border p-3 ${isDark ? "border-white/10 bg-black/10" : "border-slate-200 bg-slate-50"}`}
-                >
-                  {galleryForm.url ? (
-                    <div className="space-y-3">
-                      <img
-                        src={galleryForm.url}
-                        alt="Preview foto galeri"
-                        className="h-48 w-full rounded-xl border border-slate-700 object-cover"
-                      />
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="min-w-0 truncate text-xs text-slate-500">
-                          {galleryForm.fileName || "Foto tersimpan"}
-                        </span>
-                        <label className="min-h-10 shrink-0 cursor-pointer rounded-xl bg-indigo-500/10 px-3 py-2.5 text-xs font-bold text-indigo-400 transition hover:bg-indigo-500/20">
-                          Ganti Foto
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleGalleryFileChange}
-                            className="sr-only"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  ) : (
-                    <label className="flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-indigo-400/40 px-4 text-center transition hover:border-indigo-400 hover:bg-indigo-500/5">
-                      <span className="text-3xl" aria-hidden="true">
-                        📷
-                      </span>
-                      <span className="mt-3 text-sm font-bold">
-                        Pilih Foto dari Perangkat
-                      </span>
-                      <span className="mt-1 text-xs text-slate-500">
-                        Klik untuk upload gambar · JPG, PNG, WEBP · Maks. 5 MB
-                      </span>
+          <Field label="Foto kegiatan *">
+            <div
+              className={`rounded-2xl border p-3 ${isDark ? "border-white/10 bg-black/10" : "border-slate-200 bg-slate-50"}`}
+            >
+              {galleryForm.url ? (
+                <div className="space-y-3">
+                  <img
+                    src={galleryForm.url}
+                    alt="Preview foto galeri"
+                    className="h-48 w-full rounded-xl border border-slate-700 object-cover"
+                  />
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate text-xs text-slate-500">
+                      {galleryForm.fileName || "Foto tersimpan"}
+                    </span>
+                    <label className="min-h-10 shrink-0 cursor-pointer rounded-xl bg-indigo-500/10 px-3 py-2.5 text-xs font-bold text-indigo-400 transition hover:bg-indigo-500/20">
+                      Ganti Foto
                       <input
-                        required={!editingGalleryId}
                         type="file"
                         accept="image/*"
                         onChange={handleGalleryFileChange}
                         className="sr-only"
                       />
                     </label>
-                  )}
+                  </div>
                 </div>
-              </Field>
-              <Field label="Judul kegiatan / momen *">
-                <input
-                  required
-                  value={galleryForm.caption}
-                  onChange={(event) =>
-                    setGalleryForm({
-                      ...galleryForm,
-                      caption: event.target.value,
-                    })
-                  }
-                  className={inputClass}
-                  placeholder="Contoh: Study Group di Perpus"
-                />
-              </Field>
-              <Field label="Keterangan tanggal">
-                <input
-                  value={galleryForm.date}
-                  onChange={(event) =>
-                    setGalleryForm({ ...galleryForm, date: event.target.value })
-                  }
-                  className={inputClass}
-                  placeholder="Contoh: 12 Oktober 2026"
-                />
-              </Field>
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setGalleryModalOpen(false)}
-                  className="min-h-11 rounded-xl px-4 text-sm font-bold text-slate-500"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="min-h-11 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white"
-                >
-                  {editingGalleryId ? "Simpan perubahan" : "Tambah foto"}
-                </button>
-              </div>
-            </form>
+              ) : (
+                <label className="flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-indigo-400/40 px-4 text-center transition hover:border-indigo-400 hover:bg-indigo-500/5">
+                  <span className="text-3xl" aria-hidden="true">
+                    📷
+                  </span>
+                  <span className="mt-3 text-sm font-bold">
+                    Pilih Foto dari Perangkat
+                  </span>
+                  <span className="mt-1 text-xs text-slate-500">
+                    Klik untuk upload gambar · JPG, PNG, WEBP · Maks. 5 MB
+                  </span>
+                  <input
+                    required={!editingGalleryId}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleGalleryFileChange}
+                    className="sr-only"
+                  />
+                </label>
+              )}
+            </div>
+          </Field>
+          <Field label="Judul kegiatan / momen *">
+            <input
+              required
+              value={galleryForm.caption}
+              onChange={(event) =>
+                setGalleryForm({
+                  ...galleryForm,
+                  caption: event.target.value,
+                })
+              }
+              className={inputClass}
+              placeholder="Contoh: Study Group di Perpus"
+            />
+          </Field>
+          <Field label="Keterangan tanggal">
+            <input
+              value={galleryForm.date}
+              onChange={(event) =>
+                setGalleryForm({ ...galleryForm, date: event.target.value })
+              }
+              className={inputClass}
+              placeholder="Contoh: 12 Oktober 2026"
+            />
+          </Field>
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setGalleryModalOpen(false)}
+              className="min-h-11 rounded-xl px-4 text-sm font-bold text-slate-500"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="min-h-11 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white"
+            >
+              {editingGalleryId ? "Simpan perubahan" : "Tambah foto"}
+            </button>
+          </div>
+        </form>
       </ResponsiveModal>
     </div>
   );

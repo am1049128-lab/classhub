@@ -1149,3 +1149,46 @@ export async function deleteGaleriItem(id, remainingItems = []) {
 
   return { data: normalizedRemaining, synced, error: syncError };
 }
+
+
+// ==========================================
+// SITE VISITOR COUNTER API (REALTIME)
+// ==========================================
+export async function recordSiteVisit() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client.rpc('increment_visitors');
+    if (error) {
+      console.warn('Gagal mencatat kunjungan situs:', error.message);
+      return null;
+    }
+    return typeof data === 'number' ? data : (data ?? null);
+  } catch (err) {
+    console.warn('Exception recordSiteVisit:', err);
+    return null;
+  }
+}
+
+export async function getSiteVisitorCount() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client
+      .from('site_stats')
+      .select('total_visits')
+      .eq('id', 'main')
+      .single();
+
+    if (error) {
+      console.warn('Gagal mengambil jumlah pengunjung:', error.message);
+      return null;
+    }
+    return data?.total_visits ?? null;
+  } catch (err) {
+    console.warn('Exception getSiteVisitorCount:', err);
+    return null;
+  }
+}

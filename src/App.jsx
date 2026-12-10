@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { safeGet, safeSet } from "./utils/storage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -34,6 +34,7 @@ import {
   getTugasList,
   getJadwalList,
   onAuthStateChange,
+  recordSiteVisit,
   signOutAdmin,
 } from "./lib/supabase";
 
@@ -41,6 +42,14 @@ function AppContent() {
   const [activePage, setActivePage] = useState("beranda");
   const [selectedProdi, setSelectedProdi] = useState("Semua");
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const hasRecordedVisit = useRef(false);
+
+  // Catat kunjungan situs sekali per page load / refresh
+  useEffect(() => {
+    if (hasRecordedVisit.current) return;
+    hasRecordedVisit.current = true;
+    recordSiteVisit();
+  }, []);
 
   useEffect(() => {
     let isMounted = true;

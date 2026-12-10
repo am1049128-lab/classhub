@@ -1,5 +1,50 @@
+import { useState, useEffect } from "react";
+import { Eye } from "lucide-react";
+import { getSiteVisitorCount, getSupabaseClient } from "../lib/supabase";
 
 export default function Footer({ setActivePage }) {
+  const [visitorCount, setVisitorCount] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    getSiteVisitorCount().then((count) => {
+      if (isMounted && typeof count === "number") {
+        setVisitorCount(count);
+      }
+    });
+
+    const client = getSupabaseClient();
+    if (!client) {
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    const channel = client
+      .channel("site-stats-realtime")
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "site_stats",
+          filter: "id=eq.main",
+        },
+        (payload) => {
+          const nextCount = payload?.new?.total_visits;
+          if (typeof nextCount === "number") {
+            setVisitorCount(nextCount);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      isMounted = false;
+      client.removeChannel(channel);
+    };
+  }, []);
   const quickLinks = [
     { id: "beranda", label: "Beranda" },
     { id: "prodi", label: "Prodi & Anggota" },
@@ -73,14 +118,33 @@ export default function Footer({ setActivePage }) {
           </div>
         </div>
 
-        {/* Hairline Copyright */}
-        <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-[var(--border)] pt-5 text-xs text-[var(--muted)] sm:flex-row sm:items-center">
+        {/* Hairline Copyright + Live Visitor Pill */}
+        <div className="mt-8 flex flex-col items-start justify-between gap-3 border-t border-[var(--border)] pt-5 text-xs text-[var(--muted)] sm:flex-row sm:items-center">
           <p className="font-mono-tech text-[11px]">
             © 2026 ClassHub FTIA UMIBA · Dibuat untuk warga fakultas.
           </p>
-          <span className="sticker-note text-base">
-            bersatu, berprestasi, bersinar!
-          </span>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/80 dark:bg-zinc-900/80 border border-white/10 backdrop-blur-md text-xs text-zinc-300 shadow-sm">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              <Eye className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
+              <span>
+                <span className="font-mono tabular-nums font-semibold text-white">
+                  {typeof visitorCount === "number"
+                    ? visitorCount.toLocaleString("id-ID")
+                    : "..."}
+                </span>{" "}
+                Kunjungan
+              </span>
+            </div>
+
+            <span className="sticker-note text-base">
+              bersatu, berprestasi, bersinar!
+            </span>
+          </div>
         </div>
       </div>
     </footer>

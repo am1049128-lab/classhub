@@ -226,3 +226,58 @@ GRANT SELECT ON public.tugas, public.jadwal, public.pengumuman, public.galeri TO
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO authenticated;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
+
+-- 9. Tabel Statistik Pengunjung Situs (Real-Time Visitor Counter)
+CREATE TABLE IF NOT EXISTS public.site_stats (
+  id TEXT PRIMARY KEY,
+  total_visits BIGINT DEFAULT 0 NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+INSERT INTO public.site_stats (id, total_visits)
+VALUES ('main', 0)
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.site_stats ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Izinkan siapa saja membaca site_stats" ON public.site_stats;
+CREATE POLICY "Izinkan siapa saja membaca site_stats"
+ON public.site_stats FOR SELECT USING (true);
+
+GRANT SELECT ON public.site_stats TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.increment_visitors()
+RETURNS BIGINT
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  new_total BIGINT;
+BEGIN
+  UPDATE public.site_stats
+  SET total_visits = COALESCE(total_visits, 0) + 1,
+      updated_at = timezone('utc'::text, now())
+  WHERE id = 'main'
+  RETURNING total_visits INTO new_total;
+
+  RETURN new_total;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.increment_visitors() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.increment_visitors() TO anon, authenticated;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'site_stats'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.site_stats;
+  END IF;
+END $$;
+

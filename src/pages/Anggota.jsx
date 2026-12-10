@@ -144,6 +144,22 @@ export default function Anggota({
   const [selectedAnggota, setSelectedAnggota] = useState(null);
   const [struktur, setStruktur] = useState(defaultStruktur);
 
+  // Kunci scroll body saat modal detail mahasiswa terbuka
+  useEffect(() => {
+    if (selectedAnggota) {
+      document.body.style.overflow = 'hidden';
+      document.body.style.touchAction = 'none';
+    } else {
+      document.body.style.overflow = '';
+      document.body.style.touchAction = '';
+    }
+
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.touchAction = '';
+    };
+  }, [selectedAnggota]);
+
   useEffect(() => {
     const loadStruktur = () => {
       const saved = safeGet('classhub_struktur_data', null);
@@ -404,11 +420,11 @@ export default function Anggota({
         const selectedIsBirthday = isBirthdayToday(selectedAnggota.birthday);
         return (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={() => setSelectedAnggota(null)}
         >
           <div
-            className={`animate-modal-enter editorial-card relative w-full max-w-md overflow-hidden p-6 sm:p-8 text-center ${
+            className={`animate-modal-enter editorial-card relative w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain p-6 sm:p-8 text-center ${
               selectedIsBirthday ? 'border-[var(--accent)]' : ''
             }`}
             onClick={event => event.stopPropagation()}

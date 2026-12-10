@@ -512,8 +512,12 @@ export default function Navbar({
                   </button>
 
                   {mobileProdiOpen && (
-                    <div className="animate-dropdown-enter absolute bottom-full left-1/2 -translate-x-1/2 z-[100] mb-3 w-64 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)] shadow-2xl">
+                    <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-64 max-w-[85vw] z-50 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)] shadow-2xl transition-all duration-200 origin-bottom">
                       {renderProdiDropdownList(isActive)}
+                      <div
+                        className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-[var(--card)] border-r border-b border-[var(--border)]"
+                        aria-hidden="true"
+                      />
                     </div>
                   )}
                 </div>

@@ -668,6 +668,23 @@ export default function Admin({
   const [loginLoading, setLoginLoading] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Kunci scroll body saat drawer menu mobile admin terbuka
+  useEffect(() => {
+    const isMobile = window.innerWidth < 1024;
+    if (sidebarOpen && isMobile) {
+      document.body.style.overflow = "hidden";
+      document.body.style.touchAction = "none";
+    } else {
+      document.body.style.overflow = "";
+      document.body.style.touchAction = "";
+    }
+
+    return () => {
+      document.body.style.overflow = "";
+      document.body.style.touchAction = "";
+    };
+  }, [sidebarOpen]);
   const [toast, setToast] = useState(null);
   const [memberForm, setMemberForm] = useState(() =>
     emptyMember(prodiList[0] || ""),
@@ -1436,13 +1453,13 @@ export default function Admin({
         {sidebarOpen && (
           <button
             type="button"
-            className="fixed inset-0 z-30 bg-black/50 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
             onClick={() => setSidebarOpen(false)}
             aria-label="Tutup menu"
           />
         )}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex h-[100dvh] w-72 shrink-0 flex-col justify-between overflow-y-auto border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:h-screen ${
+          className={`fixed inset-y-0 left-0 z-50 flex h-[100dvh] max-h-screen w-72 shrink-0 flex-col justify-between overflow-y-auto overscroll-contain border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:z-30 lg:h-screen ${
             sidebarOpen
               ? "translate-x-0 opacity-100"
               : "-translate-x-full opacity-0 pointer-events-none lg:w-0 lg:overflow-hidden lg:p-0 lg:border-none"

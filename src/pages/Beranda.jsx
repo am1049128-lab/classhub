@@ -995,13 +995,13 @@ export default function Beranda({
       {/* Modal Detail Mahasiswa */}
       {selectedStudentDetail && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
           onClick={() => setSelectedStudentDetail(null)}
           role="dialog"
           aria-modal="true"
         >
           <div
-            className="animate-modal-enter editorial-card relative w-full max-w-sm space-y-4 p-6 text-center"
+            className="animate-modal-enter editorial-card relative w-full max-w-sm max-h-[90vh] overflow-y-auto overscroll-contain space-y-4 p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
             <button

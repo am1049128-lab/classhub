@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { classInfo as defaultClassInfo, galeri as defaultGaleri, defaultStruktur, initialProdi } from '../data/dummy';
 import { safeGet, safeSet } from '../utils/storage';
 import {
@@ -1033,9 +1034,9 @@ export default function Beranda({
       <TentangPengembang />
 
       {/* Lightbox Preview Foto Galeri */}
-      {selectedPhoto && (
+      {selectedPhoto && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center overscroll-none p-4"
+          className="fixed inset-0 z-[110] flex items-center justify-center overscroll-none p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Pratinjau Foto Galeri"
@@ -1045,23 +1046,22 @@ export default function Beranda({
             onClick={() => setSelectedPhoto(null)}
             aria-hidden="true"
           />
+          <button
+            type="button"
+            onClick={() => setSelectedPhoto(null)}
+            aria-label="Tutup pratinjau foto"
+            className="fixed top-4 right-4 z-20 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/75 text-white backdrop-blur-md transition-colors hover:bg-white/20"
+          >
+            ✕
+          </button>
           <div
-            className="relative z-10 animate-modal-enter flex max-h-[90dvh] max-w-4xl flex-col items-center gap-4 overflow-y-auto overscroll-contain touch-pan-y"
+            className="relative z-10 animate-modal-enter flex max-h-[88dvh] w-full max-w-4xl flex-col items-center gap-4 overflow-y-auto overscroll-contain touch-pan-y px-1 py-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <button
-              type="button"
-              onClick={() => setSelectedPhoto(null)}
-              aria-label="Tutup pratinjau foto"
-              className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-10 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-md transition-colors hover:bg-white/20"
-            >
-              ✕
-            </button>
-
             <img
               src={selectedPhoto.url}
               alt={selectedPhoto.caption || 'Dokumentasi Kelas'}
-              className="max-h-[75vh] w-auto max-w-full rounded-2xl border border-white/10 object-contain shadow-2xl"
+              className="max-h-[70dvh] w-auto max-w-full rounded-2xl border border-white/10 object-contain shadow-2xl"
             />
 
             <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-zinc-900/80 px-5 py-3.5 text-center backdrop-blur-md">
@@ -1080,7 +1080,8 @@ export default function Beranda({
               </p>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Modal Detail Mahasiswa (Bottom Sheet di Mobile, Modal di Desktop) */}
@@ -1098,6 +1099,10 @@ export default function Beranda({
                 className="h-full w-full object-cover"
                 width={96}
                 height={96}
+                onError={(event) => {
+                  event.currentTarget.onerror = null;
+                  event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(selectedStudentDetail.name)}`;
+                }}
               />
             </div>
 

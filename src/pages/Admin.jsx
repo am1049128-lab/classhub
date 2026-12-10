@@ -3466,13 +3466,6 @@ export default function Admin({
                   placeholder="Contoh: 12 Oktober 2026"
                 />
               </Field>
-              {galleryForm.url && (
-                <img
-                  src={galleryForm.url}
-                  alt="Preview"
-                  className="aspect-video w-full rounded-2xl object-cover"
-                />
-              )}
               <div className="flex justify-end gap-3 pt-2">
                 <button
                   type="button"

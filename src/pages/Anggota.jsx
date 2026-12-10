@@ -427,6 +427,10 @@ export default function Anggota({
                     width={128}
                     height={128}
                     className="h-full w-full object-cover"
+                    onError={event => {
+                      event.currentTarget.onerror = null;
+                      event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(selectedAnggota.name)}`;
+                    }}
                   />
                 </div>
 

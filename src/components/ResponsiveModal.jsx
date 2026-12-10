@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
@@ -10,10 +11,12 @@ export default function ResponsiveModal({
   maxWidth = 'max-w-lg',
 }) {
   const [dragY, setDragY] = useState(0);
+  const dragYRef = useRef(0);
   const startY = useRef(0);
   const isDraggingRef = useRef(false);
 
   const handleClose = () => {
+    dragYRef.current = 0;
     setDragY(0);
     isDraggingRef.current = false;
     onClose?.();
@@ -26,6 +29,7 @@ export default function ResponsiveModal({
 
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
+        dragYRef.current = 0;
         setDragY(0);
         isDraggingRef.current = false;
         onClose?.();
@@ -38,11 +42,12 @@ export default function ResponsiveModal({
     };
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const handleTouchStart = (e) => {
     if (e.touches && e.touches.length > 0) {
       startY.current = e.touches[0].clientY;
+      dragYRef.current = 0;
       isDraggingRef.current = true;
     }
   };
@@ -52,23 +57,24 @@ export default function ResponsiveModal({
     const currentY = e.touches[0].clientY;
     const delta = currentY - startY.current;
     if (delta > 0) {
+      dragYRef.current = delta;
       setDragY(delta);
     }
   };
 
   const handleTouchEnd = () => {
     isDraggingRef.current = false;
-    if (dragY > 100) {
-      setDragY(0);
+    const shouldClose = dragYRef.current > 100;
+    dragYRef.current = 0;
+    setDragY(0);
+    if (shouldClose) {
       onClose?.();
-    } else {
-      setDragY(0);
     }
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center overscroll-none p-0 transition-opacity duration-300 md:items-center md:p-4"
+      className="fixed inset-0 z-[110] flex items-end justify-center overscroll-none p-0 transition-opacity duration-300 md:items-center md:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title || 'Dialog'}
@@ -131,6 +137,7 @@ export default function ResponsiveModal({
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

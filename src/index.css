@@ -203,11 +203,11 @@
     }
     to {
       opacity: 1;
-      transform: translate3d(0, 0, 0);
+      transform: none;
     }
   }
   .animate-page-enter {
-    animation: pageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: pageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   @keyframes dropdownEnter {
@@ -217,12 +217,12 @@
     }
     to {
       opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
+      transform: none;
     }
   }
   .animate-dropdown-enter {
     transform-origin: top left;
-    animation: dropdownEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: dropdownEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   @keyframes modalEnter {
@@ -232,11 +232,11 @@
     }
     to {
       opacity: 1;
-      transform: translate3d(0, 0, 0) scale(1);
+      transform: none;
     }
   }
   .animate-modal-enter {
-    animation: modalEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: modalEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   @keyframes cardStagger {
@@ -246,11 +246,11 @@
     }
     to {
       opacity: 1;
-      transform: translate3d(0, 0, 0);
+      transform: none;
     }
   }
   .animate-card-stagger {
-    animation: cardStagger 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: cardStagger 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
     animation-delay: calc(var(--stagger-index, 0) * 30ms);
   }
 

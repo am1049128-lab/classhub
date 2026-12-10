@@ -400,11 +400,12 @@ export default function Anggota({
         </div>
       </section>
 
-      {/* Modal Detail Anggota (Bottom Sheet di Mobile, Modal di Desktop) */}
+      {/* Modal Detail Anggota (Terpusat di Mobile & Desktop) */}
       <ResponsiveModal
         isOpen={Boolean(selectedAnggota)}
         onClose={() => setSelectedAnggota(null)}
         maxWidth="max-w-md"
+        mobileLayout="center"
       >
         {selectedAnggota && (() => {
           const selectedIsBirthday = isBirthdayToday(selectedAnggota.birthday);

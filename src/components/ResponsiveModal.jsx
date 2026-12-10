@@ -9,7 +9,9 @@ export default function ResponsiveModal({
   title,
   children,
   maxWidth = 'max-w-lg',
+  mobileLayout = 'bottom',
 }) {
+  const isCenteredMobile = mobileLayout === 'center';
   const [dragY, setDragY] = useState(0);
   const dragYRef = useRef(0);
   const startY = useRef(0);
@@ -74,7 +76,11 @@ export default function ResponsiveModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[110] flex items-end justify-center overscroll-none p-0 transition-opacity duration-300 md:items-center md:p-4"
+      className={`fixed inset-0 z-[110] flex justify-center overscroll-none transition-opacity duration-300 ${
+        isCenteredMobile
+          ? 'items-center p-4'
+          : 'items-end p-0 md:items-center md:p-4'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label={title || 'Dialog'}
@@ -85,29 +91,37 @@ export default function ResponsiveModal({
         aria-hidden="true"
       />
       <div
-        className={`relative z-10 animate-modal-enter flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl rounded-b-none border-t border-zinc-200 bg-white text-[var(--text)] shadow-2xl transition-transform duration-200 dark:border-white/15 dark:bg-zinc-950 md:max-h-[85dvh] md:rounded-2xl md:border ${maxWidth}`}
+        className={`relative z-10 animate-modal-enter flex w-full flex-col overflow-hidden bg-white text-[var(--text)] shadow-2xl transition-transform duration-200 dark:border-white/15 dark:bg-zinc-950 ${
+          isCenteredMobile
+            ? 'max-h-[85dvh] rounded-2xl border border-zinc-200'
+            : 'max-h-[90dvh] rounded-t-3xl rounded-b-none border-t border-zinc-200 md:max-h-[85dvh] md:rounded-2xl md:border'
+        } ${maxWidth}`}
         style={{
           transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drag Handle Bar (khusus Mobile) */}
-        <div
-          className="md:hidden pt-3 pb-2 cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-        >
-          <div className="w-12 h-1.5 rounded-full bg-zinc-400/50 dark:bg-zinc-700 mx-auto" />
-        </div>
-
-        {/* Header Opsional (juga mendukung swipe-down di mobile) */}
-        {title ? (
+        {/* Drag Handle Bar (khusus mode Bottom Sheet Mobile) */}
+        {!isCenteredMobile && (
           <div
-            className="flex items-center justify-between gap-3 border-b border-zinc-200 dark:border-white/10 px-5 py-3.5 sm:px-6 shrink-0 touch-none md:touch-auto"
+            className="md:hidden pt-3 pb-2 cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+          >
+            <div className="w-12 h-1.5 rounded-full bg-zinc-400/50 dark:bg-zinc-700 mx-auto" />
+          </div>
+        )}
+
+        {/* Header Opsional (mendukung swipe-down di mode Bottom Sheet mobile) */}
+        {title ? (
+          <div
+            className={`flex items-center justify-between gap-3 border-b border-zinc-200 dark:border-white/10 px-5 py-3.5 sm:px-6 shrink-0 ${
+              isCenteredMobile ? '' : 'touch-none md:touch-auto'
+            }`}
+            onTouchStart={isCenteredMobile ? undefined : handleTouchStart}
+            onTouchMove={isCenteredMobile ? undefined : handleTouchMove}
+            onTouchEnd={isCenteredMobile ? undefined : handleTouchEnd}
           >
             <h2 className="text-base font-extrabold tracking-tight text-[var(--text)] sm:text-lg truncate">
               {title}

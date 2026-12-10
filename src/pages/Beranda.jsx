@@ -1084,11 +1084,12 @@ export default function Beranda({
         document.body,
       )}
 
-      {/* Modal Detail Mahasiswa (Bottom Sheet di Mobile, Modal di Desktop) */}
+      {/* Modal Detail Mahasiswa (Terpusat di Mobile & Desktop) */}
       <ResponsiveModal
         isOpen={Boolean(selectedStudentDetail)}
         onClose={() => setSelectedStudentDetail(null)}
         maxWidth="max-w-sm"
+        mobileLayout="center"
       >
         {selectedStudentDetail && (
           <div className="space-y-4 text-center">

@@ -281,7 +281,7 @@ function AppContent() {
         />
       )}
 
-      <main id="main-content" className="flex-1 pb-16">
+      <main id="main-content" className={`flex-1 ${isPublicPage ? "pb-16" : ""}`}>
         <Suspense fallback={<PageFallback />}>
           <div
             key={activePage === "anggota" ? "prodi" : activePage}

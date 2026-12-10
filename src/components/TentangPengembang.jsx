@@ -46,7 +46,7 @@ const DEVELOPERS = [
     initials: "AH",
     role: "Lead Frontend & UI/UX Engineer",
     videoSrc: "/ahmad.dev.bg.mp4",
-    avatarSrc: "",
+    avatarSrc: "-",
     instagramHandle: "@ahmaddhaifa_",
     instagramUrl: "https://instagram.com/ahmaddhaifa_",
     ringAccent: "ring-sky-400/50 shadow-[0_0_16px_rgba(56,189,248,0.28)]",

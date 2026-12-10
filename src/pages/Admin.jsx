@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Eye, EyeOff, ShieldCheck, ShieldAlert, Terminal } from "lucide-react";
 import AnimatedCounter from "../components/AnimatedCounter";
 import ResponsiveModal from "../components/ResponsiveModal";
 import { formatBirthdayIndo } from "../utils/birthday";
@@ -693,9 +693,36 @@ export default function Admin({
   const { isDark, toggleTheme } = useTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
+  const [loginError, setLoginError] = useState("");
+  const [loginShakeKey, setLoginShakeKey] = useState(0);
+  const [adminGreeting] = useState(() => {
+    const hour = new Date().getHours();
+    if (hour >= 4 && hour < 11) return "Selamat Pagi";
+    if (hour >= 11 && hour < 15) return "Selamat Siang";
+    if (hour >= 15 && hour < 18) return "Selamat Sore";
+    return "Selamat Malam";
+  });
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Kunci scroll body di desktop (Fixed App Shell) atau saat drawer mobile terbuka
+  useEffect(() => {
+    const isDesktop = window.innerWidth >= 1024;
+    if (isDesktop || sidebarOpen) {
+      document.body.style.overflow = "hidden";
+      document.body.style.touchAction = !isDesktop && sidebarOpen ? "none" : "";
+    } else {
+      document.body.style.overflow = "";
+      document.body.style.touchAction = "";
+    }
+
+    return () => {
+      document.body.style.overflow = "";
+      document.body.style.touchAction = "";
+    };
+  }, [sidebarOpen]);
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(max-width: 1023px)").matches
@@ -983,13 +1010,17 @@ export default function Admin({
 
   const handleLogin = async (event) => {
     event.preventDefault();
+    setLoginError("");
     setLoginLoading(true);
 
     const { error } = await signInAdmin(email.trim(), password);
     setLoginLoading(false);
 
     if (error) {
-      notify(error.message || "Email atau password tidak valid.", "error");
+      const msg = error.message || "Email atau password tidak valid.";
+      setLoginError(msg);
+      setLoginShakeKey((prev) => prev + 1);
+      notify(msg, "error");
       return;
     }
 
@@ -1443,81 +1474,211 @@ export default function Admin({
 
   if (!isLoggedIn) {
     return (
-      <section className="fixed inset-0 z-40 flex h-[100dvh] w-screen items-center justify-center overflow-hidden bg-[var(--bg)] p-4">
+      <section className="min-h-screen w-full flex items-center justify-center bg-[var(--bg)] px-5 py-6 sm:p-6 overflow-y-auto">
         <Toast toast={toast} onClose={() => setToast(null)} />
-        <div
-          className="editorial-card relative m-auto max-h-full w-full max-w-[440px] overflow-y-auto p-7 text-[var(--text)] sm:p-10"
-        >
-          <div className="mb-7 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="grid h-11 w-11 place-items-center rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-lg text-[var(--text)]">
-                ⌘
-              </div>
-              <div>
-                <p className="font-mono-tech text-xs font-bold uppercase tracking-[0.16em] text-[var(--text)]">
-                  CLASSHUB<span className="text-[var(--accent)]">.</span> FTIA
-                </p>
-                <p className="mt-0.5 text-xs text-[var(--muted)]">
-                  Secure administration portal
-                </p>
-              </div>
-            </div>
-            {onBackToHome && (
-              <button
-                type="button"
-                onClick={onBackToHome}
-                className="editorial-btn-secondary px-3.5 py-1.5 text-xs"
+        <div className="w-full max-w-[400px] lg:max-w-4xl grid grid-cols-1 lg:grid-cols-2 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/10 bg-zinc-950/90 backdrop-blur-2xl shadow-2xl">
+          {/* PANEL KIRI: Sapaan Interaktif & Reaktif Error */}
+          <div
+            key={loginShakeKey}
+            className={`relative flex flex-col justify-between gap-3 lg:gap-6 overflow-hidden p-4 sm:p-5 lg:p-10 border-b lg:border-b-0 lg:border-r transition-colors duration-300 ${
+              loginError
+                ? "animate-shake border-rose-500/30 bg-gradient-to-br from-rose-950/45 via-zinc-950 to-zinc-950"
+                : "border-white/10 bg-gradient-to-br from-orange-950/30 via-zinc-950 to-zinc-950"
+            }`}
+          >
+            {/* Ambient Glow Blur */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute -top-20 -left-20 h-56 w-56 rounded-full blur-3xl transition-colors duration-500 ${
+                loginError ? "bg-rose-500/20" : "bg-orange-500/20"
+              }`}
+            />
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute -bottom-24 -right-16 h-56 w-56 rounded-full blur-3xl transition-colors duration-500 ${
+                loginError ? "bg-rose-600/15" : "bg-amber-500/10"
+              }`}
+            />
+
+            {/* Status Badge Reaktif */}
+            <div className="relative z-10 flex items-center justify-between gap-2">
+              <span
+                className={`font-mono-tech inline-flex items-center gap-2 rounded-full border px-2.5 py-1 lg:px-3 lg:py-1.5 text-[10px] lg:text-[11px] font-semibold transition-all duration-300 ${
+                  loginError
+                    ? "border-rose-500/30 bg-rose-500/15 text-rose-300"
+                    : "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                }`}
               >
-                ← Beranda
-              </button>
-            )}
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
-            Selamat datang kembali<span className="text-[var(--accent)]">.</span>
-          </h1>
-          <p className="mt-2 text-xs leading-relaxed text-[var(--muted)] sm:text-sm">
-            Masuk untuk mengelola data fakultas, anggota, dan aktivitas Class Hub.
-          </p>
-          <form onSubmit={handleLogin} className="mt-7 space-y-4">
-            <Field label="Email">
-              <input
-                required
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                autoComplete="email"
-                placeholder="admin@contoh.com"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]"
-              />
-            </Field>
-            <Field label="Password">
-              <input
-                required
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete="current-password"
-                placeholder="Masukkan password"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm text-[var(--text)] placeholder-[var(--muted)] outline-none transition-colors focus:border-[var(--muted)]"
-              />
-            </Field>
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="editorial-btn-primary w-full py-3.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {loginLoading ? (
-                "Memverifikasi..."
-              ) : (
-                <>
-                  Masuk ke Dashboard <span aria-hidden="true">→</span>
-                </>
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span
+                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                      loginError ? "bg-rose-400" : "bg-emerald-400"
+                    }`}
+                  />
+                  <span
+                    className={`relative inline-flex h-2 w-2 rounded-full ${
+                      loginError ? "bg-rose-500" : "bg-emerald-500"
+                    }`}
+                  />
+                </span>
+                <span>
+                  {loginError
+                    ? "Akses Ditolak • Email atau Password Salah!"
+                    : "Sistem Autentikasi Siap"}
+                </span>
+              </span>
+            </div>
+
+            {/* Ikon Berdenyut & Sapaan Dinamis */}
+            <div className="relative z-10 space-y-2.5 lg:space-y-4">
+              <div className="flex items-center gap-3 lg:block lg:space-y-4">
+                <div
+                  className={`inline-flex h-10 w-10 lg:h-14 lg:w-14 shrink-0 items-center justify-center rounded-xl lg:rounded-2xl border backdrop-blur-md transition-colors duration-300 ${
+                    loginError
+                      ? "border-rose-500/30 bg-rose-500/15 text-rose-400"
+                      : "border-orange-500/25 bg-orange-500/15 text-orange-400"
+                  }`}
+                >
+                  {loginError ? (
+                    <ShieldAlert className="h-5 w-5 lg:h-7 lg:w-7 animate-pulse" aria-hidden="true" />
+                  ) : (
+                    <ShieldCheck className="h-5 w-5 lg:h-7 lg:w-7 animate-pulse" aria-hidden="true" />
+                  )}
+                </div>
+
+                <h2 className="text-lg sm:text-xl lg:text-3xl font-extrabold tracking-tight text-white">
+                  {adminGreeting}, Admin<span className={loginError ? "text-rose-400" : "text-orange-400"}>.</span>
+                </h2>
+              </div>
+
+              <p className="hidden lg:block text-sm leading-relaxed text-zinc-400">
+                Portal kendali terpusat <span className="font-semibold text-zinc-200">FTIA UMIBA</span>. Kelola data mahasiswa, jadwal kuliah, tugas, pengumuman, galeri, dan moderasi menfest secara real-time.
+              </p>
+
+              {loginError && (
+                <div className="rounded-xl lg:rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 lg:px-4 lg:py-3 text-[11px] lg:text-xs font-medium text-rose-200 transition-all duration-300">
+                  <p className="font-bold text-rose-300">Verifikasi Gagal</p>
+                  <p className="mt-0.5 text-rose-200/90">{loginError}</p>
+                </div>
               )}
-            </button>
-          </form>
-          <p className="font-mono-tech mt-6 text-center text-[11px] text-[var(--muted)]">
-            Akses terbatas untuk administrator Class Hub FTIA.
-          </p>
+            </div>
+
+            {/* Footer Panel Kiri (Hanya Desktop) */}
+            <div className="hidden lg:flex relative z-10 items-center gap-2.5 border-t border-white/10 pt-4 text-[11px] text-zinc-400">
+              <Terminal className={`h-4 w-4 shrink-0 ${loginError ? "text-rose-400" : "text-orange-400"}`} aria-hidden="true" />
+              <span className="font-mono-tech">
+                Supabase Auth · Protected Workspace
+              </span>
+            </div>
+          </div>
+
+          {/* PANEL KANAN: Form Login */}
+          <div className="flex flex-col justify-between p-5 sm:p-6 lg:p-10 text-white">
+            <div>
+              <div className="mb-5 lg:mb-7 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 lg:gap-3">
+                  <div className="h-9 w-9 lg:h-10 lg:w-10 aspect-square shrink-0 overflow-hidden rounded-full border border-white/15 ring-1 ring-white/10">
+                    <img
+                      src="/logo-ftia.webp"
+                      alt="Logo FTIA"
+                      className="h-full w-full aspect-square rounded-full object-cover"
+                      width={40}
+                      height={40}
+                    />
+                  </div>
+                  <div>
+                    <p className="font-mono-tech text-[11px] lg:text-xs font-bold uppercase tracking-[0.16em] text-white">
+                      CLASSHUB<span className="text-orange-500">.</span> FTIA
+                    </p>
+                    <p className="mt-0.5 text-[10px] lg:text-[11px] text-zinc-400">
+                      Secure administration portal
+                    </p>
+                  </div>
+                </div>
+                {onBackToHome && (
+                  <button
+                    type="button"
+                    onClick={onBackToHome}
+                    className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[11px] lg:text-xs font-semibold text-zinc-200 transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    ← Beranda
+                  </button>
+                )}
+              </div>
+
+              <h1 className="text-xl lg:text-2xl font-extrabold tracking-tight text-white">
+                Selamat datang kembali<span className="text-orange-500">.</span>
+              </h1>
+              <p className="mt-1.5 lg:mt-2 text-xs sm:text-sm leading-relaxed text-zinc-400">
+                Masuk untuk mengelola data fakultas, anggota, dan aktivitas Class Hub.
+              </p>
+
+              <form onSubmit={handleLogin} className="mt-5 lg:mt-7 space-y-3.5 lg:space-y-4">
+                <Field label="Email">
+                  <input
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      if (loginError) setLoginError("");
+                    }}
+                    autoComplete="email"
+                    placeholder="admin@contoh.com"
+                    className="w-full rounded-xl border border-white/10 bg-zinc-900/90 px-3.5 py-2.5 lg:px-4 lg:py-3 text-sm text-white placeholder-zinc-500 outline-none transition-colors focus:border-orange-500/60"
+                  />
+                </Field>
+
+                <Field label="Password">
+                  <div className="relative">
+                    <input
+                      required
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        if (loginError) setLoginError("");
+                      }}
+                      autoComplete="current-password"
+                      placeholder="Masukkan password"
+                      className="w-full rounded-xl border border-white/10 bg-zinc-900/90 px-3.5 py-2.5 lg:px-4 lg:py-3 pr-11 text-sm text-white placeholder-zinc-500 outline-none transition-colors focus:border-orange-500/60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white transition-colors"
+                      aria-label="Toggle password"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </Field>
+
+                <button
+                  type="submit"
+                  disabled={loginLoading}
+                  className="spring-press mt-1 lg:mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-white py-3 lg:py-3.5 text-sm font-bold text-zinc-950 transition-all hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loginLoading ? (
+                    "Memverifikasi..."
+                  ) : (
+                    <>
+                      <span>Masuk ke Dashboard</span>
+                      <span aria-hidden="true">→</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+
+            <p className="font-mono-tech mt-4 lg:mt-6 text-center text-[10px] lg:text-[11px] text-zinc-500">
+              Akses terbatas untuk administrator Class Hub FTIA.
+            </p>
+          </div>
         </div>
       </section>
     );
@@ -1537,10 +1698,10 @@ export default function Admin({
 
   return (
     <div
-      className="min-h-screen bg-[var(--bg)] text-[var(--text)]"
+      className="min-h-screen lg:fixed lg:inset-0 lg:z-30 lg:overflow-hidden bg-[var(--bg)] text-[var(--text)]"
     >
       <Toast toast={toast} onClose={() => setToast(null)} />
-      <div className="mx-auto flex max-w-[1600px]">
+      <div className="mx-auto flex h-full max-w-[1600px] flex-col lg:flex-row">
         {sidebarOpen && (
           <button
             type="button"
@@ -1666,7 +1827,7 @@ export default function Admin({
 
         {/* Desktop Collapsible Sidebar (khusus layar lg ke atas) */}
         <aside
-          className={`hidden lg:flex sticky top-0 z-30 h-screen shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--card)] py-5 transition-all duration-300 ease-in-out ${
+          className={`hidden lg:flex z-30 lg:h-full lg:max-h-full lg:min-h-0 shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--card)] py-4 transition-all duration-300 ease-in-out ${
             isCollapsed
               ? "w-20 px-2.5 overflow-visible"
               : "w-64 px-4 overflow-y-auto"
@@ -1747,7 +1908,7 @@ export default function Admin({
                       type="button"
                       onClick={() => navigate(section.id)}
                       className={`group relative flex w-full items-center rounded-xl text-xs font-semibold transition-colors sm:text-sm ${
-                        isCollapsed ? "justify-center px-2 py-2.5" : "justify-between px-3 py-2.5 text-left"
+                        isCollapsed ? "justify-center px-2 py-2" : "justify-between px-3 py-2 text-left"
                       } ${
                         isActive
                           ? "bg-[var(--btn-bg)] font-bold text-[var(--btn-text)]"
@@ -1896,7 +2057,7 @@ export default function Admin({
           )}
         </aside>
 
-        <main className="min-w-0 flex-1 px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
+        <main className="min-w-0 flex-1 lg:h-full lg:max-h-full lg:min-h-0 lg:overflow-y-auto overscroll-contain px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
           <header className="mb-6 flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex w-full flex-wrap items-center justify-between gap-2 lg:order-2 lg:w-auto lg:justify-end">
               {!sidebarOpen && (

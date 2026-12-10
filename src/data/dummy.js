@@ -171,33 +171,22 @@ export const siswa = [
 
 export const jadwalPelajaran = {
   Senin: [
-    { jam: "08.00–09.40", mapel: "Algoritma & Struktur Data", guru: "Dr. Ir. Agus Supriadi, M.Kom", prodi: "Ilmu Komputer", ruangan: "Lab Komputer 3" },
-    { jam: "10.00–11.40", mapel: "Analisis & Perancangan SI", guru: "Ibu Rina Lestari, M.T", prodi: "Sistem Informasi", ruangan: "Ruang Teori 204" },
-    { jam: "13.00–14.40", mapel: "Matematika Keuangan", guru: "Bpk. Hendra Gunawan, M.Si, FSAI", prodi: "Aktuaria", ruangan: "Gedung B Lt. 3" },
-    { jam: "15.00–16.40", mapel: "Kalkulus Lanjut", guru: "Dr. Eng. Yoga Pratama", prodi: "Semua", ruangan: "Auditorium FTIA" },
+    { jam: "13:00 - 15:00", mapel: "Pendidikan Agama", guru: "Drs. Nurmansyah", prodi: "Semua", ruangan: "303 LAB" },
+    { jam: "15:00 - 17:00", mapel: "Bahasa Inggris", guru: "Dian Yuthika Rizqi", prodi: "Semua", ruangan: "303 LAB" },
   ],
   Selasa: [
-    { jam: "08.00–09.40", mapel: "Basis Data Terdistribusi", guru: "Ibu Dewi Kartika, Ph.D", prodi: "Ilmu Komputer", ruangan: "Lab Database" },
-    { jam: "10.00–11.40", mapel: "Manajemen Proses Bisnis", guru: "Bpk. Danu Wijaya, MBA", prodi: "Sistem Informasi", ruangan: "Ruang Teori 102" },
-    { jam: "13.00–14.40", mapel: "Probabilitas & Statistika", guru: "Ibu Sri Wahyuni, M.Stat", prodi: "Aktuaria", ruangan: "Gedung B Lt. 2" },
-    { jam: "15.00–16.40", mapel: "Bahasa Inggris Akademik", guru: "Bpk. Yoga Pratama, M.Hum", prodi: "Semua", ruangan: "Lab Bahasa" },
+    { jam: "13:00 - 15:00", mapel: "Metode Statistika", guru: "Revi Meliyani", prodi: "Semua", ruangan: "303 LAB" },
+    { jam: "15:00 - 17:00", mapel: "Pengantar Ilmu Komputer", guru: "Ahmad Fajar Sidiq", prodi: "Ilmu Komputer & STI", ruangan: "303 LAB" },
+    { jam: "15:00 - 17:00", mapel: "Pengantar Ilmu Ekonomi", guru: "F Anthon Panguruk", prodi: "Ilmu Aktuaria", ruangan: "301 Pusat" },
   ],
   Rabu: [
-    { jam: "08.00–09.40", mapel: "Pemrograman Web Modern", guru: "Bpk. Budi Santoso, M.Cs", prodi: "Ilmu Komputer", ruangan: "Lab Komputer 1" },
-    { jam: "10.00–11.40", mapel: "Enterprise Resource Planning", guru: "Ibu Hesti Rahayu, M.M", prodi: "Sistem Informasi", ruangan: "Ruang Teori 301" },
-    { jam: "13.00–14.40", mapel: "Model Kontinjensi Hayat", guru: "Bpk. Hendra Gunawan, FSAI", prodi: "Aktuaria", ruangan: "Gedung B Lt. 3" },
-    { jam: "15.00–16.40", mapel: "Etika Profesi & Cyber Law", guru: "Bpk. Sutrisno, M.H", prodi: "Semua", ruangan: "Ruang Teori 201" },
+    { jam: "13:00 - 15:00", mapel: "Kalkulus", guru: "Qowiyyul Amin Siregar", prodi: "Semua", ruangan: "303 LAB" },
+    { jam: "15:00 - 17:00", mapel: "Sistem Basis Data", guru: "M. Reza F. Tanjung", prodi: "Ilmu Komputer & STI", ruangan: "303 LAB" },
+    { jam: "15:00 - 17:00", mapel: "Pengantar Teori Peluang", guru: "Qowiyyul Amin Siregar", prodi: "Ilmu Aktuaria", ruangan: "301 Pusat" },
   ],
   Kamis: [
-    { jam: "08.00–09.40", mapel: "Kecerdasan Buatan (AI)", guru: "Dr. Ir. Agus Supriadi, M.Kom", prodi: "Ilmu Komputer", ruangan: "Lab AI & Data" },
-    { jam: "10.00–11.40", mapel: "Data Warehouse & BI", guru: "Ibu Rina Lestari, M.T", prodi: "Sistem Informasi", ruangan: "Ruang Teori 205" },
-    { jam: "13.00–14.40", mapel: "Teori Risiko & Investasi", guru: "Ibu Sri Wahyuni, M.Stat", prodi: "Aktuaria", ruangan: "Gedung B Lt. 2" },
-    { jam: "15.00–16.40", mapel: "Kewirausahaan Teknologi", guru: "Bpk. Danu Wijaya, MBA", prodi: "Semua", ruangan: "Auditorium FTIA" },
-  ],
-  Jumat: [
-    { jam: "08.00–09.40", mapel: "Jaringan Komputer & Keamanan", guru: "Bpk. Budi Santoso, M.Cs", prodi: "Ilmu Komputer", ruangan: "Lab Cisco" },
-    { jam: "10.00–11.30", mapel: "Studi Kasus Bisnis Digital", guru: "Ibu Hesti Rahayu, M.M", prodi: "Sistem Informasi", ruangan: "Ruang Teori 302" },
-    { jam: "13.30–15.10", mapel: "Simulasi Finansial", guru: "Bpk. Hendra Gunawan, FSAI", prodi: "Aktuaria", ruangan: "Lab Komputer 2" },
+    { jam: "13:00 - 15:00", mapel: "Algoritma dan Pemrograman", guru: "Okto Kurnia", prodi: "Semua", ruangan: "303 LAB" },
+    { jam: "15:00 - 17:00", mapel: "Pancasila", guru: "Ahmad Fajar Sidiq", prodi: "Semua", ruangan: "303 LAB" },
   ],
 };
 

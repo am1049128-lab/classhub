@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { initialProdi } from '../data/dummy';
 import { getJadwalList } from '../lib/supabase';
+import { matchesJadwalProdi, getJadwalClassBadge } from '../utils/jadwalFilter';
 
 const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -100,14 +101,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
   }, [fetchJadwal]);
 
   const listJadwal = jadwalFlat
-    .filter(item => {
-      const itemProdi = String(item.prodi || '').trim().toLowerCase();
-      const targetProdi = String(filterProdi || '').trim().toLowerCase();
-      return (
-        item.hari === activeHari &&
-        (filterProdi === 'Semua' || itemProdi === targetProdi || itemProdi === 'semua' || !itemProdi)
-      );
-    })
+    .filter(item => item.hari === activeHari && matchesJadwalProdi(item.prodi, filterProdi))
     .sort((a, b) => {
       const aStart = parseJamRange(a.jam)?.start ?? Number.POSITIVE_INFINITY;
       const bStart = parseJamRange(b.jam)?.start ?? Number.POSITIVE_INFINITY;
@@ -226,6 +220,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
               <div key={`${activeHari}-${filterProdi}`} className="space-y-3">
                 {listJadwal.map((item, index) => {
                   const isOngoing = isClassActiveNow(item.hari, item.jam);
+                  const badge = getJadwalClassBadge(item);
                   return (
                     <article
                       key={item.id}
@@ -249,8 +244,10 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
 
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
-                              {item.prodi || 'Semua Prodi'}
+                            <span
+                              className={`font-mono-tech rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${badge.className}`}
+                            >
+                              {badge.label}
                             </span>
                             {isOngoing && (
                               <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold text-white">

@@ -33,7 +33,11 @@ import {
   saveGaleriList,
   deleteGaleriItem,
 } from "../lib/supabase";
-import { JADWAL_UMIBA_S1_FTIA } from "../data/jadwalUmibaPreset";
+import {
+  JADWAL_UMIBA_S1_FTIA,
+  JADWAL_UMIBA_ILKOM_STI,
+  JADWAL_UMIBA_AKTUARIA,
+} from "../data/jadwalUmibaPreset";
 import { safeGet, safeSet } from "../utils/storage";
 import {
   classInfo as defaultClassInfo,
@@ -1422,15 +1426,47 @@ export default function Admin({
     }
   };
 
-  const handleLoadTemplateUmiba = async () => {
+  const handleLoadTemplateUmiba = async (presetKey = "all") => {
+    const presetMap = {
+      all: {
+        label: "Semua Prodi (STI, ILKOM & Aktuaria — 10 MK)",
+        items: JADWAL_UMIBA_S1_FTIA,
+      },
+      ilkom_sti: {
+        label: "STI & Ilmu Komputer (8 MK di 303 LAB)",
+        items: JADWAL_UMIBA_ILKOM_STI,
+      },
+      aktuaria: {
+        label: "Ilmu Aktuaria (6 Gabung + 2 MK di 301 Pusat)",
+        items: JADWAL_UMIBA_AKTUARIA,
+      },
+    };
+    const selected = presetMap[presetKey] || presetMap.all;
+
+    const toSignature = (item) =>
+      `${String(item.hari || "").trim().toLowerCase()}|${String(item.jam || "").replace(/\s+/g, "")}|${String(item.mapel || "").trim().toLowerCase()}|${String(item.prodi || "Semua").trim().toLowerCase()}`;
+
+    const existingSignatures = new Set(jadwalList.map(toSignature));
+    const uniqueItems = selected.items.filter(
+      (item) => !existingSignatures.has(toSignature(item)),
+    );
+
+    if (uniqueItems.length === 0) {
+      notify(
+        `Seluruh jadwal template "${selected.label}" sudah ada di daftar.`,
+        "success",
+      );
+      return;
+    }
+
     if (
       !window.confirm(
-        "Muat 8 jadwal UMIBA S1 FTIA? Jadwal yang ada tidak akan dihapus.",
+        `Muat ${uniqueItems.length} jadwal baru dari template "${selected.label}"? Jadwal yang sudah ada tidak akan diduplikasi.`,
       )
     )
       return;
     try {
-      const records = await addJadwalBatch(JADWAL_UMIBA_S1_FTIA);
+      const records = await addJadwalBatch(uniqueItems);
       applyJadwalUpdate((previous) => [...records, ...previous]);
       notify(`${records.length} jadwal template berhasil dimuat.`, "success");
     } catch (error) {
@@ -3163,27 +3199,49 @@ export default function Admin({
                   </p>
                 </div>
                 <div
-                  className={`mb-5 flex flex-col gap-2.5 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between ${isDark ? "border-emerald-400/20 bg-emerald-500/5" : "border-emerald-200 bg-emerald-50"}`}
+                  className={`mb-5 space-y-2.5 rounded-xl border p-3.5 ${isDark ? "border-emerald-400/20 bg-emerald-500/5" : "border-emerald-200 bg-emerald-50"}`}
                 >
                   <div className="min-w-0">
                     <p
                       className={`text-xs font-bold ${isDark ? "text-emerald-300" : "text-emerald-700"}`}
                     >
-                      📋 Template Jadwal
+                      📋 Template FTIA UMIBA Semester 1
                     </p>
-                    <p
-                      className={`mt-0.5 text-[11px] leading-relaxed ${isDark ? "text-slate-500" : "text-slate-500"}`}
-                    >
-                      Isi otomatis jadwal S1 FTIA UMIBA.
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                      Jadwal resmi kelas pagi (anti-duplikasi otomatis).
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={handleLoadTemplateUmiba}
-                    className="w-full shrink-0 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition hover:brightness-110 active:scale-[0.98] sm:w-auto"
+                    onClick={() => handleLoadTemplateUmiba("all")}
+                    className="w-full rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition hover:brightness-110 active:scale-[0.98]"
                   >
-                    📋 Muat Template UMIBA S1
+                    📋 Muat Semua Prodi (STI, ILKOM &amp; Aktuaria)
                   </button>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadTemplateUmiba("ilkom_sti")}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                        isDark
+                          ? "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
+                          : "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
+                      }`}
+                    >
+                      STI &amp; Ilmu Komputer (8 MK)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLoadTemplateUmiba("aktuaria")}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                        isDark
+                          ? "border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
+                          : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                      }`}
+                    >
+                      Ilmu Aktuaria (8 MK)
+                    </button>
+                  </div>
                 </div>
                 <form onSubmit={handleJadwalSubmit} className="space-y-3.5">
                   <Field label="Hari *">

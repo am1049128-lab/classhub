@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { jadwalPelajaran as dummyJadwal } from '../data/dummy';
 import { safeGet } from '../utils/storage';
+import { matchesJadwalProdi, getJadwalClassBadge } from '../utils/jadwalFilter';
 
 const WIB_TIMEZONE = 'Asia/Jakarta';
 const HARI_ORDER = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -165,17 +166,10 @@ function formatDuration(totalSeconds) {
   return rest ? `${hours} jam ${rest} menit` : `${hours} jam`;
 }
 
-function matchesProdi(item, activeProdi) {
-  if (!activeProdi || activeProdi === 'Semua') return true;
-  const prodi = typeof item?.prodi === 'string' ? item.prodi.trim() : '';
-  // Mata kuliah tanpa prodi atau berlabel "Semua" berlaku untuk semua program studi.
-  return !prodi || prodi === activeProdi || prodi === 'Semua' || prodi === 'Semua Prodi';
-}
-
 function buildDayClasses(list, dayName, activeProdi) {
   return (Array.isArray(list) ? list : [])
     .filter((item) => normalizeHari(item?.hari) === dayName)
-    .filter((item) => matchesProdi(item, activeProdi))
+    .filter((item) => matchesJadwalProdi(item?.prodi, activeProdi))
     .map((item, index) => ({
       ...item,
       _key: `${item?.id ?? 'jadwal'}-${index}`,
@@ -268,6 +262,7 @@ function ClassRow({ item, isNext }) {
 
   const style = stateStyles[item.state] || stateStyles.unknown;
   const prodiLabel = item.prodi && item.prodi !== 'Semua' ? item.prodi : 'Semua Prodi';
+  const badge = getJadwalClassBadge(item);
 
   return (
     <li
@@ -293,6 +288,13 @@ function ClassRow({ item, isNext }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
+            <div className="mb-1 flex flex-wrap items-center gap-1.5">
+              <span
+                className={`font-mono-tech inline-flex rounded-full border px-2 py-0.5 text-[9px] font-bold ${badge.className}`}
+              >
+                {badge.label}
+              </span>
+            </div>
             <h3 className="truncate text-sm font-bold text-[var(--text)] leading-snug">
               {item.mapel || 'Mata kuliah'}
             </h3>

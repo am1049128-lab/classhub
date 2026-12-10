@@ -2,15 +2,21 @@ import { createClient } from '@supabase/supabase-js';
 import { siswa as initialSiswa, jadwalPelajaran as dummyJadwal, initialTugas as dummyTugas } from '../data/dummy';
 import { safeGet, safeSet, safeRemove } from '../utils/storage';
 
+const asTrimmedString = (value) => (typeof value === 'string' ? value.trim() : '');
+const sameId = (a, b) => String(a) === String(b);
+const emitWindowEvent = (name) => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(name));
+};
+
 // Mendapatkan konfigurasi Supabase (mendukung .env dan input lewat UI Super Admin)
 export function getSupabaseConfig() {
   const envUrl = import.meta.env.VITE_SUPABASE_URL || '';
   const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-  const localUrl = safeGet('classhub_supabase_url', '') || '';
-  const localKey = safeGet('classhub_supabase_key', '') || '';
+  const localUrl = safeGet('classhub_supabase_url', '');
+  const localKey = safeGet('classhub_supabase_key', '');
 
-  const url = (localUrl || envUrl).trim();
-  const key = (localKey || envKey).trim();
+  const url = asTrimmedString(localUrl) || asTrimmedString(envUrl);
+  const key = asTrimmedString(localKey) || asTrimmedString(envKey);
 
   return { url, key };
 }
@@ -126,10 +132,13 @@ export async function testSupabaseConnection(customUrl, customKey) {
 
 // Simpan config dari Super Admin UI
 export function saveSupabaseConfig(url, key) {
-  if (url) safeSet('classhub_supabase_url', url.trim());
+  const cleanUrl = asTrimmedString(url);
+  const cleanKey = asTrimmedString(key);
+
+  if (cleanUrl) safeSet('classhub_supabase_url', cleanUrl);
   else safeRemove('classhub_supabase_url');
 
-  if (key) safeSet('classhub_supabase_key', key.trim());
+  if (cleanKey) safeSet('classhub_supabase_key', cleanKey);
   else safeRemove('classhub_supabase_key');
 
   supabaseInstance = null;
@@ -382,17 +391,17 @@ export async function toggleLikeMenfest(id, currentLikes = 0) {
 export async function deleteMenfestItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    try {
-      await client.from('menfest').delete().eq('id', id);
-    } catch (err) {
-      console.warn('Gagal delete menfest di Supabase:', err);
+    const { error } = await client.from('menfest').delete().eq('id', id);
+    if (error) {
+      console.warn('Gagal delete menfest di Supabase:', error.message);
+      throw new Error(error.message || 'Gagal menghapus pesan Menfest di server.');
     }
   }
 
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  safeSet(MENFEST_STORAGE_KEY, current.filter(m => String(m.id) !== String(id)));
-  window.dispatchEvent(new Event('classhub:menfest-updated'));
+  safeSet(MENFEST_STORAGE_KEY, current.filter(m => !sameId(m.id, id)));
+  emitWindowEvent('classhub:menfest-updated');
   return true;
 }
 
@@ -410,7 +419,7 @@ export async function getAnggotaList() {
         .select('*')
         .order('name', { ascending: true });
 
-      if (!error && Array.isArray(data) && data.length > 0) {
+      if (!error && Array.isArray(data)) {
         const normalized = data.map(item => ({
           ...item,
           nim: item.nim || '-'
@@ -423,8 +432,8 @@ export async function getAnggotaList() {
     }
   }
 
-  const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
-  if (Array.isArray(saved) && saved.length > 0) {
+  const saved = safeGet(ANGGOTA_STORAGE_KEY, null);
+  if (Array.isArray(saved)) {
     const normalized = saved.map(item => ({
       ...item,
       nim: item.nim || '-'
@@ -456,17 +465,16 @@ export async function saveAnggota(item) {
   };
 
   if (client) {
-    try {
-      const { error } = await client.from('anggota').upsert([record]);
-      if (error) console.warn('Supabase save anggota error:', error.message);
-    } catch (err) {
-      console.warn('Supabase save anggota exception:', err);
+    const { error } = await client.from('anggota').upsert([record]);
+    if (error) {
+      console.warn('Supabase save anggota error:', error.message);
+      throw new Error(error.message || 'Gagal menyimpan data anggota ke server.');
     }
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = [record, ...current.filter(existing => String(existing.id) !== String(record.id))];
+  const updated = [record, ...current.filter(existing => !sameId(existing.id, record.id))];
   safeSet(ANGGOTA_STORAGE_KEY, updated);
 
   return record;
@@ -475,16 +483,16 @@ export async function saveAnggota(item) {
 export async function deleteAnggotaItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    try {
-      await client.from('anggota').delete().eq('id', String(id));
-    } catch (err) {
-      console.warn('Supabase delete anggota error:', err);
+    const { error } = await client.from('anggota').delete().eq('id', String(id));
+    if (error) {
+      console.warn('Supabase delete anggota error:', error.message);
+      throw new Error(error.message || 'Gagal menghapus data anggota dari server.');
     }
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.filter(item => item.id !== id);
+  const updated = current.filter(item => !sameId(item.id, id));
   safeSet(ANGGOTA_STORAGE_KEY, updated);
   return true;
 }
@@ -675,11 +683,11 @@ export async function updateJadwal(id, updates) {
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const existing = current.find(j => j.id === id);
+  const existing = current.find(j => sameId(j.id, id));
   const record = updatedRecord || (existing ? { ...existing, ...payload } : null);
-  const updated = record ? current.map(j => j.id === id ? record : j) : current;
+  const updated = record ? current.map(j => (sameId(j.id, id) ? record : j)) : current;
   safeSet(JADWAL_STORAGE_KEY, updated);
-  window.dispatchEvent(new Event('classhub:jadwal-updated'));
+  emitWindowEvent('classhub:jadwal-updated');
 
   return record;
 }
@@ -690,19 +698,18 @@ export async function updateJadwal(id, updates) {
 export async function deleteJadwalItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    try {
-      const { error } = await client.from('jadwal').delete().eq('id', id);
-      if (error) console.warn('Gagal delete jadwal di Supabase:', error.message);
-    } catch (err) {
-      console.warn('Gagal delete jadwal di Supabase:', err);
+    const { error } = await client.from('jadwal').delete().eq('id', id);
+    if (error) {
+      console.warn('Gagal delete jadwal di Supabase:', error.message);
+      throw new Error(error.message || 'Gagal menghapus jadwal di server.');
     }
   }
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.filter(j => j.id !== id);
+  const updated = current.filter(j => !sameId(j.id, id));
   safeSet(JADWAL_STORAGE_KEY, updated);
-  window.dispatchEvent(new Event('classhub:jadwal-updated'));
+  emitWindowEvent('classhub:jadwal-updated');
   return true;
 }
 
@@ -789,6 +796,7 @@ export async function addTugas(item) {
   const record = inserted || { ...payload, id: Date.now() };
   const updated = [record, ...current];
   safeSet(TUGAS_STORAGE_KEY, updated);
+  emitWindowEvent('classhub:tugas-updated');
 
   return record;
 }
@@ -831,10 +839,11 @@ export async function updateTugas(id, updates) {
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const existing = current.find(t => t.id === id);
+  const existing = current.find(t => sameId(t.id, id));
   const record = updatedRecord || (existing ? { ...existing, ...payload } : null);
-  const updated = record ? current.map(t => t.id === id ? record : t) : current;
+  const updated = record ? current.map(t => (sameId(t.id, id) ? record : t)) : current;
   safeSet(TUGAS_STORAGE_KEY, updated);
+  emitWindowEvent('classhub:tugas-updated');
 
   return record;
 }
@@ -846,22 +855,22 @@ export async function updateTugasStatus(id, newStatus) {
   const client = getSupabaseClient();
 
   if (client) {
-    try {
-      const { error } = await client
-        .from('tugas')
-        .update({ status: newStatus })
-        .eq('id', id);
-      if (error) console.warn('Gagal update status tugas di Supabase:', error.message);
-    } catch (err) {
-      console.warn('Gagal update status tugas di Supabase:', err);
+    const { error } = await client
+      .from('tugas')
+      .update({ status: newStatus })
+      .eq('id', id);
+    if (error) {
+      console.warn('Gagal update status tugas di Supabase:', error.message);
+      throw new Error(error.message || 'Gagal memperbarui status tugas di server.');
     }
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.map(t => t.id === id ? { ...t, status: newStatus } : t);
+  const updated = current.map(t => (sameId(t.id, id) ? { ...t, status: newStatus } : t));
   safeSet(TUGAS_STORAGE_KEY, updated);
-  return newStatus;
+  emitWindowEvent('classhub:tugas-updated');
+  return { id, status: newStatus };
 }
 
 /**
@@ -870,18 +879,18 @@ export async function updateTugasStatus(id, newStatus) {
 export async function deleteTugasItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    try {
-      const { error } = await client.from('tugas').delete().eq('id', id);
-      if (error) console.warn('Gagal delete tugas di Supabase:', error.message);
-    } catch (err) {
-      console.warn('Gagal delete tugas di Supabase:', err);
+    const { error } = await client.from('tugas').delete().eq('id', id);
+    if (error) {
+      console.warn('Gagal delete tugas di Supabase:', error.message);
+      throw new Error(error.message || 'Gagal menghapus tugas di server.');
     }
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.filter(t => t.id !== id);
+  const updated = current.filter(t => !sameId(t.id, id));
   safeSet(TUGAS_STORAGE_KEY, updated);
+  emitWindowEvent('classhub:tugas-updated');
   return true;
 }
 
@@ -991,17 +1000,16 @@ export async function addPengumuman(item) {
 export async function deletePengumumanItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    try {
-      const { error } = await client.from(PENGUMUMAN_TABLE).delete().eq('id', id);
-      if (error) console.warn('Gagal delete pengumuman di Supabase:', error.message);
-    } catch (err) {
-      console.warn('Gagal delete pengumuman di Supabase:', err);
+    const { error } = await client.from(PENGUMUMAN_TABLE).delete().eq('id', id);
+    if (error) {
+      console.warn('Gagal delete pengumuman di Supabase:', error.message);
+      throw new Error(error.message || 'Gagal menghapus pengumuman di server.');
     }
   }
 
   const saved = safeGet(PENGUMUMAN_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  safeSet(PENGUMUMAN_STORAGE_KEY, current.filter(item => String(item.id) !== String(id)));
+  safeSet(PENGUMUMAN_STORAGE_KEY, current.filter(item => !sameId(item.id, id)));
   return true;
 }
 

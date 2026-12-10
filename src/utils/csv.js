@@ -39,6 +39,19 @@ const buildCellStyle = (rowIndex) =>
     "mso-number-format:'\\@'",
   ].join(";");
 
+const FORMULA_PREFIX_RE = /^[\t\r]|^[\t\r ]*[=+\-@]/;
+
+/**
+ * Netralkan prefix formula spreadsheet (=, +, -, @, tab, CR) agar teks
+ * input pengguna tidak dieksekusi sebagai rumus saat dibuka di Excel.
+ */
+function sanitizeSpreadsheetCell(value) {
+  if (value === null || value === undefined) return "";
+  const text = String(value);
+  if (!text.trim() || text.trim() === "-") return text;
+  return FORMULA_PREFIX_RE.test(text) ? `'${text}` : text;
+}
+
 /**
  * Escape teks agar aman sebagai isi HTML, lalu ubah baris baru menjadi
  * <br> supaya multi-baris (mis. deskripsi tugas) tetap rapi di Excel.
@@ -75,7 +88,7 @@ export function buildExcelFileName(baseName, date = new Date()) {
  */
 export function buildExcelHtml({ sheetName = "Rekap", headers = [], rows = [] }) {
   const headerCells = headers
-    .map((header) => `<th style="${HEADER_STYLE}">${escapeHtml(header)}</th>`)
+    .map((header) => `<th style="${HEADER_STYLE}">${escapeHtml(sanitizeSpreadsheetCell(header))}</th>`)
     .join("");
 
   const bodyRows = rows
@@ -85,7 +98,7 @@ export function buildExcelHtml({ sheetName = "Rekap", headers = [], rows = [] })
         : headers.map((header) => row?.[header]);
       const style = buildCellStyle(rowIndex);
       return `<tr>${cells
-        .map((cell) => `<td style="${style}">${escapeHtml(cell)}</td>`)
+        .map((cell) => `<td style="${style}">${escapeHtml(sanitizeSpreadsheetCell(cell))}</td>`)
         .join("")}</tr>`;
     })
     .join("");
@@ -131,8 +144,8 @@ export function buildExcelHtml({ sheetName = "Rekap", headers = [], rows = [] })
  * BOM UTF-8 ditambahkan agar Excel membaca karakter non-ASCII dengan benar.
  */
 export function downloadExcel(fileName, excelHtml) {
-  // "﻿" = BOM UTF-8, agar Excel membaca karakter non-ASCII dengan benar.
-  const blob = new Blob([`﻿${excelHtml}`], { type: EXCEL_MIME });
+  // "\uFEFF" = BOM UTF-8, agar Excel membaca karakter non-ASCII dengan benar.
+  const blob = new Blob([`\uFEFF${excelHtml}`], { type: EXCEL_MIME });
   const objectUrl = URL.createObjectURL(blob);
   try {
     const link = document.createElement("a");

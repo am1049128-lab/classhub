@@ -9,8 +9,17 @@
     content="Class Hub FTIA — Platform terpadu Fakultas Teknologi Informasi dan Aktuaria. Kelola direktori anggota per prodi, jadwal kuliah, tugas, dan menfest anonim." />
   <meta name="theme-color" content="#FAF9F6" />
   <meta property="og:title" content="Class Hub — FAKULTAS TEKNOLOGI INFORMASI DAN AKTUARIA" />
-  <meta property="og:description" content="Platform mahasiswa: direktori per prodi, tugas, jadwal kuliah, menfest, dan blog." />
+  <meta property="og:description" content="Platform mahasiswa FTIA: direktori anggota per prodi, tugas, jadwal kuliah, dan menfest." />
   <title>Class Hub FTIA</title>
+  <script>
+    try {
+      if (window.localStorage.getItem('classhub_theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', '#111110');
+      }
+    } catch {}
+  </script>
 </head>
 
 <body style="margin:0;">

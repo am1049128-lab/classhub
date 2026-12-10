@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import AnimatedCounter from "../components/AnimatedCounter";
 import ResponsiveModal from "../components/ResponsiveModal";
@@ -62,6 +62,7 @@ const sections = [
   { id: "tugas", label: "Kelola Tugas", icon: "task" },
   { id: "jadwal", label: "Kelola Jadwal", icon: "calendar" },
   { id: "rekap", label: "Rekap & Export", icon: "rekap" },
+  { id: "settings", label: "Pengaturan", icon: "settings" },
   { id: "security", label: "Keamanan Akun", icon: "lock" },
 ];
 
@@ -393,6 +394,26 @@ function RecapIcon() {
   );
 }
 
+function SettingsIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      className="h-5 w-5"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="3" />
+      <path
+        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74-.02-1.25.4-1.51 1Z"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function LogoutIcon() {
   return (
     <svg
@@ -662,6 +683,10 @@ export default function Admin({
   onUpdateProdi,
   menfestList = [],
   onUpdateMenfest,
+  tugasList: externalTugasList,
+  onUpdateTugas,
+  jadwalList: externalJadwalList,
+  onUpdateJadwal,
   classInfo = defaultClassInfo,
   onUpdateClassInfo,
 }) {
@@ -731,7 +756,26 @@ export default function Admin({
     fileName: "",
   });
   const [strukturList, setStrukturList] = useState(defaultStruktur);
-  const [tugasList, setTugasList] = useState([]);
+  const [localTugasList, setLocalTugasList] = useState([]);
+  const tugasList = Array.isArray(externalTugasList) ? externalTugasList : localTugasList;
+  const tugasListRef = useRef(tugasList);
+  useEffect(() => {
+    tugasListRef.current = tugasList;
+  }, [tugasList]);
+
+  const onUpdateTugasRef = useRef(onUpdateTugas);
+  useEffect(() => {
+    onUpdateTugasRef.current = onUpdateTugas;
+  }, [onUpdateTugas]);
+
+  const applyTugasUpdate = useCallback((updater) => {
+    const current = Array.isArray(tugasListRef.current) ? tugasListRef.current : [];
+    const next = typeof updater === "function" ? updater(current) : updater;
+    tugasListRef.current = next;
+    if (onUpdateTugasRef.current) onUpdateTugasRef.current(next);
+    else setLocalTugasList(next);
+  }, []);
+
   const [tugasLoading, setTugasLoading] = useState(false);
   const [tugasForm, setTugasForm] = useState({
     prodi: prodiList[0] || "Semua",
@@ -742,7 +786,26 @@ export default function Admin({
     status: TUGAS_STATUS_AKTIF,
     guru: "",
   });
-  const [jadwalList, setJadwalList] = useState([]);
+  const [localJadwalList, setLocalJadwalList] = useState([]);
+  const jadwalList = Array.isArray(externalJadwalList) ? externalJadwalList : localJadwalList;
+  const jadwalListRef = useRef(jadwalList);
+  useEffect(() => {
+    jadwalListRef.current = jadwalList;
+  }, [jadwalList]);
+
+  const onUpdateJadwalRef = useRef(onUpdateJadwal);
+  useEffect(() => {
+    onUpdateJadwalRef.current = onUpdateJadwal;
+  }, [onUpdateJadwal]);
+
+  const applyJadwalUpdate = useCallback((updater) => {
+    const current = Array.isArray(jadwalListRef.current) ? jadwalListRef.current : [];
+    const next = typeof updater === "function" ? updater(current) : updater;
+    jadwalListRef.current = next;
+    if (onUpdateJadwalRef.current) onUpdateJadwalRef.current(next);
+    else setLocalJadwalList(next);
+  }, []);
+
   const [jadwalLoading, setJadwalLoading] = useState(false);
   const rekapFetchedRef = useRef(false);
   const [jadwalForm, setJadwalForm] = useState({
@@ -807,35 +870,47 @@ export default function Admin({
       isMounted = false;
     };
   }, []);
+  const onUpdateMenfestRef = useRef(onUpdateMenfest);
   useEffect(() => {
+    onUpdateMenfestRef.current = onUpdateMenfest;
+  }, [onUpdateMenfest]);
+
+  useEffect(() => {
+    if (!isLoggedIn) return undefined;
     let isMounted = true;
 
     const loadMenfest = async () => {
       try {
         const result = await getMenfestList();
         if (isMounted)
-          onUpdateMenfest?.(Array.isArray(result?.data) ? result.data : []);
+          onUpdateMenfestRef.current?.(Array.isArray(result?.data) ? result.data : []);
       } catch (error) {
         console.warn("Menfest gagal dimuat di Admin:", error);
       }
     };
 
-    // Muat sejak Admin pertama kali dibuka agar badge dan moderasi langsung akurat.
+    // Muat saat Admin terautentikasi agar badge dan moderasi akurat tanpa loop callback.
     loadMenfest();
     return () => {
       isMounted = false;
     };
-  }, [onUpdateMenfest]);
+  }, [isLoggedIn]);
+
+  const notify = useCallback((message, type = "success") => {
+    setToast({ message, type });
+    window.setTimeout(() => setToast(null), 3500);
+  }, []);
 
   useEffect(() => {
+    if (!isLoggedIn) return;
     if (activeSection === "tugas") {
       setTugasLoading(true);
       getTugasList()
         .then((result) =>
-          setTugasList(Array.isArray(result?.data) ? result.data : []),
+          applyTugasUpdate(Array.isArray(result?.data) ? result.data : []),
         )
         .catch((error) => {
-          setTugasList([]);
+          applyTugasUpdate([]);
           notify(error.message || "Tugas gagal dimuat.", "error");
         })
         .finally(() => setTugasLoading(false));
@@ -858,10 +933,10 @@ export default function Admin({
       setJadwalLoading(true);
       getJadwalList()
         .then((result) =>
-          setJadwalList(Array.isArray(result?.data) ? result.data : []),
+          applyJadwalUpdate(Array.isArray(result?.data) ? result.data : []),
         )
         .catch((error) => {
-          setJadwalList([]);
+          applyJadwalUpdate([]);
           notify(error.message || "Jadwal gagal dimuat.", "error");
         })
         .finally(() => setJadwalLoading(false));
@@ -878,25 +953,25 @@ export default function Admin({
       setTugasLoading(true);
       getTugasList()
         .then((result) =>
-          setTugasList(Array.isArray(result?.data) ? result.data : []),
+          applyTugasUpdate(Array.isArray(result?.data) ? result.data : []),
         )
         .catch((error) => {
-          setTugasList([]);
+          applyTugasUpdate([]);
           notify(error.message || "Tugas gagal dimuat.", "error");
         })
         .finally(() => setTugasLoading(false));
       setJadwalLoading(true);
       getJadwalList()
         .then((result) =>
-          setJadwalList(Array.isArray(result?.data) ? result.data : []),
+          applyJadwalUpdate(Array.isArray(result?.data) ? result.data : []),
         )
         .catch((error) => {
-          setJadwalList([]);
+          applyJadwalUpdate([]);
           notify(error.message || "Jadwal gagal dimuat.", "error");
         })
         .finally(() => setJadwalLoading(false));
     }
-  }, [activeSection]);
+  }, [activeSection, isLoggedIn, applyTugasUpdate, applyJadwalUpdate, notify]);
 
   useEffect(() => {
     setEditInfo({
@@ -905,11 +980,6 @@ export default function Admin({
       motto: classInfo.motto || defaultClassInfo.motto,
     });
   }, [classInfo]);
-
-  const notify = (message, type = "success") => {
-    setToast({ message, type });
-    window.setTimeout(() => setToast(null), 3500);
-  };
 
   const handleLogin = async (event) => {
     event.preventDefault();
@@ -934,6 +1004,7 @@ export default function Admin({
     if (icon === "calendar") return <CalendarIcon />;
     if (icon === "announcement") return <AnnouncementIcon />;
     if (icon === "rekap") return <RecapIcon />;
+    if (icon === "settings") return <SettingsIcon />;
     return icon;
   };
 
@@ -1230,7 +1301,7 @@ export default function Admin({
         deskripsi: tugasForm.deskripsi.trim(),
         guru: tugasForm.guru.trim(),
       });
-      setTugasList((previous) => [record, ...previous]);
+      applyTugasUpdate((previous) => [record, ...previous]);
       setTugasForm((previous) => ({
         ...previous,
         mapel: "",
@@ -1246,10 +1317,14 @@ export default function Admin({
   };
   const handleTugasStatusChange = async (id, status) => {
     try {
-      const record = await updateTugasStatus(id, status);
-      setTugasList((previous) =>
+      const updated = await updateTugasStatus(id, status);
+      const nextStatus =
+        typeof updated === "string" ? updated : updated?.status || status;
+      applyTugasUpdate((previous) =>
         previous.map((item) =>
-          String(item.id) === String(id) ? { ...item, ...record } : item,
+          String(item.id) === String(id)
+            ? { ...item, status: nextStatus }
+            : item,
         ),
       );
       notify("Status tugas diperbarui.");
@@ -1261,7 +1336,7 @@ export default function Admin({
     if (!window.confirm("Hapus tugas ini?")) return;
     try {
       await deleteTugasItem(id);
-      setTugasList((previous) =>
+      applyTugasUpdate((previous) =>
         previous.filter((item) => String(item.id) !== String(id)),
       );
       notify("Tugas berhasil dihapus.");
@@ -1318,7 +1393,7 @@ export default function Admin({
         guru: jadwalForm.guru.trim(),
         ruangan: jadwalForm.ruangan.trim(),
       });
-      setJadwalList((previous) => [record, ...previous]);
+      applyJadwalUpdate((previous) => [record, ...previous]);
       setJadwalForm((previous) => ({
         ...previous,
         jam: "",
@@ -1341,7 +1416,7 @@ export default function Admin({
       return;
     try {
       const records = await addJadwalBatch(JADWAL_UMIBA_S1_FTIA);
-      setJadwalList((previous) => [...records, ...previous]);
+      applyJadwalUpdate((previous) => [...records, ...previous]);
       notify(`${records.length} jadwal template berhasil dimuat.`, "success");
     } catch (error) {
       notify(error.message || "Template gagal dimuat.", "error");
@@ -1351,7 +1426,7 @@ export default function Admin({
     if (!window.confirm("Hapus jadwal ini?")) return;
     try {
       await deleteJadwalItem(id);
-      setJadwalList((previous) =>
+      applyJadwalUpdate((previous) =>
         previous.filter((item) => String(item.id) !== String(id)),
       );
       notify("Jadwal berhasil dihapus.");
@@ -1823,12 +1898,12 @@ export default function Admin({
 
         <main className="min-w-0 flex-1 px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
           <header className="mb-6 flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex w-full items-center justify-between gap-2 lg:order-2 lg:w-auto lg:justify-end">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 lg:order-2 lg:w-auto lg:justify-end">
               {!sidebarOpen && (
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-2 px-3.5 py-2 text-xs lg:hidden"
+                  className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs lg:hidden sm:gap-2 sm:px-3.5"
                   title="Buka Menu Bar"
                 >
                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -1837,12 +1912,12 @@ export default function Admin({
                   <span>Menu</span>
                 </button>
               )}
-              <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
                 {onBackToHome && (
                   <button
                     type="button"
                     onClick={onBackToHome}
-                    className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs"
+                    className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-1.5 px-2.5 py-2 text-xs sm:px-3"
                     title="Buka halaman Beranda tanpa logout"
                   >
                     <span aria-hidden="true">←</span>
@@ -1853,7 +1928,7 @@ export default function Admin({
                   type="button"
                   onClick={toggleTheme}
                   aria-label={isDark ? "Ganti ke Light Mode" : "Ganti ke Dark Mode"}
-                  className="spring-press flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)] sm:px-3"
+                  className="spring-press flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)] sm:px-3"
                 >
                   <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
                   <span className="font-mono-tech">{isDark ? "Dark" : "Paper"}</span>
@@ -1867,7 +1942,7 @@ export default function Admin({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="spring-press flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)] sm:px-4"
+                  className="spring-press flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)] sm:px-4"
                   title="Keluar dari Admin Portal"
                 >
                   <LogoutIcon />

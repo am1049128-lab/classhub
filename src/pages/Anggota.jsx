@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useTheme } from '../context/ThemeContext';
 import { defaultStruktur, initialProdi } from '../data/dummy';
 import { safeGet, safeSet } from '../utils/storage';
 import ResponsiveModal from '../components/ResponsiveModal';
@@ -140,7 +139,6 @@ export default function Anggota({
   selectedProdi = 'Semua',
   setSelectedProdi,
 }) {
-  const { isDark } = useTheme();
   const [search, setSearch] = useState('');
   const [selectedAnggota, setSelectedAnggota] = useState(null);
   const [struktur, setStruktur] = useState(defaultStruktur);
@@ -309,11 +307,13 @@ export default function Anggota({
             {filtered.map((member, index) => {
               const birthdayToday = isBirthdayToday(member.birthday);
               return (
-              <div
+              <button
                 key={member.id}
+                type="button"
                 onClick={() => setSelectedAnggota(member)}
+                aria-label={`Lihat detail profil ${member.name}`}
                 style={{ '--stagger-index': Math.min(index, 8) }}
-                className={`animate-card-stagger spring-press group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 transition-colors ${
+                className={`animate-card-stagger spring-press group relative flex w-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border p-4 text-left transition-colors ${
                   birthdayToday
                     ? 'birthday-card border-[var(--accent)] bg-[var(--surface)]'
                     : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
@@ -373,7 +373,7 @@ export default function Anggota({
                   <span>Klik untuk detail</span>
                   <span className="font-bold text-[var(--text)] transition-transform duration-150 group-hover:translate-x-0.5">→</span>
                 </div>
-              </div>
+              </button>
               );
             })}
           </div>

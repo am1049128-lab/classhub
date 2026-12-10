@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import { safeGet, safeSet } from "./utils/storage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -25,7 +25,7 @@ function PageFallback() {
     </div>
   );
 }
-import { ThemeProvider, useTheme } from "./context/ThemeContext";
+import { ThemeProvider } from "./context/ThemeContext";
 import { initialProdi, classInfo as defaultClassInfo } from "./data/dummy";
 import {
   getAdminSession,
@@ -38,7 +38,6 @@ import {
 } from "./lib/supabase";
 
 function AppContent() {
-  const [tugasLoading, setTugasLoading] = useState(false);
   const [activePage, setActivePage] = useState("beranda");
   const [selectedProdi, setSelectedProdi] = useState("Semua");
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
@@ -69,7 +68,6 @@ function AppContent() {
     setIsAdminLoggedIn(false);
     setActivePage("beranda");
   };
-  const { isDark } = useTheme();
 
   const [prodiList, setProdiList] = useState(() => {
     const saved = safeGet(
@@ -114,6 +112,7 @@ function AppContent() {
     );
     return Array.isArray(saved) ? saved : [];
   });
+  const [tugasLoading, setTugasLoading] = useState(() => tugasList.length === 0);
   const [jadwalList, setJadwalList] = useState(() => {
     const saved = safeGet("classhub_jadwal_v2", []);
     return Array.isArray(saved) ? saved : [];
@@ -162,24 +161,13 @@ function AppContent() {
     };
   }, []);
 
-  // Reactive refresh handlers for admin actions
-  const refreshAnggota = async () => {
-    try {
-      const res = await getAnggotaList();
-      setAnggotaList(res.data || []);
-    } catch (e) {
-      console.warn("Refresh anggota failed:", e);
-    }
-  };
+  const handleUpdateAnggota = useCallback((list) => {
+    setAnggotaList(list);
+  }, []);
 
-  const refreshMenfest = async () => {
-    try {
-      const res = await getMenfestList();
-      setMenfestList(res.data || []);
-    } catch (e) {
-      console.warn("Refresh menfest failed:", e);
-    }
-  };
+  const handleUpdateMenfest = useCallback((list) => {
+    setMenfestList(list);
+  }, []);
 
   const pages = {
     beranda: (
@@ -237,17 +225,15 @@ function AppContent() {
         onLogout={handleAdminLogout}
         onBackToHome={() => setActivePage('beranda')}
         anggotaList={anggotaList}
-        onUpdateAnggota={(list) => {
-          setAnggotaList(list);
-          refreshAnggota();
-        }}
+        onUpdateAnggota={handleUpdateAnggota}
         prodiList={prodiList}
         onUpdateProdi={handleUpdateProdi}
         menfestList={menfestList}
-        onUpdateMenfest={(list) => {
-          setMenfestList(list);
-          refreshMenfest();
-        }}
+        onUpdateMenfest={handleUpdateMenfest}
+        tugasList={tugasList}
+        onUpdateTugas={setTugasList}
+        jadwalList={jadwalList}
+        onUpdateJadwal={setJadwalList}
         classInfo={classInfo}
         onUpdateClassInfo={handleUpdateClassInfo}
       />
@@ -261,7 +247,7 @@ function AppContent() {
 
   return (
     <div
-      className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]"
+      className="min-h-screen w-full overflow-x-clip flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]"
     >
       <div
         className="fixed inset-0 pointer-events-none z-[45] bg-noise opacity-[0.035] dark:opacity-[0.045] mix-blend-screen"

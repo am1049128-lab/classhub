@@ -46,9 +46,9 @@ const DEVELOPERS = [
     initials: "AH",
     role: "Lead Frontend & UI/UX Engineer",
     videoSrc: "/ahmad.dev.bg.mp4",
-    avatarSrc: "-",
+    avatarSrc: "",
     instagramHandle: "@ahmaddhaifa_",
-    instagramUrl: "https://instagram.com/",
+    instagramUrl: "https://instagram.com/ahmaddhaifa_",
     ringAccent: "ring-sky-400/50 shadow-[0_0_16px_rgba(56,189,248,0.28)]",
     badgeAccent: "text-sky-300 border-sky-400/25 bg-sky-500/15",
   },
@@ -84,16 +84,19 @@ function DeveloperCard({ dev, isExpanded }) {
     <article className="group flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950 text-white shadow-2xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20">
       {/* Banner Video Latar Belakang */}
       <div className="relative h-72 sm:h-80 md:h-96 rounded-t-3xl">
-        <div className="absolute inset-0 overflow-hidden rounded-t-3xl">
-          <video
-            autoPlay
-            loop
-            muted
-            playsInline
-            src={dev.videoSrc}
-            aria-hidden="true"
-            className="object-cover w-full h-full"
-          />
+        <div className="absolute inset-0 overflow-hidden rounded-t-3xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-black">
+          {isExpanded && (
+            <video
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="metadata"
+              src={dev.videoSrc}
+              aria-hidden="true"
+              className="object-cover w-full h-full"
+            />
+          )}
           {/* Gradient halus agar transisi ke area bawah mulus */}
           <div
             aria-hidden="true"

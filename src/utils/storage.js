@@ -14,8 +14,8 @@ export function safeGet(key, fallback = null) {
 
 export function safeSet(key, value) {
   try {
-    const serialized = typeof value === 'string' ? value : JSON.stringify(value);
-    window.localStorage.setItem(key, serialized);
+    if (value === undefined) return safeRemove(key);
+    window.localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch {
     return false;

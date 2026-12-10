@@ -11,6 +11,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
+import { initialProdi } from '../data/dummy';
 
 function AllProdiIcon() {
   return (
@@ -48,12 +49,17 @@ function ActuarialIcon() {
   );
 }
 
-const PRODI_OPTIONS = [
-  { id: 'Semua', label: 'Seluruh Prodi', badge: 'Semua', Icon: AllProdiIcon },
-  { id: 'Ilmu Komputer', label: 'Prodi Ilmu Komputer', badge: 'Lihat', Icon: ComputerIcon },
-  { id: 'Sistem Informasi', label: 'Prodi Sistem Informasi', badge: 'Lihat', Icon: InfoSysIcon },
-  { id: 'Aktuaria', label: 'Prodi Aktuaria', badge: 'Lihat', Icon: ActuarialIcon },
-];
+function DefaultProdiIcon() {
+  return (
+    <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
+  );
+}
+
+const PRODI_ICON_MAP = {
+  'ilmu komputer': ComputerIcon,
+  'sistem informasi': InfoSysIcon,
+  aktuaria: ActuarialIcon,
+};
 
 const NAV_ITEMS = [
   { id: 'beranda', label: 'Beranda', shortLabel: 'Beranda', Icon: Home },
@@ -68,6 +74,7 @@ export default function Navbar({
   setActivePage,
   selectedProdi,
   setSelectedProdi,
+  prodiList = initialProdi,
 }) {
   const { isDark, toggleTheme } = useTheme();
   const [prodiDropdownOpen, setProdiDropdownOpen] = useState(false);
@@ -135,14 +142,27 @@ export default function Navbar({
   };
 
   const isDesktopCompact = isScrolled && !isDesktopHovered && !prodiDropdownOpen;
+  const activeProdiSource = Array.isArray(prodiList) && prodiList.length > 0 ? prodiList : initialProdi;
+  const prodiOptions = [
+    { id: 'Semua', label: 'Seluruh Prodi', badge: 'Semua', Icon: AllProdiIcon },
+    ...activeProdiSource
+      .map((item) => String(item || '').trim())
+      .filter(Boolean)
+      .map((name) => ({
+        id: name,
+        label: name.toLowerCase().startsWith('prodi ') ? name : `Prodi ${name}`,
+        badge: 'Lihat',
+        Icon: PRODI_ICON_MAP[name.toLowerCase()] || DefaultProdiIcon,
+      })),
+  ];
 
   const renderProdiDropdownList = (isProdiActive) => (
     <>
       <div className="font-mono-tech border-b border-[var(--border)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
         Pilih Program Studi
       </div>
-      <div className="space-y-1 py-1.5">
-        {PRODI_OPTIONS.map((opt) => {
+      <div className="space-y-1 py-1.5 max-h-64 overflow-y-auto">
+        {prodiOptions.map((opt) => {
           const isSelected =
             opt.id === 'Semua'
               ? selectedProdi === 'Semua' && isProdiActive
@@ -182,11 +202,11 @@ export default function Navbar({
       <header
         onMouseEnter={() => setIsDesktopHovered(true)}
         onMouseLeave={() => setIsDesktopHovered(false)}
-        className={`hidden md:flex fixed top-4 left-1/2 -translate-x-1/2 z-50 items-center backdrop-blur-xl shadow-2xl rounded-full transition-all duration-300 ease-out border ${
+        className={`hidden md:flex fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] items-center backdrop-blur-xl shadow-2xl rounded-full transition-all duration-300 ease-out border ${
           isDark
             ? 'bg-zinc-950/80 border-white/10 text-white'
             : 'bg-white/85 border-zinc-200/70 text-zinc-900'
-        } ${isDesktopCompact ? 'px-2.5 py-1.5 gap-1.5' : 'px-4 py-2 gap-3'}`}
+        } ${isDesktopCompact ? 'px-2.5 py-1.5 gap-1.5' : 'px-3 py-2 gap-2 lg:px-4 lg:gap-3'}`}
       >
         {/* Kiri: Brand Logo FTIA + Teks ClassHub */}
         <button
@@ -218,7 +238,7 @@ export default function Navbar({
               CLASSHUB<span className="text-[var(--accent)]">.</span>
             </span>
             <span
-              className={`font-mono-tech whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+              className={`font-mono-tech hidden lg:inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                 isDark
                   ? 'border-white/15 bg-white/10 text-zinc-300'
                   : 'border-zinc-200 bg-zinc-100 text-zinc-600'
@@ -348,7 +368,7 @@ export default function Navbar({
               <Sun className="h-3.5 w-3.5 text-orange-500 shrink-0" />
             )}
             <span
-              className={`font-mono-tech overflow-hidden whitespace-nowrap text-[11px] transition-all duration-300 ${
+              className={`font-mono-tech hidden lg:inline overflow-hidden whitespace-nowrap text-[11px] transition-all duration-300 ${
                 isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[48px] opacity-100'
               }`}
             >
@@ -467,12 +487,18 @@ export default function Navbar({
         }`}
       >
         <div
-          className={`flex items-center gap-1 sm:gap-2 px-3 py-2 rounded-full backdrop-blur-2xl border shadow-[0_10px_30px_rgba(0,0,0,0.5)] ${
+          ref={mobileDropdownRef}
+          className={`relative flex items-center gap-1 sm:gap-2 px-3 py-2 rounded-full backdrop-blur-2xl border shadow-[0_10px_30px_rgba(0,0,0,0.5)] ${
             isDark
               ? 'bg-zinc-950/90 border-white/15 text-white'
               : 'bg-white/95 border-zinc-200/80 text-zinc-900'
           }`}
         >
+          {mobileProdiOpen && (
+            <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-[min(17rem,calc(100vw-2rem))] z-50 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)] shadow-2xl transition-all duration-200 origin-bottom">
+              {renderProdiDropdownList(activePage === 'prodi' || activePage === 'anggota')}
+            </div>
+          )}
           {NAV_ITEMS.map((item) => {
             const isActive =
               activePage === item.id || (item.id === 'prodi' && activePage === 'anggota');
@@ -480,47 +506,36 @@ export default function Navbar({
 
             if (item.id === 'prodi') {
               return (
-                <div key={item.id} className="relative" ref={mobileDropdownRef}>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMobileProdiOpen((prev) => !prev);
-                    }}
-                    aria-label={item.label}
-                    aria-expanded={mobileProdiOpen}
-                    className={`spring-press relative flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-all duration-200 ${
-                      isActive
-                        ? isDark
-                          ? 'bg-white/10 text-orange-400'
-                          : 'bg-orange-500/10 text-orange-600'
-                        : isDark
-                          ? 'text-zinc-400 hover:text-white'
-                          : 'text-zinc-500 hover:text-zinc-900'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="text-[10px] font-semibold leading-none">
-                      {item.shortLabel}
-                    </span>
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="mt-0.5 h-1 w-1 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"
-                      />
-                    )}
-                  </button>
-
-                  {mobileProdiOpen && (
-                    <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-64 max-w-[85vw] z-50 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)] shadow-2xl transition-all duration-200 origin-bottom">
-                      {renderProdiDropdownList(isActive)}
-                      <div
-                        className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-[var(--card)] border-r border-b border-[var(--border)]"
-                        aria-hidden="true"
-                      />
-                    </div>
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMobileProdiOpen((prev) => !prev);
+                  }}
+                  aria-label={item.label}
+                  aria-expanded={mobileProdiOpen}
+                  className={`spring-press relative flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-all duration-200 ${
+                    isActive
+                      ? isDark
+                        ? 'bg-white/10 text-orange-400'
+                        : 'bg-orange-500/10 text-orange-600'
+                      : isDark
+                        ? 'text-zinc-400 hover:text-white'
+                        : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="text-[10px] font-semibold leading-none">
+                    {item.shortLabel}
+                  </span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 h-1 w-1 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"
+                    />
                   )}
-                </div>
+                </button>
               );
             }
 

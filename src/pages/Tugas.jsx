@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { initialProdi } from '../data/dummy';
-import { useTheme } from '../context/ThemeContext';
 import { getTugasList } from '../lib/supabase';
 import {
   TUGAS_STATUS_AKTIF,
@@ -10,8 +9,6 @@ import {
 } from '../utils/tugasStatus';
 
 export default function Tugas({ prodiList = initialProdi, tugasList: initialTugas, tugasLoading, onUpdateTugas }) {
-  const { isDark } = useTheme();
-
   const [tugasList, setTugasList] = useState(Array.isArray(initialTugas) && initialTugas.length > 0 ? initialTugas : []);
   const [loading, setLoading] = useState(false);
   const [isCloud, setIsCloud] = useState(false);
@@ -87,8 +84,10 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
       {/* Top 2 Summary Cards */}
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         {/* Ada Tugas */}
-        <div
+        <button
+          type="button"
           onClick={() => setFilterStatus(filterStatus === TUGAS_STATUS_AKTIF ? 'Semua' : TUGAS_STATUS_AKTIF)}
+          aria-pressed={filterStatus === TUGAS_STATUS_AKTIF}
           className={`spring-press cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
             filterStatus === TUGAS_STATUS_AKTIF
               ? 'border-[var(--accent)] bg-[var(--surface)]'
@@ -98,11 +97,13 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
           <p className="font-mono-tech text-2xl font-bold text-[var(--accent)] sm:text-4xl">{countAdaTugas}</p>
           <p className="mt-1 text-xs font-bold text-[var(--text)] sm:text-sm">📌 Ada Tugas</p>
           <span className="mt-1 block text-[10px] text-[var(--muted)]">Masih dalam tenggat waktu</span>
-        </div>
+        </button>
 
         {/* Tugas Selesai */}
-        <div
+        <button
+          type="button"
           onClick={() => setFilterStatus(filterStatus === TUGAS_STATUS_SELESAI ? 'Semua' : TUGAS_STATUS_SELESAI)}
+          aria-pressed={filterStatus === TUGAS_STATUS_SELESAI}
           className={`spring-press cursor-pointer rounded-2xl border p-4 text-center transition-colors sm:p-5 ${
             filterStatus === TUGAS_STATUS_SELESAI
               ? 'border-[var(--accent)] bg-[var(--surface)]'
@@ -112,7 +113,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
           <p className="font-mono-tech text-2xl font-bold text-[var(--muted)] sm:text-4xl">{countTugasSelesai}</p>
           <p className="mt-1 text-xs font-bold text-[var(--text)] sm:text-sm">✅ Tugas Selesai</p>
           <span className="mt-1 block text-[10px] text-[var(--muted)]">Melewati deadline / ditutup</span>
-        </div>
+        </button>
       </div>
 
       {/* Filter Bar */}

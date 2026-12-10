@@ -23,6 +23,7 @@ DROP POLICY IF EXISTS "Izinkan siapa saja membaca menfest" ON public.menfest;
 DROP POLICY IF EXISTS "Izinkan siapa saja mengirim menfest" ON public.menfest;
 DROP POLICY IF EXISTS "Izinkan siapa saja update likes menfest" ON public.menfest;
 DROP POLICY IF EXISTS "Izinkan siapa saja menghapus menfest (admin)" ON public.menfest;
+DROP POLICY IF EXISTS "Izinkan admin memoderasi menfest" ON public.menfest;
 
 CREATE POLICY "Izinkan siapa saja membaca menfest"
 ON public.menfest FOR SELECT USING (true);
@@ -54,6 +55,8 @@ DROP POLICY IF EXISTS "Izinkan siapa saja membaca data anggota" ON public.anggot
 DROP POLICY IF EXISTS "Izinkan siapa saja input data anggota mandiri" ON public.anggota;
 DROP POLICY IF EXISTS "Izinkan update data anggota" ON public.anggota;
 DROP POLICY IF EXISTS "Izinkan delete data anggota (admin)" ON public.anggota;
+DROP POLICY IF EXISTS "Izinkan admin memperbarui anggota" ON public.anggota;
+DROP POLICY IF EXISTS "Izinkan admin menghapus anggota" ON public.anggota;
 
 CREATE POLICY "Izinkan siapa saja membaca data anggota"
 ON public.anggota FOR SELECT USING (true);
@@ -85,6 +88,7 @@ ALTER TABLE public.tugas ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Izinkan siapa saja membaca tugas" ON public.tugas;
 DROP POLICY IF EXISTS "Izinkan siapa saja mengelola tugas" ON public.tugas;
+DROP POLICY IF EXISTS "Izinkan admin mengelola tugas" ON public.tugas;
 
 CREATE POLICY "Izinkan siapa saja membaca tugas"
 ON public.tugas FOR SELECT USING (true);
@@ -109,6 +113,7 @@ ALTER TABLE public.jadwal ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Izinkan siapa saja membaca jadwal" ON public.jadwal;
 DROP POLICY IF EXISTS "Izinkan siapa saja mengelola jadwal" ON public.jadwal;
+DROP POLICY IF EXISTS "Izinkan admin mengelola jadwal" ON public.jadwal;
 
 CREATE POLICY "Izinkan siapa saja membaca jadwal"
 ON public.jadwal FOR SELECT USING (true);

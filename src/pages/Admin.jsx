@@ -48,6 +48,7 @@ import {
   normalizeAdminTugasStatus,
   parseTugasDeadline,
 } from "../utils/tugasStatus";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 
 const sections = [
   { id: "overview", label: "Overview", icon: "⌂" },
@@ -670,6 +671,11 @@ export default function Admin({
   const [loginLoading, setLoginLoading] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 1023px)").matches
+      : false,
+  );
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
       return localStorage.getItem("admin_sidebar_collapsed") === "true";
@@ -686,22 +692,26 @@ export default function Admin({
     }
   }, [isCollapsed]);
 
-  // Kunci scroll body saat drawer menu mobile admin terbuka
   useEffect(() => {
-    const isMobile = window.innerWidth < 1024;
-    if (sidebarOpen && isMobile) {
-      document.body.style.overflow = "hidden";
-      document.body.style.touchAction = "none";
-    } else {
-      document.body.style.overflow = "";
-      document.body.style.touchAction = "";
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return undefined;
     }
+    const media = window.matchMedia("(max-width: 1023px)");
+    const handleViewportChange = (event) => setIsMobileViewport(event.matches);
+    media.addEventListener("change", handleViewportChange);
+    return () => media.removeEventListener("change", handleViewportChange);
+  }, []);
 
-    return () => {
-      document.body.style.overflow = "";
-      document.body.style.touchAction = "";
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const handleEscape = (event) => {
+      if (event.key === "Escape") setSidebarOpen(false);
     };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
   }, [sidebarOpen]);
+
+  useBodyScrollLock(!isLoggedIn || (sidebarOpen && isMobileViewport));
   const [toast, setToast] = useState(null);
   const [memberForm, setMemberForm] = useState(() =>
     emptyMember(prodiList[0] || ""),
@@ -1356,17 +1366,6 @@ export default function Admin({
     notify("Informasi website berhasil diperbarui.");
   };
 
-  // Kunci scroll halaman selama layar login admin aktif agar konten di
-  // belakangnya (termasuk footer) tidak bisa ikut tergeser di HP/desktop.
-  useEffect(() => {
-    if (isLoggedIn) return undefined;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow || "unset";
-    };
-  }, [isLoggedIn]);
-
   if (!isLoggedIn) {
     return (
       <section className="fixed inset-0 z-40 flex h-[100dvh] w-screen items-center justify-center overflow-hidden bg-[var(--bg)] p-4">
@@ -1470,14 +1469,14 @@ export default function Admin({
         {sidebarOpen && (
           <button
             type="button"
-            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-40 touch-none overscroll-none bg-black/60 backdrop-blur-sm lg:hidden"
             onClick={() => setSidebarOpen(false)}
             aria-label="Tutup menu"
           />
         )}
         {/* Mobile Drawer Sidebar (khusus layar < lg) */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex h-[100dvh] max-h-screen w-72 shrink-0 flex-col justify-between overflow-y-auto overscroll-contain border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 flex h-[100dvh] max-h-screen w-72 shrink-0 flex-col justify-between overflow-y-auto overscroll-contain touch-pan-y border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:hidden ${
             sidebarOpen
               ? "translate-x-0 opacity-100"
               : "-translate-x-full opacity-0 pointer-events-none"

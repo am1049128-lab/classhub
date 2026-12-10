@@ -14,6 +14,7 @@ import AnimatedCounter from '../components/AnimatedCounter';
 import ResponsiveModal from '../components/ResponsiveModal';
 import { getPengumumanList, getGaleriList } from '../lib/supabase';
 import { isTugasAktif } from '../utils/tugasStatus';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 const ANNOUNCEMENT_PAGE_SIZE = 3;
 
@@ -339,15 +340,10 @@ export default function Beranda({
     return () => window.removeEventListener('keydown', handleEscape);
   }, [showPengumumanModal]);
 
-  useEffect(() => {
-    if (!selectedPhoto) {
-      document.body.style.overflow = '';
-      document.body.style.touchAction = '';
-      return undefined;
-    }
+  useBodyScrollLock(Boolean(selectedPhoto));
 
-    document.body.style.overflow = 'hidden';
-    document.body.style.touchAction = 'none';
+  useEffect(() => {
+    if (!selectedPhoto) return undefined;
 
     const handleEscape = (event) => {
       if (event.key === 'Escape') setSelectedPhoto(null);
@@ -355,8 +351,6 @@ export default function Beranda({
     window.addEventListener('keydown', handleEscape);
 
     return () => {
-      document.body.style.overflow = '';
-      document.body.style.touchAction = '';
       window.removeEventListener('keydown', handleEscape);
     };
   }, [selectedPhoto]);
@@ -1041,21 +1035,25 @@ export default function Beranda({
       {/* Lightbox Preview Foto Galeri */}
       {selectedPhoto && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
-          onClick={() => setSelectedPhoto(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center overscroll-none p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Pratinjau Foto Galeri"
         >
           <div
-            className="animate-modal-enter relative flex max-h-[90vh] max-w-4xl flex-col items-center gap-4"
+            className="absolute inset-0 touch-none overscroll-none bg-black/90 backdrop-blur-md"
+            onClick={() => setSelectedPhoto(null)}
+            aria-hidden="true"
+          />
+          <div
+            className="relative z-10 animate-modal-enter flex max-h-[90dvh] max-w-4xl flex-col items-center gap-4 overflow-y-auto overscroll-contain touch-pan-y"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setSelectedPhoto(null)}
               aria-label="Tutup pratinjau foto"
-              className="absolute -top-2 -right-2 sm:top-3 sm:right-3 z-10 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-md transition-colors hover:bg-white/20"
+              className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-10 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-md transition-colors hover:bg-white/20"
             >
               ✕
             </button>

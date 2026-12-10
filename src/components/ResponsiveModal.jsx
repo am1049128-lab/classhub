@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 export default function ResponsiveModal({
   isOpen,
@@ -18,13 +19,10 @@ export default function ResponsiveModal({
     onClose?.();
   };
 
-  useEffect(() => {
-    if (!isOpen) {
-      document.body.style.overflow = '';
-      return undefined;
-    }
+  useBodyScrollLock(isOpen);
 
-    document.body.style.overflow = 'hidden';
+  useEffect(() => {
+    if (!isOpen) return undefined;
 
     const handleEscape = (event) => {
       if (event.key === 'Escape') {
@@ -36,7 +34,6 @@ export default function ResponsiveModal({
     window.addEventListener('keydown', handleEscape);
 
     return () => {
-      document.body.style.overflow = '';
       window.removeEventListener('keydown', handleEscape);
     };
   }, [isOpen, onClose]);
@@ -71,14 +68,18 @@ export default function ResponsiveModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end md:items-center justify-center p-0 md:p-4 transition-opacity duration-300"
-      onClick={handleClose}
+      className="fixed inset-0 z-50 flex items-end justify-center overscroll-none p-0 transition-opacity duration-300 md:items-center md:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title || 'Dialog'}
     >
       <div
-        className={`animate-modal-enter w-full rounded-t-3xl rounded-b-none max-h-[90vh] md:rounded-2xl ${maxWidth} md:max-h-[85vh] bg-white dark:bg-zinc-950 border-t md:border border-zinc-200 dark:border-white/15 text-[var(--text)] shadow-2xl flex flex-col overflow-hidden transition-transform duration-200`}
+        className="absolute inset-0 touch-none overscroll-none bg-black/75 backdrop-blur-sm"
+        onClick={handleClose}
+        aria-hidden="true"
+      />
+      <div
+        className={`relative z-10 animate-modal-enter flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl rounded-b-none border-t border-zinc-200 bg-white text-[var(--text)] shadow-2xl transition-transform duration-200 dark:border-white/15 dark:bg-zinc-950 md:max-h-[85dvh] md:rounded-2xl md:border ${maxWidth}`}
         style={{
           transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
         }}
@@ -126,7 +127,7 @@ export default function ResponsiveModal({
         )}
 
         {/* Konten Scrollable */}
-        <div className="overflow-y-auto overscroll-contain p-5 sm:p-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-5 sm:p-6">
           {children}
         </div>
       </div>

@@ -26,6 +26,7 @@ function PageFallback() {
   );
 }
 import { ThemeProvider } from "./context/ThemeContext";
+import { ToastProvider, useToast } from "./context/ToastContext";
 import { initialProdi, classInfo as defaultClassInfo } from "./data/dummy";
 import {
   getAdminSession,
@@ -39,6 +40,7 @@ import {
 } from "./lib/supabase";
 
 function AppContent() {
+  const toast = useToast();
   const [activePage, setActivePage] = useState("beranda");
   const [selectedProdi, setSelectedProdi] = useState("Semua");
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
@@ -86,6 +88,7 @@ function AppContent() {
     await signOutAdmin();
     setIsAdminLoggedIn(false);
     setActivePage("beranda");
+    toast.info("Berhasil keluar", "Sesi administrator telah diakhiri.");
   };
 
   const [prodiList, setProdiList] = useState(() => {
@@ -318,7 +321,9 @@ function AppContent() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AppContent />
+      <ToastProvider>
+        <AppContent />
+      </ToastProvider>
     </ThemeProvider>
   );
 }

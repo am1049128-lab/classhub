@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useToast } from "../context/ToastContext";
 import {
   getMenfestList,
   addMenfest,
@@ -24,6 +25,7 @@ const getColorOption = (color) =>
   COLOR_OPTIONS.find((option) => option.id === color) || COLOR_OPTIONS[0];
 
 export default function Menfest({ onMenfestChange }) {
+  const toast = useToast();
   const [menfestList, setMenfestList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isSupabase, setIsSupabase] = useState(false);
@@ -100,8 +102,9 @@ export default function Menfest({ onMenfestChange }) {
       setIsAnon(true);
       setSubmitSuccess(true);
       setTimeout(() => setSubmitSuccess(false), 3000);
+      toast.success("Menfest terkirim!", "Pesanmu sudah tampil di dinding Menfest.");
     } catch (err) {
-      alert("Gagal mengirim Menfest: " + err.message);
+      toast.error("Gagal mengirim Menfest", err.message);
     } finally {
       setSubmitting(false);
     }
@@ -167,8 +170,9 @@ export default function Menfest({ onMenfestChange }) {
         return next;
       });
       setReplyingTo(null);
+      toast.success("Balasan terkirim!", "Balasanmu berhasil ditambahkan.");
     } catch (error) {
-      alert(`Gagal mengirim balasan: ${error.message}`);
+      toast.error("Gagal mengirim balasan", error.message);
     } finally {
       setReplySubmitting(false);
     }
@@ -190,9 +194,9 @@ export default function Menfest({ onMenfestChange }) {
         textarea.remove();
         if (!copied) throw new Error("Clipboard unavailable");
       }
-      alert("Pesan menfest berhasil disalin ke clipboard!");
+      toast.success("Disalin!", "Pesan menfest berhasil disalin ke clipboard.");
     } catch {
-      alert("Gagal menyalin pesan. Silakan salin secara manual.");
+      toast.error("Gagal menyalin pesan", "Silakan salin teks secara manual.");
     }
   };
 

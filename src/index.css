@@ -329,7 +329,51 @@
     animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
   }
 
+  @keyframes toast-spring-in {
+    0% {
+      opacity: 0;
+      transform: translateY(-24px) scale(0.88);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes toast-progress {
+    from {
+      width: 100%;
+    }
+    to {
+      width: 0%;
+    }
+  }
+
+  @keyframes toast-icon-pop {
+    0% {
+      transform: scale(0.5);
+      opacity: 0;
+    }
+    70% {
+      transform: scale(1.15);
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  .animate-toast-in {
+    animation: toast-spring-in 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+
+  .animate-toast-icon {
+    animation: toast-icon-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .animate-toast-in,
+    .animate-toast-icon,
     .animate-shake,
     .badge-shimmer::after,
     .birthday-spark,

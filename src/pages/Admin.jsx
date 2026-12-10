@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { PanelLeftClose, PanelLeftOpen, Eye, EyeOff, ShieldCheck, ShieldAlert, Terminal } from "lucide-react";
 import AnimatedCounter from "../components/AnimatedCounter";
 import ResponsiveModal from "../components/ResponsiveModal";
+import { useToast } from "../context/ToastContext";
 import { formatBirthdayIndo } from "../utils/birthday";
 import {
   buildExcelFileName,
@@ -219,31 +220,6 @@ const emptyMember = (prodi = "") => ({
   photo: "",
   instagram: "",
 });
-
-function Toast({ toast, onClose }) {
-  if (!toast) return null;
-
-  return (
-    <div
-      className="fixed bottom-5 right-5 z-[70] flex max-w-sm items-start gap-3 rounded-2xl border border-[var(--border)] bg-[#141413] px-4 py-3 text-white shadow-lg"
-      role="status"
-    >
-      <span
-        className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]"
-        aria-hidden="true"
-      />
-      <p className="flex-1 text-xs font-semibold leading-relaxed">{toast.message}</p>
-      <button
-        type="button"
-        onClick={onClose}
-        className="text-zinc-400 transition hover:text-white"
-        aria-label="Tutup notifikasi"
-      >
-        ×
-      </button>
-    </div>
-  );
-}
 
 function Field({ label, children, className = "" }) {
   return (
@@ -752,7 +728,7 @@ export default function Admin({
   }, [sidebarOpen]);
 
   useBodyScrollLock(isLoggedIn && (!isMobileViewport || sidebarOpen));
-  const [toast, setToast] = useState(null);
+  const toast = useToast();
   const [memberForm, setMemberForm] = useState(() =>
     emptyMember(prodiList[0] || ""),
   );
@@ -911,10 +887,20 @@ export default function Admin({
     };
   }, [isLoggedIn]);
 
-  const notify = useCallback((message, type = "success") => {
-    setToast({ message, type });
-    window.setTimeout(() => setToast(null), 3500);
-  }, []);
+  const notify = useCallback(
+    (message, type = "success") => {
+      if (type === "error") {
+        toast.error(message);
+      } else if (type === "info") {
+        toast.info(message);
+      } else if (type === "warning") {
+        toast.warning(message);
+      } else {
+        toast.success(message);
+      }
+    },
+    [toast],
+  );
 
   useEffect(() => {
     if (!isLoggedIn) return;
@@ -1495,7 +1481,6 @@ export default function Admin({
   if (!isLoggedIn) {
     return (
       <section className="min-h-screen w-full flex items-center justify-center bg-[var(--bg)] px-5 py-6 sm:p-6 overflow-y-auto">
-        <Toast toast={toast} onClose={() => setToast(null)} />
         <div className="w-full max-w-[400px] lg:max-w-4xl grid grid-cols-1 lg:grid-cols-2 rounded-2xl lg:rounded-3xl overflow-hidden border border-white/10 bg-zinc-950/90 backdrop-blur-2xl shadow-2xl">
           {/* PANEL KIRI: Sapaan Interaktif & Reaktif Error */}
           <div
@@ -1720,7 +1705,6 @@ export default function Admin({
     <div
       className="min-h-screen lg:fixed lg:inset-0 lg:z-30 lg:overflow-hidden bg-[var(--bg)] text-[var(--text)]"
     >
-      <Toast toast={toast} onClose={() => setToast(null)} />
       <div className="mx-auto flex h-full max-w-[1600px] flex-col lg:flex-row">
         {sidebarOpen && (
           <button

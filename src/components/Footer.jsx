@@ -5,12 +5,15 @@ import { getSiteVisitorCount, getSupabaseClient } from "../lib/supabase";
 export default function Footer({
   setActivePage,
   visitorCount: propVisitorCount,
+  visitorLoaded: propVisitorLoaded,
   onVisitorCountChange,
 }) {
   const [localVisitorCount, setLocalVisitorCount] = useState(null);
-  const [visitorLoaded, setVisitorLoaded] = useState(false);
+  const [localVisitorLoaded, setLocalVisitorLoaded] = useState(false);
   const visitorCount =
     typeof propVisitorCount === "number" ? propVisitorCount : localVisitorCount;
+  const visitorLoaded =
+    typeof propVisitorLoaded === "boolean" ? propVisitorLoaded : localVisitorLoaded;
 
   useEffect(() => {
     let isMounted = true;
@@ -25,13 +28,16 @@ export default function Footer({
       );
     };
 
-    getSiteVisitorCount()
-      .then((count) => {
-        applyVisitorCount(count);
-      })
-      .finally(() => {
-        if (isMounted) setVisitorLoaded(true);
-      });
+    // Jika parent (App) belum menangani fetch kunjungan, ambil langsung dari Footer.
+    if (typeof propVisitorLoaded !== "boolean") {
+      getSiteVisitorCount()
+        .then((count) => {
+          applyVisitorCount(count);
+        })
+        .finally(() => {
+          if (isMounted) setLocalVisitorLoaded(true);
+        });
+    }
 
     const client = getSupabaseClient();
     if (!client) {
@@ -40,27 +46,33 @@ export default function Footer({
       };
     }
 
-    const channel = client
-      .channel("site-stats-realtime")
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "site_stats",
-          filter: "id=eq.main",
-        },
-        (payload) => {
-          applyVisitorCount(payload?.new?.total_visits);
-        }
-      )
-      .subscribe();
+    // Tunda subscription Realtime agar tidak bersaing dengan main-thread saat initial paint.
+    let channel = null;
+    const subscribeTimer = window.setTimeout(() => {
+      if (!isMounted) return;
+      channel = client
+        .channel("site-stats-realtime")
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "site_stats",
+            filter: "id=eq.main",
+          },
+          (payload) => {
+            applyVisitorCount(payload?.new?.total_visits);
+          },
+        )
+        .subscribe();
+    }, 1500);
 
     return () => {
       isMounted = false;
-      client.removeChannel(channel);
+      window.clearTimeout(subscribeTimer);
+      if (channel) client.removeChannel(channel);
     };
-  }, [onVisitorCountChange]);
+  }, [onVisitorCountChange, propVisitorLoaded]);
   const quickLinks = [
     { id: "beranda", label: "Beranda" },
     { id: "prodi", label: "Prodi & Anggota" },

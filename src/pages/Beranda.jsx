@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { classInfo as defaultClassInfo, galeri as defaultGaleri, defaultStruktur, initialProdi } from '../data/dummy';
 import { safeGet, safeSet } from '../utils/storage';
@@ -10,12 +10,13 @@ import {
   formatBirthdayIndo,
 } from '../utils/birthday';
 import JadwalHariIniLive from '../components/JadwalHariIniLive';
-import TentangPengembang from '../components/TentangPengembang';
 import AnimatedCounter from '../components/AnimatedCounter';
 import ResponsiveModal from '../components/ResponsiveModal';
 import { getPengumumanList, getGaleriList } from '../lib/supabase';
 import { isTugasAktif } from '../utils/tugasStatus';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+
+const TentangPengembang = lazy(() => import('../components/TentangPengembang'));
 
 const ANNOUNCEMENT_PAGE_SIZE = 3;
 
@@ -1029,6 +1030,8 @@ export default function Beranda({
                   <img
                     src={g.url}
                     alt={g.caption}
+                    width={600}
+                    height={450}
                     className="w-full h-auto object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                     loading="lazy"
                     decoding="async"
@@ -1054,7 +1057,9 @@ export default function Beranda({
       </section>
 
       {/* SECTION 08: TENTANG CLASSHUB FTIA & TIM PENGEMBANG */}
-      <TentangPengembang />
+      <Suspense fallback={null}>
+        <TentangPengembang />
+      </Suspense>
 
       {/* Lightbox Preview Foto Galeri */}
       {selectedPhoto && typeof document !== 'undefined' && createPortal(

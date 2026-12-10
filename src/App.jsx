@@ -43,19 +43,22 @@ function AppContent() {
   const [selectedProdi, setSelectedProdi] = useState("Semua");
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [visitorCount, setVisitorCount] = useState(null);
+  const [visitorLoaded, setVisitorLoaded] = useState(false);
   const hasRecordedVisit = useRef(false);
 
   // Catat kunjungan situs sekali per page load / refresh
   useEffect(() => {
     if (hasRecordedVisit.current) return;
     hasRecordedVisit.current = true;
-    recordSiteVisit().then((count) => {
-      if (typeof count === "number") {
-        setVisitorCount((prev) =>
-          typeof prev === "number" ? Math.max(prev, count) : count,
-        );
-      }
-    });
+    recordSiteVisit()
+      .then((count) => {
+        if (typeof count === "number") {
+          setVisitorCount((prev) =>
+            typeof prev === "number" ? Math.max(prev, count) : count,
+          );
+        }
+      })
+      .finally(() => setVisitorLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -266,7 +269,7 @@ function AppContent() {
       className="min-h-screen w-full overflow-x-clip flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]"
     >
       <div
-        className="fixed inset-0 pointer-events-none z-[45] bg-noise opacity-[0.035] dark:opacity-[0.045] mix-blend-screen"
+        className="fixed inset-0 pointer-events-none hidden sm:block z-[45] bg-noise opacity-[0.035] dark:opacity-[0.045] mix-blend-screen"
         aria-hidden="true"
       />
       {isPublicPage && (
@@ -304,6 +307,7 @@ function AppContent() {
         <Footer
           setActivePage={setActivePage}
           visitorCount={visitorCount}
+          visitorLoaded={visitorLoaded}
           onVisitorCountChange={setVisitorCount}
         />
       )}

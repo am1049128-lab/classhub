@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useTheme } from '../context/ThemeContext';
 import { jadwalPelajaran as dummyJadwal } from '../data/dummy';
 import { safeGet } from '../utils/storage';
 
@@ -328,8 +327,10 @@ function ClassRow({ item, isNext }) {
           <div className="mt-3">
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--border)]">
               <div
-                className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-1000 ease-linear"
-                style={{ width: `${item.progress}%` }}
+                className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-1000 ease-linear"
+                style={{
+                  transform: `scaleX(${Math.max(0, Math.min(1, item.progress / 100))})`,
+                }}
               />
             </div>
             <div className="font-mono-tech mt-1.5 flex items-center justify-between text-[10px] font-semibold text-[var(--accent)]">
@@ -345,21 +346,46 @@ function ClassRow({ item, isNext }) {
   );
 }
 
+function WibClock() {
+  const [clock, setClock] = useState(() => getWibNow(new Date()).clock);
+
+  useEffect(() => {
+    const sync = () => setClock(getWibNow(new Date()).clock);
+    const timer = setInterval(sync, 1000);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
+  return (
+    <p
+      className="font-mono-tech text-3xl font-bold tabular-nums tracking-tight text-[var(--text)] sm:text-4xl"
+      aria-live="off"
+    >
+      {clock}
+    </p>
+  );
+}
+
 export default function JadwalHariIniLive({
   jadwalList = [],
   selectedProdi = 'Semua',
   setSelectedProdi,
   setActivePage,
 }) {
-  const { isDark } = useTheme();
   const [now, setNow] = useState(() => new Date());
   // `null` = belum ada event sinkron; objek = hasil pembacaan storage terakhir.
   // Data kosong tetap dihormati agar penghapusan jadwal oleh admin tercermin.
   const [storageSnapshot, setStorageSnapshot] = useState(null);
 
-  // Jam berjalan realtime — satu interval per komponen, dibersihkan saat unmount.
+  // Perbarui status kelas tiap 30 detik (jam detik dirender terpisah di WibClock).
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000);
+    const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -475,12 +501,7 @@ export default function JadwalHariIniLive({
           </div>
 
           <div className="shrink-0 text-left sm:text-right">
-            <p
-              className="font-mono-tech text-3xl font-bold tabular-nums tracking-tight text-[var(--text)] sm:text-4xl"
-              aria-live="off"
-            >
-              {wib.clock}
-            </p>
+            <WibClock />
             <p className="font-mono-tech mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-[var(--muted)]">
               Waktu Indonesia Barat
             </p>

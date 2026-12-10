@@ -66,9 +66,12 @@ function DeveloperAvatar({ dev }) {
         <img
           src={dev.avatarSrc}
           alt={dev.name}
+          width={96}
+          height={96}
           onError={() => setImgError(true)}
           className="w-full h-full object-cover rounded-full"
           loading="lazy"
+          decoding="async"
         />
       ) : (
         <span className="font-mono-tech flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-700/80 via-zinc-900 to-black text-xl sm:text-2xl font-bold tracking-wider text-white">

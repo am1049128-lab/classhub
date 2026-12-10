@@ -11,6 +11,7 @@ import {
 import JadwalHariIniLive from '../components/JadwalHariIniLive';
 import TentangPengembang from '../components/TentangPengembang';
 import AnimatedCounter from '../components/AnimatedCounter';
+import ResponsiveModal from '../components/ResponsiveModal';
 import { getPengumumanList, getGaleriList } from '../lib/supabase';
 import { isTugasAktif } from '../utils/tugasStatus';
 
@@ -321,6 +322,7 @@ export default function Beranda({
   const [struktur, setStruktur] = useState(defaultStruktur);
   const [showPengumumanModal, setShowPengumumanModal] = useState(false);
   const [selectedStudentDetail, setSelectedStudentDetail] = useState(null);
+  const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [pengumumanList, setPengumumanList] = useState([]);
 
   const sevenDaysAgo = new Date();
@@ -336,6 +338,28 @@ export default function Beranda({
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
   }, [showPengumumanModal]);
+
+  useEffect(() => {
+    if (!selectedPhoto) {
+      document.body.style.overflow = '';
+      document.body.style.touchAction = '';
+      return undefined;
+    }
+
+    document.body.style.overflow = 'hidden';
+    document.body.style.touchAction = 'none';
+
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') setSelectedPhoto(null);
+    };
+    window.addEventListener('keydown', handleEscape);
+
+    return () => {
+      document.body.style.overflow = '';
+      document.body.style.touchAction = '';
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [selectedPhoto]);
 
   useEffect(() => {
     let isMounted = true;
@@ -963,25 +987,47 @@ export default function Beranda({
           </a>
         </div>
 
-        {/* Grid Dokumentasi Foto */}
+        {/* Grid Dokumentasi Foto (Masonry Layout) */}
         <div className="editorial-card p-5 sm:p-6 space-y-4">
-          <h3 className="text-base font-bold text-[var(--text)]">📸 Dokumentasi Kegiatan Terkini</h3>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-            {galeri.slice(0, 6).map((g) => (
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-[var(--text)]">📸 Dokumentasi Kegiatan Terkini</h3>
+            <span className="font-mono-tech text-[11px] text-[var(--muted)]">Klik foto untuk perbesar</span>
+          </div>
+          <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 [column-fill:_balance]">
+            {galeri.slice(0, 8).map((g) => (
               <div
                 key={g.id}
-                className="group relative aspect-video overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+                role="button"
+                tabIndex={0}
+                onClick={() => setSelectedPhoto(g)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedPhoto(g);
+                  }
+                }}
+                aria-label={`Lihat foto ${g.caption || 'dokumentasi'}`}
+                className="break-inside-avoid mb-4 group relative overflow-hidden rounded-2xl bg-zinc-900 border border-white/10 shadow-lg cursor-pointer transition-all duration-300 hover:shadow-orange-500/10 hover:border-white/20"
               >
                 <img
                   src={g.url}
                   alt={g.caption}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  className="w-full h-auto object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                   loading="lazy"
                   decoding="async"
                 />
-                <div className="absolute inset-x-0 bottom-0 border-t border-[var(--border)] bg-[var(--card)]/95 p-2.5 opacity-0 transition-opacity group-hover:opacity-100">
-                  <p className="truncate text-xs font-bold text-[var(--text)]">{g.caption}</p>
-                  {g.date && <p className="font-mono-tech text-[10px] text-[var(--muted)]">{g.date}</p>}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
+                  <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full w-fit mb-1">
+                    {g.category || 'Dokumentasi'}
+                  </span>
+                  <p className="text-sm font-bold leading-snug text-white line-clamp-2">
+                    {g.caption}
+                  </p>
+                  {g.date && (
+                    <p className="font-mono-tech mt-1 text-[10px] text-zinc-300">
+                      {g.date}
+                    </p>
+                  )}
                 </div>
               </div>
             ))}
@@ -992,26 +1038,61 @@ export default function Beranda({
       {/* SECTION 08: TENTANG CLASSHUB FTIA & TIM PENGEMBANG */}
       <TentangPengembang />
 
-      {/* Modal Detail Mahasiswa */}
-      {selectedStudentDetail && (
+      {/* Lightbox Preview Foto Galeri */}
+      {selectedPhoto && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedStudentDetail(null)}
+          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setSelectedPhoto(null)}
           role="dialog"
           aria-modal="true"
+          aria-label="Pratinjau Foto Galeri"
         >
           <div
-            className="animate-modal-enter editorial-card relative w-full max-w-sm max-h-[90vh] overflow-y-auto overscroll-contain space-y-4 p-6 text-center"
+            className="animate-modal-enter relative flex max-h-[90vh] max-w-4xl flex-col items-center gap-4"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
-              onClick={() => setSelectedStudentDetail(null)}
-              className="absolute right-4 top-4 rounded-full p-2 text-[var(--muted)] hover:bg-[var(--surface)] hover:text-[var(--text)]"
+              onClick={() => setSelectedPhoto(null)}
+              aria-label="Tutup pratinjau foto"
+              className="absolute -top-2 -right-2 sm:top-3 sm:right-3 z-10 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/70 text-white backdrop-blur-md transition-colors hover:bg-white/20"
             >
               ✕
             </button>
 
+            <img
+              src={selectedPhoto.url}
+              alt={selectedPhoto.caption || 'Dokumentasi Kelas'}
+              className="max-h-[75vh] w-auto max-w-full rounded-2xl border border-white/10 object-contain shadow-2xl"
+            />
+
+            <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-zinc-900/80 px-5 py-3.5 text-center backdrop-blur-md">
+              <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
+                <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
+                  {selectedPhoto.category || 'Dokumentasi'}
+                </span>
+                {selectedPhoto.date && (
+                  <span className="font-mono-tech text-[11px] text-zinc-400">
+                    {selectedPhoto.date}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm font-bold text-white sm:text-base">
+                {selectedPhoto.caption}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detail Mahasiswa (Bottom Sheet di Mobile, Modal di Desktop) */}
+      <ResponsiveModal
+        isOpen={Boolean(selectedStudentDetail)}
+        onClose={() => setSelectedStudentDetail(null)}
+        maxWidth="max-w-sm"
+      >
+        {selectedStudentDetail && (
+          <div className="space-y-4 text-center">
             <div className="mx-auto h-24 w-24 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
               <img
                 src={selectedStudentDetail.photo}
@@ -1054,8 +1135,8 @@ export default function Beranda({
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ResponsiveModal>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTheme } from '../context/ThemeContext';
 import { defaultStruktur, initialProdi } from '../data/dummy';
 import { safeGet, safeSet } from '../utils/storage';
+import ResponsiveModal from '../components/ResponsiveModal';
 import {
   isBirthdayToday,
   formatBirthdayIndo,
@@ -143,22 +144,6 @@ export default function Anggota({
   const [search, setSearch] = useState('');
   const [selectedAnggota, setSelectedAnggota] = useState(null);
   const [struktur, setStruktur] = useState(defaultStruktur);
-
-  // Kunci scroll body saat modal detail mahasiswa terbuka
-  useEffect(() => {
-    if (selectedAnggota) {
-      document.body.style.overflow = 'hidden';
-      document.body.style.touchAction = 'none';
-    } else {
-      document.body.style.overflow = '';
-      document.body.style.touchAction = '';
-    }
-
-    return () => {
-      document.body.style.overflow = '';
-      document.body.style.touchAction = '';
-    };
-  }, [selectedAnggota]);
 
   useEffect(() => {
     const loadStruktur = () => {
@@ -415,94 +400,83 @@ export default function Anggota({
         </div>
       </section>
 
-      {/* Modal Detail Anggota */}
-      {selectedAnggota && (() => {
-        const selectedIsBirthday = isBirthdayToday(selectedAnggota.birthday);
-        return (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedAnggota(null)}
-        >
-          <div
-            className={`animate-modal-enter editorial-card relative w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain p-6 sm:p-8 text-center ${
-              selectedIsBirthday ? 'border-[var(--accent)]' : ''
-            }`}
-            onClick={event => event.stopPropagation()}
-          >
-            {selectedIsBirthday && <ConfettiBurst />}
-            <button
-              onClick={() => setSelectedAnggota(null)}
-              aria-label="Tutup detail anggota"
-              className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-full bg-[var(--surface)] text-[var(--muted)] transition-colors hover:text-[var(--text)]"
-            >
-              ✕
-            </button>
+      {/* Modal Detail Anggota (Bottom Sheet di Mobile, Modal di Desktop) */}
+      <ResponsiveModal
+        isOpen={Boolean(selectedAnggota)}
+        onClose={() => setSelectedAnggota(null)}
+        maxWidth="max-w-md"
+      >
+        {selectedAnggota && (() => {
+          const selectedIsBirthday = isBirthdayToday(selectedAnggota.birthday);
+          return (
+            <div className="relative text-center">
+              {selectedIsBirthday && <ConfettiBurst />}
 
-            {selectedIsBirthday && (
-              <div className="relative z-[1] mb-4 rounded-xl border border-[var(--accent)] bg-[var(--surface)] px-3 py-2.5">
-                <p className="text-sm font-extrabold text-[var(--accent)]">🎉 Selamat Ulang Tahun, {selectedAnggota.name}! 🎂</p>
-                <p className="font-mono-tech mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Semoga sehat &amp; sukses selalu</p>
-              </div>
-            )}
-
-            <div className="relative z-[1]">
-              <div className={`mx-auto h-28 w-28 sm:h-32 sm:w-32 overflow-hidden rounded-2xl border bg-[var(--surface)] ${selectedIsBirthday ? 'border-[var(--accent)]' : 'border-[var(--border)]'}`}>
-                <img
-                  src={selectedAnggota.photo}
-                  alt={selectedAnggota.name}
-                  width={128}
-                  height={128}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-
-              <h3 className="mt-4 text-lg font-extrabold text-[var(--text)] sm:text-xl">
-                {selectedAnggota.name}
-              </h3>
-              <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">
-                {selectedAnggota.nickname
-                  ? `"${selectedAnggota.nickname.replace(/&quot;/g, '').trim()}"`
-                  : selectedAnggota.name}
-              </p>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {selectedAnggota.prodi && (
-                  <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--text)]">
-                    🎓 {selectedAnggota.prodi}
-                  </span>
-                )}
-                {selectedAnggota.nim && selectedAnggota.nim !== '-' && (
-                  <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--text)]">
-                    🎫 NIM: {selectedAnggota.nim}
-                  </span>
-                )}
-                {selectedAnggota.birthday && (
-                  <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--accent)]">
-                    🎂 {formatTanggalIndo(selectedAnggota.birthday)}
-                  </span>
-                )}
-                {selectedAnggota.instagram && (
-                  <a
-                    href={`https://instagram.com/${selectedAnggota.instagram.replace(/^@/, '')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-mono-tech inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
-                  >
-                    ◎ @{selectedAnggota.instagram.replace(/^@/, '')}
-                  </a>
-                )}
-              </div>
-
-              {selectedAnggota.quote && (
-                <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs italic leading-relaxed text-[var(--text)] sm:text-sm">
-                  &ldquo;{selectedAnggota.quote}&rdquo;
+              {selectedIsBirthday && (
+                <div className="relative z-[1] mb-4 rounded-xl border border-[var(--accent)] bg-[var(--surface)] px-3 py-2.5">
+                  <p className="text-sm font-extrabold text-[var(--accent)]">🎉 Selamat Ulang Tahun, {selectedAnggota.name}! 🎂</p>
+                  <p className="font-mono-tech mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Semoga sehat &amp; sukses selalu</p>
                 </div>
               )}
+
+              <div className="relative z-[1]">
+                <div className={`mx-auto h-28 w-28 sm:h-32 sm:w-32 overflow-hidden rounded-2xl border bg-[var(--surface)] ${selectedIsBirthday ? 'border-[var(--accent)]' : 'border-[var(--border)]'}`}>
+                  <img
+                    src={selectedAnggota.photo}
+                    alt={selectedAnggota.name}
+                    width={128}
+                    height={128}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+
+                <h3 className="mt-4 text-lg font-extrabold text-[var(--text)] sm:text-xl">
+                  {selectedAnggota.name}
+                </h3>
+                <p className="mt-1 text-xs text-[var(--muted)] sm:text-sm">
+                  {selectedAnggota.nickname
+                    ? `"${selectedAnggota.nickname.replace(/&quot;/g, '').trim()}"`
+                    : selectedAnggota.name}
+                </p>
+
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  {selectedAnggota.prodi && (
+                    <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--text)]">
+                      🎓 {selectedAnggota.prodi}
+                    </span>
+                  )}
+                  {selectedAnggota.nim && selectedAnggota.nim !== '-' && (
+                    <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--text)]">
+                      🎫 NIM: {selectedAnggota.nim}
+                    </span>
+                  )}
+                  {selectedAnggota.birthday && (
+                    <span className="font-mono-tech inline-flex rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs text-[var(--accent)]">
+                      🎂 {formatTanggalIndo(selectedAnggota.birthday)}
+                    </span>
+                  )}
+                  {selectedAnggota.instagram && (
+                    <a
+                      href={`https://instagram.com/${selectedAnggota.instagram.replace(/^@/, '')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono-tech inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
+                    >
+                      ◎ @{selectedAnggota.instagram.replace(/^@/, '')}
+                    </a>
+                  )}
+                </div>
+
+                {selectedAnggota.quote && (
+                  <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs italic leading-relaxed text-[var(--text)] sm:text-sm">
+                    &ldquo;{selectedAnggota.quote}&rdquo;
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-        );
-      })()}
+          );
+        })()}
+      </ResponsiveModal>
     </div>
   );
 }

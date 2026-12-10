@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import AnimatedCounter from "../components/AnimatedCounter";
+import ResponsiveModal from "../components/ResponsiveModal";
 import { formatBirthdayIndo } from "../utils/birthday";
 import {
   buildExcelFileName,
@@ -668,6 +670,21 @@ export default function Admin({
   const [loginLoading, setLoginLoading] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("admin_sidebar_collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("admin_sidebar_collapsed", String(isCollapsed));
+    } catch {
+      // Abaikan jika storage tidak tersedia
+    }
+  }, [isCollapsed]);
 
   // Kunci scroll body saat drawer menu mobile admin terbuka
   useEffect(() => {
@@ -1458,11 +1475,12 @@ export default function Admin({
             aria-label="Tutup menu"
           />
         )}
+        {/* Mobile Drawer Sidebar (khusus layar < lg) */}
         <aside
-          className={`fixed inset-y-0 left-0 z-50 flex h-[100dvh] max-h-screen w-72 shrink-0 flex-col justify-between overflow-y-auto overscroll-contain border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:sticky lg:top-0 lg:z-30 lg:h-screen ${
+          className={`fixed inset-y-0 left-0 z-50 flex h-[100dvh] max-h-screen w-72 shrink-0 flex-col justify-between overflow-y-auto overscroll-contain border-r border-[var(--border)] bg-[var(--card)] px-4 py-5 transition-all duration-300 ease-in-out lg:hidden ${
             sidebarOpen
               ? "translate-x-0 opacity-100"
-              : "-translate-x-full opacity-0 pointer-events-none lg:w-0 lg:overflow-hidden lg:p-0 lg:border-none"
+              : "-translate-x-full opacity-0 pointer-events-none"
           }`}
         >
           <div className={`${sidebarOpen ? "opacity-100" : "opacity-0"} transition-opacity duration-200`}>
@@ -1572,6 +1590,238 @@ export default function Admin({
           </div>
         </aside>
 
+        {/* Desktop Collapsible Sidebar (khusus layar lg ke atas) */}
+        <aside
+          className={`hidden lg:flex sticky top-0 z-30 h-screen shrink-0 flex-col justify-between border-r border-[var(--border)] bg-[var(--card)] py-5 transition-all duration-300 ease-in-out ${
+            isCollapsed
+              ? "w-20 px-2.5 overflow-visible"
+              : "w-64 px-4 overflow-y-auto"
+          }`}
+        >
+          <div>
+            {/* Header Desktop Sidebar + Toggle Button */}
+            <div
+              className={`flex items-center pb-6 ${
+                isCollapsed ? "flex-col gap-3 px-0" : "justify-between px-2"
+              }`}
+            >
+              <div className={`flex min-w-0 items-center ${isCollapsed ? "justify-center" : "gap-2.5"}`}>
+                <div className="h-9 w-9 aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/10">
+                  <img
+                    src="/logo-ftia.webp"
+                    alt="Logo FTIA"
+                    className="h-full w-full aspect-square rounded-full object-cover"
+                    width={36}
+                    height={36}
+                  />
+                </div>
+                {!isCollapsed && (
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold leading-tight tracking-tight text-[var(--text)]">
+                      CLASSHUB<span className="text-[var(--accent)]">.</span>{" "}
+                      <span className="font-mono-tech text-xs font-semibold text-[var(--muted)]">/ Admin</span>
+                    </p>
+                    <p className="font-mono-tech mt-0.5 text-[10px] font-bold uppercase leading-tight tracking-[0.16em] text-[var(--muted)]">
+                      FTIA WORKSPACE
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsCollapsed((prev) => !prev)}
+                className="group relative grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] transition-colors hover:border-[var(--muted)] hover:text-[var(--text)]"
+                title={isCollapsed ? "Perluas Sidebar" : "Ciutkan Sidebar"}
+                aria-label={isCollapsed ? "Perluas Sidebar" : "Ciutkan Sidebar"}
+              >
+                {isCollapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+                {isCollapsed && (
+                  <div className="
+                    absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
+                    px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
+                    backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
+                    text-xs font-medium text-white
+                    opacity-0 scale-90 -translate-x-2
+                    group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
+                    transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                  ">
+                    Perluas Sidebar
+                    <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
+                  </div>
+                )}
+              </button>
+            </div>
+
+            {/* Menu Navigasi Desktop */}
+            <div className={`space-y-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] ${isCollapsed ? "p-1.5" : "p-2"}`}>
+              {!isCollapsed && (
+                <p className="font-mono-tech px-3 pb-1.5 pt-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--muted)]">
+                  Workspace Menu
+                </p>
+              )}
+              <nav className="space-y-1">
+                {sections.map((section) => {
+                  const isActive = activeSection === section.id;
+                  return (
+                    <button
+                      key={section.id}
+                      type="button"
+                      onClick={() => navigate(section.id)}
+                      className={`group relative flex w-full items-center rounded-xl text-xs font-semibold transition-colors sm:text-sm ${
+                        isCollapsed ? "justify-center px-2 py-2.5" : "justify-between px-3 py-2.5 text-left"
+                      } ${
+                        isActive
+                          ? "bg-[var(--btn-bg)] font-bold text-[var(--btn-text)]"
+                          : "text-[var(--muted)] hover:bg-[var(--card)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      <div className={`flex min-w-0 items-center ${isCollapsed ? "justify-center" : "gap-2.5"}`}>
+                        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg text-sm ${isActive ? "opacity-90" : "bg-[var(--card)]"}`}>
+                          {renderStructureIcon(section.icon)}
+                        </span>
+                        {!isCollapsed && <span className="truncate">{section.label}</span>}
+                      </div>
+
+                      {!isCollapsed && (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {section.id === "menfest" && menfestList.length > 0 && (
+                            <span className="font-mono-tech rounded-full bg-[var(--accent)] px-2 py-0.2 text-[10px] font-bold text-white">
+                              {menfestList.length}
+                            </span>
+                          )}
+                          <span className="text-xs opacity-60">›</span>
+                        </div>
+                      )}
+
+                      {isCollapsed && section.id === "menfest" && menfestList.length > 0 && (
+                        <span className="font-mono-tech absolute top-1.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white shadow">
+                          {menfestList.length}
+                        </span>
+                      )}
+
+                      {isCollapsed && (
+                        <div className="
+                          absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
+                          px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
+                          backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
+                          text-xs font-medium text-white
+                          opacity-0 scale-90 -translate-x-2
+                          group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
+                          transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                        ">
+                          {section.label}
+                          <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          </div>
+
+          {/* Footer Desktop Sidebar */}
+          {isCollapsed ? (
+            <div className="mt-4 flex shrink-0 flex-col items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2">
+              <div
+                className="group relative grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)]"
+                aria-label="Sesi Supabase Aktif"
+              >
+                <span className="h-2.5 w-2.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                <div className="
+                  absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
+                  px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
+                  backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
+                  text-xs font-medium text-white
+                  opacity-0 scale-90 -translate-x-2
+                  group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
+                  transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                ">
+                  Sesi Supabase Aktif
+                  <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
+                </div>
+              </div>
+
+              {onBackToHome && (
+                <button
+                  type="button"
+                  onClick={onBackToHome}
+                  aria-label="Ke Beranda"
+                  className="group relative grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-xs font-bold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
+                >
+                  <span aria-hidden="true">←</span>
+                  <div className="
+                    absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
+                    px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
+                    backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
+                    text-xs font-medium text-white
+                    opacity-0 scale-90 -translate-x-2
+                    group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
+                    transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                  ">
+                    Ke Beranda
+                    <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
+                  </div>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Keluar dari portal"
+                className="group relative grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] bg-[var(--card)] text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
+              >
+                <LogoutIcon />
+                <div className="
+                  absolute left-full ml-3.5 top-1/2 -translate-y-1/2 z-50
+                  px-3 py-1.5 rounded-xl whitespace-nowrap pointer-events-none
+                  backdrop-blur-xl bg-zinc-900/95 border border-white/15 shadow-2xl
+                  text-xs font-medium text-white
+                  opacity-0 scale-90 -translate-x-2
+                  group-hover:opacity-100 group-hover:scale-100 group-hover:translate-x-0
+                  transition-all duration-200 ease-[cubic-bezier(0.34,1.56,0.64,1)]
+                ">
+                  Keluar dari portal
+                  <span className="absolute -left-1 top-1/2 -translate-y-1/2 w-2 h-2 rotate-45 bg-zinc-900 border-l border-b border-white/15" />
+                </div>
+              </button>
+            </div>
+          ) : (
+            <div className="mt-4 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
+                <p className="text-xs font-bold text-[var(--text)]">Sesi Supabase Aktif</p>
+              </div>
+              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                Akses Administrator Resmi
+              </p>
+              {onBackToHome && (
+                <button
+                  type="button"
+                  onClick={onBackToHome}
+                  className="spring-press mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] py-2 text-xs font-bold text-[var(--text)] transition-colors hover:border-[var(--muted)] hover:bg-[var(--surface)]"
+                >
+                  <span aria-hidden="true">←</span>
+                  <span>Ke Beranda</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onLogout}
+                className="spring-press mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
+              >
+                <LogoutIcon />
+                <span>Keluar dari portal</span>
+              </button>
+            </div>
+          )}
+        </aside>
+
         <main className="min-w-0 flex-1 px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
           <header className="mb-6 flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex w-full items-center justify-between gap-2 lg:order-2 lg:w-auto lg:justify-end">
@@ -1628,19 +1878,6 @@ export default function Admin({
             </div>
 
             <div className="flex min-w-0 items-center gap-3 lg:order-1">
-              {!sidebarOpen && (
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen(true)}
-                  className="editorial-btn-secondary spring-press hidden shrink-0 items-center gap-2 px-3.5 py-2 text-xs lg:flex"
-                  title="Buka Menu Bar"
-                >
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                  <span>Buka Menu</span>
-                </button>
-              )}
               <div className="min-w-0">
                 <p className="font-mono-tech truncate text-[11px] font-semibold text-[var(--muted)] sm:text-xs">
                   FTIA Workspace / {activeLabel}
@@ -3073,29 +3310,16 @@ export default function Admin({
         </main>
       </div>
 
-      {galleryModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-black/60 p-4 backdrop-blur-sm">
-          <div
-            className="editorial-card my-8 w-full max-w-lg p-6 text-[var(--text)]"
-          >
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-black">
-                  {editingGalleryId ? "Edit Foto Galeri" : "Tambah Foto Baru"}
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  Foto akan langsung tampil di Beranda.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setGalleryModalOpen(false)}
-                className="text-xl text-slate-400"
-              >
-                ×
-              </button>
-            </div>
-            <form onSubmit={handleGallerySubmit} className="space-y-4">
+      <ResponsiveModal
+        isOpen={galleryModalOpen}
+        onClose={() => setGalleryModalOpen(false)}
+        title={editingGalleryId ? "Edit Foto Galeri" : "Tambah Foto Baru"}
+        maxWidth="max-w-lg"
+      >
+        <p className="mb-4 text-xs text-slate-500">
+          Foto akan langsung tampil di Beranda.
+        </p>
+        <form onSubmit={handleGallerySubmit} className="space-y-4">
               <Field label="Foto kegiatan *">
                 <div
                   className={`rounded-2xl border p-3 ${isDark ? "border-white/10 bg-black/10" : "border-slate-200 bg-slate-50"}`}
@@ -3191,9 +3415,7 @@ export default function Admin({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ResponsiveModal>
     </div>
   );
 }

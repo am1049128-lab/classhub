@@ -706,23 +706,7 @@ export default function Admin({
   });
   const [activeSection, setActiveSection] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
-  // Kunci scroll body di desktop (Fixed App Shell) atau saat drawer mobile terbuka
-  useEffect(() => {
-    const isDesktop = window.innerWidth >= 1024;
-    if (isDesktop || sidebarOpen) {
-      document.body.style.overflow = "hidden";
-      document.body.style.touchAction = !isDesktop && sidebarOpen ? "none" : "";
-    } else {
-      document.body.style.overflow = "";
-      document.body.style.touchAction = "";
-    }
-
-    return () => {
-      document.body.style.overflow = "";
-      document.body.style.touchAction = "";
-    };
-  }, [sidebarOpen]);
+  const adminScrollRef = useRef(null);
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(max-width: 1023px)").matches
@@ -763,7 +747,7 @@ export default function Admin({
     return () => window.removeEventListener("keydown", handleEscape);
   }, [sidebarOpen]);
 
-  useBodyScrollLock(!isLoggedIn || (sidebarOpen && isMobileViewport));
+  useBodyScrollLock(isLoggedIn && (!isMobileViewport || sidebarOpen));
   const [toast, setToast] = useState(null);
   const [memberForm, setMemberForm] = useState(() =>
     emptyMember(prodiList[0] || ""),
@@ -2057,7 +2041,7 @@ export default function Admin({
           )}
         </aside>
 
-        <main className="min-w-0 flex-1 lg:h-full lg:max-h-full lg:min-h-0 lg:overflow-y-auto overscroll-contain px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
+        <div ref={adminScrollRef} className="min-w-0 flex-1 lg:h-full lg:max-h-full lg:min-h-0 lg:overflow-y-auto overscroll-contain px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8">
           <header className="mb-6 flex flex-col gap-4 border-b border-[var(--border)] pb-5 sm:mb-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex w-full flex-wrap items-center justify-between gap-2 lg:order-2 lg:w-auto lg:justify-end">
               {!sidebarOpen && (
@@ -2228,6 +2212,10 @@ export default function Admin({
                         height={36}
                         loading="lazy"
                         className="h-9 w-9 rounded-xl border border-[var(--border)] bg-[var(--surface)] object-cover"
+                        onError={(event) => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member.name || "user")}`;
+                        }}
                       />
                       <div className="min-w-0">
                         <p className="truncate text-xs font-bold text-[var(--text)]">
@@ -2328,6 +2316,13 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
+                      {memberForm.prodi &&
+                        !prodiList.some(
+                          (prodi) =>
+                            prodi.toLowerCase() === memberForm.prodi.toLowerCase(),
+                        ) && (
+                          <option value={memberForm.prodi}>{memberForm.prodi}</option>
+                        )}
                       {prodiList.map((prodi) => (
                         <option key={prodi} value={prodi}>
                           {prodi}
@@ -2441,6 +2436,10 @@ export default function Admin({
                                 src={member.photo}
                                 alt={member.name}
                                 className="h-9 w-9 shrink-0 rounded-xl object-cover"
+                                onError={(event) => {
+                                  event.currentTarget.onerror = null;
+                                  event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member.name || "user")}`;
+                                }}
                               />
                               <div className="min-w-0">
                                 <p className="whitespace-nowrap font-bold">{member.name}</p>
@@ -2470,7 +2469,14 @@ export default function Admin({
                                   ...emptyMember(member.prodi),
                                   ...member,
                                 });
-                                window.scrollTo({ top: 0, behavior: "smooth" });
+                                if (adminScrollRef.current && window.innerWidth >= 1024) {
+                                  adminScrollRef.current.scrollTo({
+                                    top: 0,
+                                    behavior: "smooth",
+                                  });
+                                } else {
+                                  window.scrollTo({ top: 0, behavior: "smooth" });
+                                }
                               }}
                               className="mr-3 whitespace-nowrap font-bold text-indigo-400"
                             >
@@ -2513,7 +2519,7 @@ export default function Admin({
                 <p
                   className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
                 >
-                  Kelola daftar program studi yang tampil di Class Hub.
+                  Kelola daftar program studi yang tampil di Class Hub (tersimpan lokal di browser ini).
                 </p>
               </div>
               <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -2544,8 +2550,10 @@ export default function Admin({
                       <p className="text-sm font-bold truncate">⌘ {prodi}</p>
                       <p className="mt-1 text-[11px] text-indigo-400 font-medium">
                         {
-                          anggotaList.filter((member) => member.prodi === prodi)
-                            .length
+                          anggotaList.filter(
+                            (member) =>
+                              member.prodi?.toLowerCase() === prodi.toLowerCase(),
+                          ).length
                         }{" "}
                         anggota
                       </p>
@@ -2966,6 +2974,13 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
+                      {memberForm.prodi &&
+                        !prodiList.some(
+                          (prodi) =>
+                            prodi.toLowerCase() === memberForm.prodi.toLowerCase(),
+                        ) && (
+                          <option value={memberForm.prodi}>{memberForm.prodi}</option>
+                        )}
                       {prodiList.map((prodi) => (
                         <option key={prodi} value={prodi}>
                           {prodi}
@@ -2974,7 +2989,7 @@ export default function Admin({
                       <option value="Semua">Semua</option>
                     </select>
                   </Field>
-                  <Field label="Mata pelajaran *">
+                  <Field label="Mata kuliah *">
                     <input
                       required
                       value={tugasForm.mapel}
@@ -3045,7 +3060,7 @@ export default function Admin({
                       </select>
                     </Field>
                   </div>
-                  <Field label="Guru">
+                  <Field label="Dosen">
                     <input
                       value={tugasForm.guru}
                       onChange={(event) =>
@@ -3225,7 +3240,7 @@ export default function Admin({
                       placeholder="08:00 - 10:00"
                     />
                   </Field>
-                  <Field label="Mata pelajaran *">
+                  <Field label="Mata kuliah *">
                     <input
                       required
                       value={jadwalForm.mapel}
@@ -3238,7 +3253,7 @@ export default function Admin({
                       className={inputClass}
                     />
                   </Field>
-                  <Field label="Guru">
+                  <Field label="Dosen">
                     <input
                       value={jadwalForm.guru}
                       onChange={(event) =>
@@ -3481,7 +3496,7 @@ export default function Admin({
                 <p
                   className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
                 >
-                  Perbarui identitas yang tampil di halaman publik.
+                  Perbarui identitas yang tampil di halaman publik (tersimpan lokal di browser ini).
                 </p>
               </div>
               <form onSubmit={handleSaveInfo} className="space-y-4">
@@ -3529,8 +3544,7 @@ export default function Admin({
               >
                 <p className="text-sm font-bold">Sesi admin</p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Session tersimpan di browser ini dan akan berakhir saat sesi
-                  browser ditutup.
+                  Sesi login tersimpan persisten di browser ini hingga Anda menekan tombol keluar atau masa berlaku token berakhir.
                 </p>
                 <button
                   type="button"
@@ -3542,7 +3556,7 @@ export default function Admin({
               </div>
             </section>
           )}
-        </main>
+        </div>
       </div>
 
       <ResponsiveModal

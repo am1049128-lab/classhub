@@ -42,13 +42,20 @@ function AppContent() {
   const [activePage, setActivePage] = useState("beranda");
   const [selectedProdi, setSelectedProdi] = useState("Semua");
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [visitorCount, setVisitorCount] = useState(null);
   const hasRecordedVisit = useRef(false);
 
   // Catat kunjungan situs sekali per page load / refresh
   useEffect(() => {
     if (hasRecordedVisit.current) return;
     hasRecordedVisit.current = true;
-    recordSiteVisit();
+    recordSiteVisit().then((count) => {
+      if (typeof count === "number") {
+        setVisitorCount((prev) =>
+          typeof prev === "number" ? Math.max(prev, count) : count,
+        );
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -293,7 +300,13 @@ function AppContent() {
       </main>
 
       {/* Footer hanya dirender di halaman publik mahasiswa. */}
-      {isPublicPage && <Footer setActivePage={setActivePage} />}
+      {isPublicPage && (
+        <Footer
+          setActivePage={setActivePage}
+          visitorCount={visitorCount}
+          onVisitorCountChange={setVisitorCount}
+        />
+      )}
     </div>
   );
 }

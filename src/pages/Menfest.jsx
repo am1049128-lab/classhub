@@ -1,5 +1,4 @@
-import { useState, useEffect } from "react";
-import { useTheme } from "../context/ThemeContext";
+import { useState, useEffect, useCallback } from "react";
 import {
   getMenfestList,
   addMenfest,
@@ -25,8 +24,6 @@ const getColorOption = (color) =>
   COLOR_OPTIONS.find((option) => option.id === color) || COLOR_OPTIONS[0];
 
 export default function Menfest({ onMenfestChange }) {
-  const { isDark } = useTheme();
-
   const [menfestList, setMenfestList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [isSupabase, setIsSupabase] = useState(false);
@@ -42,13 +39,20 @@ export default function Menfest({ onMenfestChange }) {
   const [submitSuccess, setSubmitSuccess] = useState(false);
   const [replyingTo, setReplyingTo] = useState(null);
   const [expandedReplies, setExpandedReplies] = useState({});
-  const [replySender, setReplySender] = useState("");
-  const [replyText, setReplyText] = useState("");
+  const [replyDrafts, setReplyDrafts] = useState({});
   const [replySubmitting, setReplySubmitting] = useState(false);
   const [likedPopId, setLikedPopId] = useState(null);
 
+  const getReplyDraft = (itemId) => replyDrafts[itemId] || { sender: "", text: "" };
+  const updateReplyDraft = (itemId, field, value) => {
+    setReplyDrafts((prev) => ({
+      ...prev,
+      [itemId]: { ...(prev[itemId] || { sender: "", text: "" }), [field]: value },
+    }));
+  };
+
   // Load menfest
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const res = await getMenfestList();
@@ -61,13 +65,13 @@ export default function Menfest({ onMenfestChange }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [onMenfestChange]);
 
   useEffect(() => {
     loadData();
     window.addEventListener("classhub:menfest-updated", loadData);
     return () => window.removeEventListener("classhub:menfest-updated", loadData);
-  }, []);
+  }, [loadData]);
 
   const handleKirim = async (e) => {
     e.preventDefault();
@@ -133,17 +137,18 @@ export default function Menfest({ onMenfestChange }) {
 
   const handleReplySubmit = async (event, itemId) => {
     event.preventDefault();
-    if (!replyText.trim()) return;
+    const draft = getReplyDraft(itemId);
+    if (!draft.text.trim()) return;
 
     try {
       setReplySubmitting(true);
       const reply = await addMenfestReply(itemId, {
-        sender: replySender,
-        text: replyText,
+        sender: draft.sender,
+        text: draft.text,
       });
       setMenfestList((prev) => {
         const nextList = prev.map((item) =>
-          item.id === itemId
+          String(item.id) === String(itemId)
             ? {
               ...item,
               replies: [
@@ -156,8 +161,11 @@ export default function Menfest({ onMenfestChange }) {
         onMenfestChange?.(nextList);
         return nextList;
       });
-      setReplySender("");
-      setReplyText("");
+      setReplyDrafts((prev) => {
+        const next = { ...prev };
+        delete next[itemId];
+        return next;
+      });
       setReplyingTo(null);
     } catch (error) {
       alert(`Gagal mengirim balasan: ${error.message}`);
@@ -166,9 +174,26 @@ export default function Menfest({ onMenfestChange }) {
     }
   };
 
-  const handleCopy = (text) => {
-    navigator.clipboard.writeText(text);
-    alert("Pesan menfest berhasil disalin ke clipboard!");
+  const handleCopy = async (text) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        if (!copied) throw new Error("Clipboard unavailable");
+      }
+      alert("Pesan menfest berhasil disalin ke clipboard!");
+    } catch {
+      alert("Gagal menyalin pesan. Silakan salin secara manual.");
+    }
   };
 
   const filtered = menfestList.filter(
@@ -485,15 +510,17 @@ export default function Menfest({ onMenfestChange }) {
                     })()}
 
                     {/* Form Balasan */}
-                    {replyingTo === item.id && (
+                    {replyingTo === item.id && (() => {
+                      const draft = getReplyDraft(item.id);
+                      return (
                       <form
                         onSubmit={(event) => handleReplySubmit(event, item.id)}
                         className="animate-dropdown-enter mt-3.5 space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
                       >
                         <input
                           type="text"
-                          value={replySender}
-                          onChange={(event) => setReplySender(event.target.value)}
+                          value={draft.sender}
+                          onChange={(event) => updateReplyDraft(item.id, "sender", event.target.value)}
                           placeholder="Nama pengirim (opsional / Anonim)"
                           className="w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--text)] placeholder-[var(--muted)] outline-none focus:border-[var(--muted)]"
                         />
@@ -501,8 +528,8 @@ export default function Menfest({ onMenfestChange }) {
                           required
                           rows={2}
                           maxLength={500}
-                          value={replyText}
-                          onChange={(event) => setReplyText(event.target.value)}
+                          value={draft.text}
+                          onChange={(event) => updateReplyDraft(item.id, "text", event.target.value)}
                           placeholder="Tulis balasan..."
                           className="w-full resize-none rounded-xl border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--text)] placeholder-[var(--muted)] outline-none focus:border-[var(--muted)]"
                         />
@@ -516,14 +543,15 @@ export default function Menfest({ onMenfestChange }) {
                           </button>
                           <button
                             type="submit"
-                            disabled={replySubmitting || !replyText.trim()}
+                            disabled={replySubmitting || !draft.text.trim()}
                             className="editorial-btn-primary px-4 py-1.5 text-xs disabled:opacity-50"
                           >
                             {replySubmitting ? "Mengirim..." : "Kirim Balasan"}
                           </button>
                         </div>
                       </form>
-                    )}
+                      );
+                    })()}
 
                     {/* Bottom Actions: Like, Reply & Copy */}
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3">

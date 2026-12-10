@@ -1048,12 +1048,9 @@ export async function getGaleriList() {
         .order('created_at', { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        if (data.length > 0) {
-          const normalized = data.map(normalizeGaleriItem).filter(Boolean);
-          safeSet(GALERI_STORAGE_KEY, normalized);
-          return { data: normalized, isSupabase: true };
-        }
-        return { data: null, isSupabase: true };
+        const normalized = data.map(normalizeGaleriItem).filter(Boolean);
+        safeSet(GALERI_STORAGE_KEY, normalized);
+        return { data: normalized, isSupabase: true };
       }
       console.warn('Supabase galeri fetch error, fallback ke local storage:', error?.message);
     } catch (e) {

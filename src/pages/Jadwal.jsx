@@ -1,30 +1,69 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { initialProdi } from '../data/dummy';
-import { useTheme } from '../context/ThemeContext';
 import { getJadwalList } from '../lib/supabase';
 
-const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
+const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function getWibClockInfo(date = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const pick = (type) => parts.find((part) => part.type === type)?.value || '';
+    const weekdayRaw = pick('weekday').trim().toLowerCase();
+    const matchedDay = DAY_NAMES_ID.find((d) => d.toLowerCase() === weekdayRaw);
+    const hour = Number(pick('hour'));
+    const minute = Number(pick('minute'));
+    if (matchedDay && Number.isFinite(hour) && Number.isFinite(minute)) {
+      return { dayName: matchedDay, minutes: hour * 60 + minute };
+    }
+  } catch {
+    // Fallback ke waktu lokal bila Intl timeZone tidak tersedia.
+  }
+  return {
+    dayName: DAY_NAMES_ID[date.getDay()] || 'Senin',
+    minutes: date.getHours() * 60 + date.getMinutes(),
+  };
+}
+
+function parseJamRange(jam) {
+  if (typeof jam !== 'string') return null;
+  const normalized = jam.replace(/[–—−]/g, '-').replace(/\s+/g, '');
+  const tokens = normalized.match(/\d{1,2}[.:]\d{2}/g);
+  if (!tokens || tokens.length < 2) return null;
+
+  const toMinutes = (token) => {
+    const [hours, minutes] = token.split(/[.:]/).map(Number);
+    if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+    if (hours > 23 || minutes > 59) return null;
+    return hours * 60 + minutes;
+  };
+
+  const start = toMinutes(tokens[0]);
+  const end = toMinutes(tokens[1]);
+  if (start === null || end === null) return null;
+  return { start, end: end <= start ? end + 1440 : end };
+}
 
 function isClassActiveNow(hari, jam) {
-  const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const now = new Date();
-  const currentDay = dayNames[now.getDay()];
-  if (currentDay !== hari) return false;
-  if (!jam || !jam.includes('-')) return false;
-  const [start, end] = jam.split('-').map(s => s.trim());
-  const [startH, startM] = (start || '').split(':').map(Number);
-  const [endH, endM] = (end || '').split(':').map(Number);
-  if (Number.isNaN(startH) || Number.isNaN(endH)) return false;
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  const startMinutes = startH * 60 + (startM || 0);
-  const endMinutes = endH * 60 + (endM || 0);
-  return currentMinutes >= startMinutes && currentMinutes <= endMinutes;
+  const { dayName, minutes } = getWibClockInfo();
+  if (dayName !== hari) return false;
+  const range = parseJamRange(jam);
+  if (!range) return false;
+  if (range.end > 1440) {
+    return minutes >= range.start || minutes < range.end - 1440;
+  }
+  return minutes >= range.start && minutes <= range.end;
 }
 
 export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJadwal }) {
-  const { isDark } = useTheme();
-  const todayIdx = new Date().getDay();
-  const hariToday = HARI[todayIdx - 1] || 'Senin';
+  const todayName = getWibClockInfo().dayName;
+  const hariToday = HARI.includes(todayName) ? todayName : 'Senin';
   const [activeHari, setActiveHari] = useState(hariToday);
   const [filterProdi, setFilterProdi] = useState('Semua');
   const [jadwalFlat, setJadwalFlat] = useState(Array.isArray(jadwalList) && jadwalList.length > 0 ? jadwalList : []);
@@ -60,9 +99,20 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
     fetchJadwal();
   }, [fetchJadwal]);
 
-  const listJadwal = jadwalFlat.filter(item => (
-    item.hari === activeHari && (filterProdi === 'Semua' || item.prodi === filterProdi || item.prodi === 'Semua')
-  ));
+  const listJadwal = jadwalFlat
+    .filter(item => {
+      const itemProdi = String(item.prodi || '').trim().toLowerCase();
+      const targetProdi = String(filterProdi || '').trim().toLowerCase();
+      return (
+        item.hari === activeHari &&
+        (filterProdi === 'Semua' || itemProdi === targetProdi || itemProdi === 'semua' || !itemProdi)
+      );
+    })
+    .sort((a, b) => {
+      const aStart = parseJamRange(a.jam)?.start ?? Number.POSITIVE_INFINITY;
+      const bStart = parseJamRange(b.jam)?.start ?? Number.POSITIVE_INFINITY;
+      return aStart - bStart;
+    });
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
@@ -97,7 +147,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
           <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 no-scrollbar">
             {HARI.map(hari => {
               const isActive = activeHari === hari;
-              const isToday = hari === hariToday;
+              const isToday = hari === todayName;
               return (
                 <button
                   key={hari}

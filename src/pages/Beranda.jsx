@@ -53,10 +53,16 @@ function CountdownCard({ tugas }) {
       const diff = timestamp - Date.now();
       if (diff <= 0) return setTimeLeft({ expired: true });
       const totalMinutes = Math.floor(diff / 60000);
+      const todayMidnight = new Date();
+      todayMidnight.setHours(0, 0, 0, 0);
+      const deadlineDateOnly = new Date(deadline);
+      deadlineDateOnly.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((deadlineDateOnly.getTime() - todayMidnight.getTime()) / 86400000);
       setTimeLeft({
         hari: Math.floor(totalMinutes / 1440),
         jam: Math.floor((totalMinutes % 1440) / 60),
         menit: totalMinutes % 60,
+        diffDays,
       });
     };
     update();
@@ -64,15 +70,15 @@ function CountdownCard({ tugas }) {
     return () => clearInterval(timer);
   }, [tugas.deadline]);
 
+  const activeDiffDays = typeof timeLeft.diffDays === 'number' ? timeLeft.diffDays : tugas.diffDays;
   const isUrgent = !timeLeft.invalid && !timeLeft.expired && timeLeft.hari <= 1;
 
   return (
     <div
-      className={`rounded-2xl border p-4 transition-colors ${
-        isUrgent
+      className={`rounded-2xl border p-4 transition-colors ${isUrgent
           ? 'border-[var(--accent)] bg-[var(--surface)]'
           : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
-      }`}
+        }`}
     >
       <div className="mb-2.5 flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
@@ -85,13 +91,18 @@ function CountdownCard({ tugas }) {
           </span>
         </div>
         <span
-          className={`font-mono-tech shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
-            isUrgent
+          className={`font-mono-tech shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${isUrgent
               ? 'badge-shimmer border-[var(--accent)] bg-[var(--card)] text-[var(--accent)]'
               : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
-          }`}
+            }`}
         >
-          {tugas.diffDays === 0 ? 'Hari ini!' : tugas.diffDays === 1 ? 'Besok!' : `${tugas.diffDays} hari lagi`}
+          {timeLeft.expired
+            ? 'Terlewat'
+            : activeDiffDays === 0
+              ? 'Hari ini!'
+              : activeDiffDays === 1
+                ? 'Besok!'
+                : `${activeDiffDays} hari lagi`}
         </span>
       </div>
 
@@ -271,18 +282,16 @@ function BirthdayWidget({ siswaList = [] }) {
         return (
           <div
             key={s.id}
-            className={`flex items-center gap-3 rounded-2xl border p-3 transition-colors ${
-              isToday
+            className={`flex items-center gap-3 rounded-2xl border p-3 transition-colors ${isToday
                 ? 'border-[var(--accent)] bg-[var(--surface)]'
                 : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
-            }`}
+              }`}
           >
             <img
               src={s.photo}
               alt={s.name}
-              className={`h-10 w-10 shrink-0 rounded-xl border object-cover bg-[var(--surface)] ${
-                isToday ? 'border-[var(--accent)]' : 'border-[var(--border)]'
-              }`}
+              className={`h-10 w-10 shrink-0 rounded-xl border object-cover bg-[var(--surface)] ${isToday ? 'border-[var(--accent)]' : 'border-[var(--border)]'
+                }`}
               width={40}
               height={40}
             />
@@ -365,8 +374,13 @@ export default function Beranda({
         setGaleri(cached);
       }
 
-      const { data } = await getGaleriList();
+      const { data, isSupabase } = await getGaleriList();
       if (!isMounted) return;
+
+      if (isSupabase && Array.isArray(data)) {
+        setGaleri(data);
+        return;
+      }
 
       if (Array.isArray(data) && data.length > 0) {
         setGaleri(data);
@@ -634,9 +648,8 @@ export default function Beranda({
               </div>
               <div>
                 <div
-                  className={`font-mono-tech text-2xl font-bold tracking-tight sm:text-3xl ${
-                    stat.highlight ? 'text-[var(--accent)]' : 'text-[var(--text)]'
-                  }`}
+                  className={`font-mono-tech text-2xl font-bold tracking-tight sm:text-3xl ${stat.highlight ? 'text-[var(--accent)]' : 'text-[var(--text)]'
+                    }`}
                 >
                   <AnimatedCounter value={stat.value} />
                 </div>
@@ -932,6 +945,10 @@ export default function Beranda({
                   className="h-14 w-14 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--card)] object-cover"
                   width={56}
                   height={56}
+                  onError={(event) => {
+                    event.currentTarget.onerror = null;
+                    event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || item.id)}`;
+                  }}
                 />
                 <div className="min-w-0 flex-1">
                   <span className="font-mono-tech inline-block rounded-full bg-[var(--btn-bg)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--btn-text)]">
@@ -988,45 +1005,51 @@ export default function Beranda({
             <h3 className="text-base font-bold text-[var(--text)]">📸 Dokumentasi Kegiatan Terkini</h3>
             <span className="font-mono-tech text-[11px] text-[var(--muted)]">Klik foto untuk perbesar</span>
           </div>
-          <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 [column-fill:_balance]">
-            {galeri.slice(0, 8).map((g) => (
-              <div
-                key={g.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => setSelectedPhoto(g)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSelectedPhoto(g);
-                  }
-                }}
-                aria-label={`Lihat foto ${g.caption || 'dokumentasi'}`}
-                className="break-inside-avoid mb-4 group relative overflow-hidden rounded-2xl bg-zinc-900 border border-white/10 shadow-lg cursor-pointer transition-all duration-300 hover:shadow-orange-500/10 hover:border-white/20"
-              >
-                <img
-                  src={g.url}
-                  alt={g.caption}
-                  className="w-full h-auto object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
-                  <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full w-fit mb-1">
-                    {g.category || 'Dokumentasi'}
-                  </span>
-                  <p className="text-sm font-bold leading-snug text-white line-clamp-2">
-                    {g.caption}
-                  </p>
-                  {g.date && (
-                    <p className="font-mono-tech mt-1 text-[10px] text-zinc-300">
-                      {g.date}
+          {galeri.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] py-10 text-center text-xs text-[var(--muted)]">
+              Belum ada foto dokumentasi kegiatan saat ini.
+            </p>
+          ) : (
+            <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 [column-fill:_balance]">
+              {galeri.slice(0, 8).map((g) => (
+                <div
+                  key={g.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setSelectedPhoto(g)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedPhoto(g);
+                    }
+                  }}
+                  aria-label={`Lihat foto ${g.caption || 'dokumentasi'}`}
+                  className="break-inside-avoid mb-4 group relative overflow-hidden rounded-2xl bg-zinc-900 border border-white/10 shadow-lg cursor-pointer transition-all duration-300 hover:shadow-orange-500/10 hover:border-white/20"
+                >
+                  <img
+                    src={g.url}
+                    alt={g.caption}
+                    className="w-full h-auto object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
+                    <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full w-fit mb-1">
+                      {g.category || 'Dokumentasi'}
+                    </span>
+                    <p className="text-sm font-bold leading-snug text-white line-clamp-2">
+                      {g.caption}
                     </p>
-                  )}
+                    {g.date && (
+                      <p className="font-mono-tech mt-1 text-[10px] text-zinc-300">
+                        {g.date}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 

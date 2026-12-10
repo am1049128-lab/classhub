@@ -124,11 +124,20 @@ export default function Navbar({
       }
     }
 
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setProdiDropdownOpen(false);
+        setMobileProdiOpen(false);
+      }
+    }
+
     if (prodiDropdownOpen || mobileProdiOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      window.addEventListener('keydown', handleEscape);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleEscape);
     };
   }, [prodiDropdownOpen, mobileProdiOpen]);
 

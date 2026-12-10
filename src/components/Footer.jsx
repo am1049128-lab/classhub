@@ -2,17 +2,36 @@ import { useState, useEffect } from "react";
 import { Eye } from "lucide-react";
 import { getSiteVisitorCount, getSupabaseClient } from "../lib/supabase";
 
-export default function Footer({ setActivePage }) {
-  const [visitorCount, setVisitorCount] = useState(null);
+export default function Footer({
+  setActivePage,
+  visitorCount: propVisitorCount,
+  onVisitorCountChange,
+}) {
+  const [localVisitorCount, setLocalVisitorCount] = useState(null);
+  const [visitorLoaded, setVisitorLoaded] = useState(false);
+  const visitorCount =
+    typeof propVisitorCount === "number" ? propVisitorCount : localVisitorCount;
 
   useEffect(() => {
     let isMounted = true;
 
-    getSiteVisitorCount().then((count) => {
-      if (isMounted && typeof count === "number") {
-        setVisitorCount(count);
-      }
-    });
+    const applyVisitorCount = (nextCount) => {
+      if (!isMounted || typeof nextCount !== "number") return;
+      setLocalVisitorCount((prev) =>
+        typeof prev === "number" ? Math.max(prev, nextCount) : nextCount,
+      );
+      onVisitorCountChange?.((prev) =>
+        typeof prev === "number" ? Math.max(prev, nextCount) : nextCount,
+      );
+    };
+
+    getSiteVisitorCount()
+      .then((count) => {
+        applyVisitorCount(count);
+      })
+      .finally(() => {
+        if (isMounted) setVisitorLoaded(true);
+      });
 
     const client = getSupabaseClient();
     if (!client) {
@@ -32,10 +51,7 @@ export default function Footer({ setActivePage }) {
           filter: "id=eq.main",
         },
         (payload) => {
-          const nextCount = payload?.new?.total_visits;
-          if (typeof nextCount === "number") {
-            setVisitorCount(nextCount);
-          }
+          applyVisitorCount(payload?.new?.total_visits);
         }
       )
       .subscribe();
@@ -44,7 +60,7 @@ export default function Footer({ setActivePage }) {
       isMounted = false;
       client.removeChannel(channel);
     };
-  }, []);
+  }, [onVisitorCountChange]);
   const quickLinks = [
     { id: "beranda", label: "Beranda" },
     { id: "prodi", label: "Prodi & Anggota" },
@@ -85,7 +101,7 @@ export default function Footer({ setActivePage }) {
             </div>
             <p className="text-xs leading-relaxed text-[var(--muted)]">
               Portal akademik independen mahasiswa Fakultas Teknologi Informasi
-              dan Aktuaria jadwal, tugas, anggota, dan ruang aspirasi dalam satu
+              dan Aktuaria: jadwal, tugas, anggota, dan ruang aspirasi dalam satu
               halaman yang bersih.
             </p>
           </div>
@@ -125,17 +141,19 @@ export default function Footer({ setActivePage }) {
           </p>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-zinc-900/80 dark:bg-zinc-900/80 border border-white/10 backdrop-blur-md text-xs text-zinc-300 shadow-sm">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs text-[var(--muted)]">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
-              <Eye className="w-3.5 h-3.5 text-zinc-400" aria-hidden="true" />
+              <Eye className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
               <span>
-                <span className="font-mono tabular-nums font-semibold text-white">
+                <span className="font-mono tabular-nums font-bold text-[var(--text)]">
                   {typeof visitorCount === "number"
                     ? visitorCount.toLocaleString("id-ID")
-                    : "..."}
+                    : visitorLoaded
+                      ? "—"
+                      : "..."}
                 </span>{" "}
                 Kunjungan
               </span>

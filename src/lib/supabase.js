@@ -1,19 +1,24 @@
-import { createClient } from '@supabase/supabase-js';
-import { siswa as initialSiswa, jadwalPelajaran as dummyJadwal, initialTugas as dummyTugas } from '../data/dummy';
-import { safeGet, safeSet, safeRemove } from '../utils/storage';
+import { createClient } from "@supabase/supabase-js";
+import {
+  siswa as initialSiswa,
+  jadwalPelajaran as dummyJadwal,
+  initialTugas as dummyTugas,
+} from "../data/dummy";
+import { safeGet, safeSet, safeRemove } from "../utils/storage";
 
-const asTrimmedString = (value) => (typeof value === 'string' ? value.trim() : '');
+const asTrimmedString = (value) =>
+  typeof value === "string" ? value.trim() : "";
 const sameId = (a, b) => String(a) === String(b);
 const emitWindowEvent = (name) => {
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(name));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(name));
 };
 
 // Mendapatkan konfigurasi Supabase (mendukung .env dan input lewat UI Super Admin)
 export function getSupabaseConfig() {
-  const envUrl = import.meta.env.VITE_SUPABASE_URL || '';
-  const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-  const localUrl = safeGet('classhub_supabase_url', '');
-  const localKey = safeGet('classhub_supabase_key', '');
+  const envUrl = import.meta.env.VITE_SUPABASE_URL || "";
+  const envKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+  const localUrl = safeGet("classhub_supabase_url", "");
+  const localKey = safeGet("classhub_supabase_key", "");
 
   const url = asTrimmedString(localUrl) || asTrimmedString(envUrl);
   const key = asTrimmedString(localKey) || asTrimmedString(envKey);
@@ -23,16 +28,16 @@ export function getSupabaseConfig() {
 
 export function isSupabaseConfigured() {
   const { url, key } = getSupabaseConfig();
-  return Boolean(url && key && url.startsWith('http') && key.length > 20);
+  return Boolean(url && key && url.startsWith("http") && key.length > 20);
 }
 
 let supabaseInstance = null;
-let lastUrl = '';
-let lastKey = '';
+let lastUrl = "";
+let lastKey = "";
 
 export function getSupabaseClient() {
   const { url, key } = getSupabaseConfig();
-  if (!url || !key || !url.startsWith('http') || key.length < 20) {
+  if (!url || !key || !url.startsWith("http") || key.length < 20) {
     return null;
   }
 
@@ -42,7 +47,7 @@ export function getSupabaseClient() {
       lastUrl = url;
       lastKey = key;
     } catch (err) {
-      console.warn('Gagal menginisialisasi Supabase client:', err);
+      console.warn("Gagal menginisialisasi Supabase client:", err);
       return null;
     }
   }
@@ -51,7 +56,9 @@ export function getSupabaseClient() {
 }
 
 function unavailableAuthError() {
-  return { message: 'Supabase belum dikonfigurasi atau tidak dapat dihubungi.' };
+  return {
+    message: "Supabase belum dikonfigurasi atau tidak dapat dihubungi.",
+  };
 }
 
 // Autentikasi admin selalu dikembalikan sebagai hasil Supabase agar kegagalan
@@ -63,8 +70,11 @@ export async function signInAdmin(email, password) {
   try {
     return await client.auth.signInWithPassword({ email, password });
   } catch (error) {
-    console.warn('Gagal masuk ke Supabase Auth:', error);
-    return { data: null, error: error instanceof Error ? error : unavailableAuthError() };
+    console.warn("Gagal masuk ke Supabase Auth:", error);
+    return {
+      data: null,
+      error: error instanceof Error ? error : unavailableAuthError(),
+    };
   }
 }
 
@@ -75,32 +85,40 @@ export async function signOutAdmin() {
   try {
     return await client.auth.signOut();
   } catch (error) {
-    console.warn('Gagal keluar dari Supabase Auth:', error);
+    console.warn("Gagal keluar dari Supabase Auth:", error);
     return { error: error instanceof Error ? error : unavailableAuthError() };
   }
 }
 
 export async function getAdminSession() {
   const client = getSupabaseClient();
-  if (!client) return { data: { session: null }, error: unavailableAuthError() };
+  if (!client)
+    return { data: { session: null }, error: unavailableAuthError() };
 
   try {
     return await client.auth.getSession();
   } catch (error) {
-    console.warn('Gagal mengambil sesi Supabase Auth:', error);
-    return { data: { session: null }, error: error instanceof Error ? error : unavailableAuthError() };
+    console.warn("Gagal mengambil sesi Supabase Auth:", error);
+    return {
+      data: { session: null },
+      error: error instanceof Error ? error : unavailableAuthError(),
+    };
   }
 }
 
 export function onAuthStateChange(callback) {
   const client = getSupabaseClient();
-  if (!client) return { data: { subscription: null }, error: unavailableAuthError() };
+  if (!client)
+    return { data: { subscription: null }, error: unavailableAuthError() };
 
   try {
     return client.auth.onAuthStateChange(callback);
   } catch (error) {
-    console.warn('Gagal memasang listener Supabase Auth:', error);
-    return { data: { subscription: null }, error: error instanceof Error ? error : unavailableAuthError() };
+    console.warn("Gagal memasang listener Supabase Auth:", error);
+    return {
+      data: { subscription: null },
+      error: error instanceof Error ? error : unavailableAuthError(),
+    };
   }
 }
 
@@ -109,24 +127,33 @@ export async function testSupabaseConnection(customUrl, customKey) {
   try {
     const url = customUrl || getSupabaseConfig().url;
     const key = customKey || getSupabaseConfig().key;
-    if (!url || !key) return { success: false, error: 'URL dan Anon Key wajib diisi' };
+    if (!url || !key)
+      return { success: false, error: "URL dan Anon Key wajib diisi" };
 
     const client = createClient(url, key, { auth: { persistSession: false } });
-    const { error } = await client.from('menfest').select('id').limit(1);
+    const { error } = await client.from("menfest").select("id").limit(1);
 
-    if (error && error.code !== 'PGRST116') {
+    if (error && error.code !== "PGRST116") {
       // Jika tabel belum dibuat, koneksi tetap valid
-      if (error.message && error.message.toLowerCase().includes('relation') && error.message.toLowerCase().includes('does not exist')) {
-        return { 
-          success: true, 
-          warning: 'Terkoneksi ke Supabase! Namun tabel "menfest" belum dibuat. Harap jalankan supabase_schema.sql di SQL Editor.' 
+      if (
+        error.message &&
+        error.message.toLowerCase().includes("relation") &&
+        error.message.toLowerCase().includes("does not exist")
+      ) {
+        return {
+          success: true,
+          warning:
+            'Terkoneksi ke Supabase! Namun tabel "menfest" belum dibuat. Harap jalankan supabase_schema.sql di SQL Editor.',
         };
       }
       return { success: false, error: error.message };
     }
     return { success: true };
   } catch (err) {
-    return { success: false, error: err.message || 'Gagal menghubungi server Supabase' };
+    return {
+      success: false,
+      error: err.message || "Gagal menghubungi server Supabase",
+    };
   }
 }
 
@@ -135,11 +162,11 @@ export function saveSupabaseConfig(url, key) {
   const cleanUrl = asTrimmedString(url);
   const cleanKey = asTrimmedString(key);
 
-  if (cleanUrl) safeSet('classhub_supabase_url', cleanUrl);
-  else safeRemove('classhub_supabase_url');
+  if (cleanUrl) safeSet("classhub_supabase_url", cleanUrl);
+  else safeRemove("classhub_supabase_url");
 
-  if (cleanKey) safeSet('classhub_supabase_key', cleanKey);
-  else safeRemove('classhub_supabase_key');
+  if (cleanKey) safeSet("classhub_supabase_key", cleanKey);
+  else safeRemove("classhub_supabase_key");
 
   supabaseInstance = null;
 }
@@ -147,25 +174,27 @@ export function saveSupabaseConfig(url, key) {
 // ==========================================
 // MENFEST API
 // ==========================================
-const MENFEST_STORAGE_KEY = 'classhub_menfest_live_v2';
+const MENFEST_STORAGE_KEY = "classhub_menfest_live_v2";
 
 export async function getMenfestList() {
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const isFresh = item => item?.created_at && item.created_at >= sevenDaysAgo;
+  const sevenDaysAgo = new Date(
+    Date.now() - 7 * 24 * 60 * 60 * 1000,
+  ).toISOString();
+  const isFresh = (item) => item?.created_at && item.created_at >= sevenDaysAgo;
   const client = getSupabaseClient();
   if (client) {
     try {
       const { data, error } = await client
-        .from('menfest')
-        .select('*')
-        .gte('created_at', sevenDaysAgo)
-        .order('created_at', { ascending: false });
+        .from("menfest")
+        .select("*")
+        .gte("created_at", sevenDaysAgo)
+        .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(data)) {
         const freshItems = data.filter(isFresh);
         const freshIds = freshItems
-          .map(item => Number(item.id))
-          .filter(num => Number.isInteger(num) && num > 0);
+          .map((item) => Number(item.id))
+          .filter((num) => Number.isInteger(num) && num > 0);
 
         const repliesByMenfestId = new Map();
         let cloudRepliesLoaded = false;
@@ -173,40 +202,50 @@ export async function getMenfestList() {
         if (freshIds.length > 0) {
           try {
             const { data: repliesData, error: repliesError } = await client
-              .from('menfest_replies')
-              .select('*')
-              .in('menfest_id', freshIds)
-              .order('created_at', { ascending: true });
+              .from("menfest_replies")
+              .select("*")
+              .in("menfest_id", freshIds)
+              .order("created_at", { ascending: true });
 
             if (!repliesError && Array.isArray(repliesData)) {
               cloudRepliesLoaded = true;
-              repliesData.forEach(reply => {
+              repliesData.forEach((reply) => {
                 const key = String(reply.menfest_id);
                 const list = repliesByMenfestId.get(key) || [];
                 list.push({
                   id: reply.id,
-                  sender: reply.sender || 'Anonim 🎭',
-                  text: reply.text || '',
+                  sender: reply.sender || "Anonim 🎭",
+                  text: reply.text || "",
                   created_at: reply.created_at,
                 });
                 repliesByMenfestId.set(key, list);
               });
             } else if (repliesError) {
-              console.warn('Supabase menfest_replies fetch dilewati:', repliesError.message);
+              console.warn(
+                "Supabase menfest_replies fetch dilewati:",
+                repliesError.message,
+              );
             }
           } catch (replyFetchError) {
-            console.warn('Supabase menfest_replies fetch exception:', replyFetchError);
+            console.warn(
+              "Supabase menfest_replies fetch exception:",
+              replyFetchError,
+            );
           }
         }
 
         const saved = safeGet(MENFEST_STORAGE_KEY, []);
         const localSaved = Array.isArray(saved) ? saved : [];
-        const merged = freshItems.map(item => {
+        const merged = freshItems.map((item) => {
           const cloudReplies = repliesByMenfestId.get(String(item.id)) || [];
-          const localItem = localSaved.find(savedItem => String(savedItem.id) === String(item.id));
+          const localItem = localSaved.find(
+            (savedItem) => String(savedItem.id) === String(item.id),
+          );
           const fallbackReplies = Array.isArray(item.replies)
             ? item.replies
-            : (Array.isArray(localItem?.replies) ? localItem.replies : []);
+            : Array.isArray(localItem?.replies)
+              ? localItem.replies
+              : [];
 
           return {
             ...item,
@@ -219,18 +258,25 @@ export async function getMenfestList() {
         // tidak boleh menghalangi feed yang sudah berhasil dimuat.
         try {
           const { error: cleanupError } = await client
-            .from('menfest')
+            .from("menfest")
             .delete()
-            .lt('created_at', sevenDaysAgo);
-          if (cleanupError) console.warn('Menfest cleanup dilewati:', cleanupError.message);
+            .lt("created_at", sevenDaysAgo);
+          if (cleanupError)
+            console.warn("Menfest cleanup dilewati:", cleanupError.message);
         } catch (cleanupException) {
-          console.warn('Menfest cleanup exception, feed tetap digunakan:', cleanupException);
+          console.warn(
+            "Menfest cleanup exception, feed tetap digunakan:",
+            cleanupException,
+          );
         }
         return { data: merged, isSupabase: true };
       }
-      console.warn('Supabase menfest fetch error, fallback ke local storage:', error?.message);
+      console.warn(
+        "Supabase menfest fetch error, fallback ke local storage:",
+        error?.message,
+      );
     } catch (e) {
-      console.warn('Supabase fetch exception, fallback ke local storage:', e);
+      console.warn("Supabase fetch exception, fallback ke local storage:", e);
     }
   }
 
@@ -242,11 +288,11 @@ export async function getMenfestList() {
 
 export async function addMenfest(item) {
   const payload = {
-    to_who: item.to_who || 'Semua',
-    sender: item.sender || 'Anonim',
+    to_who: item.to_who || "Semua",
+    sender: item.sender || "Anonim",
     message: item.message,
-    category: item.category || 'Curhat',
-    color: item.color || 'purple',
+    category: item.category || "Curhat",
+    color: item.color || "purple",
     likes: 0,
     created_at: new Date().toISOString(),
   };
@@ -257,7 +303,7 @@ export async function addMenfest(item) {
   if (client) {
     try {
       const { data, error } = await client
-        .from('menfest')
+        .from("menfest")
         .insert([payload])
         .select()
         .single();
@@ -265,10 +311,10 @@ export async function addMenfest(item) {
       if (!error && data) {
         inserted = data;
       } else {
-        console.warn('Insert Supabase gagal, simpan lokal:', error?.message);
+        console.warn("Insert Supabase gagal, simpan lokal:", error?.message);
       }
     } catch (err) {
-      console.warn('Insert Supabase exception:', err);
+      console.warn("Insert Supabase exception:", err);
     }
   }
 
@@ -282,13 +328,15 @@ export async function addMenfest(item) {
 
 export async function addMenfestReply(id, reply) {
   const normalizedReply = {
-    id: reply.id || `reply_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-    sender: reply.sender?.trim() || 'Anonim 🎭',
-    text: reply.text?.trim() || '',
+    id:
+      reply.id ||
+      `reply_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    sender: reply.sender?.trim() || "Anonim 🎭",
+    text: reply.text?.trim() || "",
     created_at: reply.created_at || new Date().toISOString(),
   };
 
-  if (!normalizedReply.text) throw new Error('Balasan tidak boleh kosong');
+  if (!normalizedReply.text) throw new Error("Balasan tidak boleh kosong");
 
   const client = getSupabaseClient();
   let savedReply = normalizedReply;
@@ -297,7 +345,7 @@ export async function addMenfestReply(id, reply) {
     const numericId = Number(id);
     if (Number.isInteger(numericId) && numericId > 0) {
       const { data, error } = await client
-        .from('menfest_replies')
+        .from("menfest_replies")
         .insert([
           {
             id: normalizedReply.id,
@@ -311,8 +359,11 @@ export async function addMenfestReply(id, reply) {
         .single();
 
       if (error) {
-        console.warn('Gagal simpan balasan menfest ke Supabase:', error.message);
-        throw new Error(error.message || 'Gagal menyimpan balasan ke server.');
+        console.warn(
+          "Gagal simpan balasan menfest ke Supabase:",
+          error.message,
+        );
+        throw new Error(error.message || "Gagal menyimpan balasan ke server.");
       }
 
       if (data) {
@@ -328,9 +379,15 @@ export async function addMenfestReply(id, reply) {
 
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.map(item =>
+  const updated = current.map((item) =>
     String(item.id) === String(id)
-      ? { ...item, replies: [...(Array.isArray(item.replies) ? item.replies : []), savedReply] }
+      ? {
+          ...item,
+          replies: [
+            ...(Array.isArray(item.replies) ? item.replies : []),
+            savedReply,
+          ],
+        }
       : item,
   );
   safeSet(MENFEST_STORAGE_KEY, updated);
@@ -349,41 +406,50 @@ export async function toggleLikeMenfest(id, currentLikes = 0) {
       const numericId = Number(id);
       if (Number.isInteger(numericId) && numericId > 0) {
         const { data: rpcLikes, error: rpcError } = await client.rpc(
-          'increment_menfest_likes',
+          "increment_menfest_likes",
           { row_id: numericId },
         );
 
-        if (!rpcError && typeof rpcLikes === 'number') {
+        if (!rpcError && typeof rpcLikes === "number") {
           finalLikes = rpcLikes;
           synced = true;
         } else {
           if (rpcError) {
-            console.warn('RPC increment_menfest_likes belum tersedia/gagal, mencoba update langsung:', rpcError.message);
+            console.warn(
+              "RPC increment_menfest_likes belum tersedia/gagal, mencoba update langsung:",
+              rpcError.message,
+            );
           }
           const { data: updatedRow, error: updateError } = await client
-            .from('menfest')
+            .from("menfest")
             .update({ likes: optimisticLikes })
-            .eq('id', id)
-            .select('likes')
+            .eq("id", id)
+            .select("likes")
             .maybeSingle();
 
-          if (!updateError && updatedRow && typeof updatedRow.likes === 'number') {
+          if (
+            !updateError &&
+            updatedRow &&
+            typeof updatedRow.likes === "number"
+          ) {
             finalLikes = updatedRow.likes;
             synced = true;
           } else if (updateError) {
-            console.warn('Gagal update like di Supabase:', updateError.message);
+            console.warn("Gagal update like di Supabase:", updateError.message);
           }
         }
       }
     } catch (err) {
-      console.warn('Gagal update like di Supabase:', err);
+      console.warn("Gagal update like di Supabase:", err);
     }
   }
 
   // Update local storage
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.map(m => (String(m.id) === String(id) ? { ...m, likes: finalLikes } : m));
+  const updated = current.map((m) =>
+    String(m.id) === String(id) ? { ...m, likes: finalLikes } : m,
+  );
   safeSet(MENFEST_STORAGE_KEY, updated);
   return { likes: finalLikes, synced };
 }
@@ -391,59 +457,66 @@ export async function toggleLikeMenfest(id, currentLikes = 0) {
 export async function deleteMenfestItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    const { error } = await client.from('menfest').delete().eq('id', id);
+    const { error } = await client.from("menfest").delete().eq("id", id);
     if (error) {
-      console.warn('Gagal delete menfest di Supabase:', error.message);
-      throw new Error(error.message || 'Gagal menghapus pesan Menfest di server.');
+      console.warn("Gagal delete menfest di Supabase:", error.message);
+      throw new Error(
+        error.message || "Gagal menghapus pesan Menfest di server.",
+      );
     }
   }
 
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  safeSet(MENFEST_STORAGE_KEY, current.filter(m => !sameId(m.id, id)));
-  emitWindowEvent('classhub:menfest-updated');
+  safeSet(
+    MENFEST_STORAGE_KEY,
+    current.filter((m) => !sameId(m.id, id)),
+  );
+  emitWindowEvent("classhub:menfest-updated");
   return true;
 }
 
 // ==========================================
 // ANGGOTA / MAHASISWA PER PRODI API
 // ==========================================
-const ANGGOTA_STORAGE_KEY = 'classhub_anggota_v1';
+const ANGGOTA_STORAGE_KEY = "classhub_anggota_v1";
 
 export async function getAnggotaList() {
   const client = getSupabaseClient();
   if (client) {
     try {
       const { data, error } = await client
-        .from('anggota')
-        .select('*')
-        .order('name', { ascending: true });
+        .from("anggota")
+        .select("*")
+        .order("name", { ascending: true });
 
       if (!error && Array.isArray(data)) {
-        const normalized = data.map(item => ({
+        const normalized = data.map((item) => ({
           ...item,
-          nim: item.nim || '-'
+          nim: item.nim || "-",
         }));
         safeSet(ANGGOTA_STORAGE_KEY, normalized);
         return { data: normalized, isSupabase: true };
       }
     } catch (e) {
-      console.warn('Supabase fetch anggota exception:', e);
+      console.warn("Supabase fetch anggota exception:", e);
     }
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, null);
   if (Array.isArray(saved)) {
-    const normalized = saved.map(item => ({
+    const normalized = saved.map((item) => ({
       ...item,
-      nim: item.nim || '-'
+      nim: item.nim || "-",
     }));
     return { data: normalized, isSupabase: false };
   }
-  const seeded = Array.isArray(initialSiswa) ? initialSiswa.map(item => ({
-    ...item,
-    nim: item.nim || '-'
-  })) : [];
+  const seeded = Array.isArray(initialSiswa)
+    ? initialSiswa.map((item) => ({
+        ...item,
+        nim: item.nim || "-",
+      }))
+    : [];
   safeSet(ANGGOTA_STORAGE_KEY, seeded);
   return { data: seeded, isSupabase: false };
 }
@@ -454,27 +527,34 @@ export async function saveAnggota(item) {
   const record = {
     id: String(id),
     name: item.name,
-    nickname: item.nickname || item.name.split(' ')[0],
-    prodi: item.prodi || 'Ilmu Komputer',
-    nim: item.nim || '-',
-    birthday: item.birthday || '2005-01-01',
-    quote: item.quote || 'Semangat menuntut ilmu!',
-    photo: item.photo || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name)}`,
-    instagram: item.instagram || '',
+    nickname: item.nickname || item.name.split(" ")[0],
+    prodi: item.prodi || "Ilmu Komputer",
+    nim: item.nim || "-",
+    birthday: item.birthday || "2005-01-01",
+    quote: item.quote || "Semangat menuntut ilmu!",
+    photo:
+      item.photo ||
+      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name)}`,
+    instagram: item.instagram || "",
     created_at: item.created_at || new Date().toISOString(),
   };
 
   if (client) {
-    const { error } = await client.from('anggota').upsert([record]);
+    const { error } = await client.from("anggota").upsert([record]);
     if (error) {
-      console.warn('Supabase save anggota error:', error.message);
-      throw new Error(error.message || 'Gagal menyimpan data anggota ke server.');
+      console.warn("Supabase save anggota error:", error.message);
+      throw new Error(
+        error.message || "Gagal menyimpan data anggota ke server.",
+      );
     }
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = [record, ...current.filter(existing => !sameId(existing.id, record.id))];
+  const updated = [
+    record,
+    ...current.filter((existing) => !sameId(existing.id, record.id)),
+  ];
   safeSet(ANGGOTA_STORAGE_KEY, updated);
 
   return record;
@@ -483,16 +563,21 @@ export async function saveAnggota(item) {
 export async function deleteAnggotaItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    const { error } = await client.from('anggota').delete().eq('id', String(id));
+    const { error } = await client
+      .from("anggota")
+      .delete()
+      .eq("id", String(id));
     if (error) {
-      console.warn('Supabase delete anggota error:', error.message);
-      throw new Error(error.message || 'Gagal menghapus data anggota dari server.');
+      console.warn("Supabase delete anggota error:", error.message);
+      throw new Error(
+        error.message || "Gagal menghapus data anggota dari server.",
+      );
     }
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.filter(item => !sameId(item.id, id));
+  const updated = current.filter((item) => !sameId(item.id, id));
   safeSet(ANGGOTA_STORAGE_KEY, updated);
   return true;
 }
@@ -500,7 +585,7 @@ export async function deleteAnggotaItem(id) {
 // ==========================================
 // JADWAL KULIAH API
 // ==========================================
-const JADWAL_STORAGE_KEY = 'classhub_jadwal_v2';
+const JADWAL_STORAGE_KEY = "classhub_jadwal_v2";
 
 /**
  * Mengambil daftar jadwal dari Supabase (fallback ke localStorage / dummy).
@@ -512,19 +597,25 @@ export async function getJadwalList() {
   if (client) {
     try {
       const { data, error } = await client
-        .from('jadwal')
-        .select('*')
-        .order('hari', { ascending: true })
-        .order('jam', { ascending: true });
+        .from("jadwal")
+        .select("*")
+        .order("hari", { ascending: true })
+        .order("jam", { ascending: true });
 
       if (!error && Array.isArray(data)) {
         // Simpan ke localStorage sebagai backup
         safeSet(JADWAL_STORAGE_KEY, data);
         return { data, isSupabase: true };
       }
-      console.warn('Supabase jadwal fetch error, fallback ke local storage:', error?.message);
+      console.warn(
+        "Supabase jadwal fetch error, fallback ke local storage:",
+        error?.message,
+      );
     } catch (e) {
-      console.warn('Supabase jadwal fetch exception, fallback ke local storage:', e);
+      console.warn(
+        "Supabase jadwal fetch exception, fallback ke local storage:",
+        e,
+      );
     }
   }
 
@@ -541,7 +632,11 @@ export async function getJadwalList() {
       const flat = [];
       for (const [hari, list] of Object.entries(parsed)) {
         for (const item of list) {
-          flat.push({ ...item, hari, id: item.id || Date.now() + Math.random() });
+          flat.push({
+            ...item,
+            hari,
+            id: item.id || Date.now() + Math.random(),
+          });
         }
       }
       return { data: flat, isSupabase: false };
@@ -567,7 +662,7 @@ export async function getJadwalList() {
 export async function addJadwal(item) {
   const payload = {
     hari: item.hari,
-    prodi: item.prodi || 'Semua',
+    prodi: item.prodi || "Semua",
     jam: item.jam,
     mapel: item.mapel,
     guru: item.guru || null,
@@ -581,7 +676,7 @@ export async function addJadwal(item) {
   if (client) {
     try {
       const { data, error } = await client
-        .from('jadwal')
+        .from("jadwal")
         .insert([payload])
         .select()
         .single();
@@ -589,10 +684,13 @@ export async function addJadwal(item) {
       if (!error && data) {
         inserted = data;
       } else {
-        console.warn('Insert jadwal Supabase gagal, simpan lokal:', error?.message);
+        console.warn(
+          "Insert jadwal Supabase gagal, simpan lokal:",
+          error?.message,
+        );
       }
     } catch (err) {
-      console.warn('Insert jadwal Supabase exception:', err);
+      console.warn("Insert jadwal Supabase exception:", err);
     }
   }
 
@@ -601,7 +699,7 @@ export async function addJadwal(item) {
   const record = inserted || { ...payload, id: Date.now() };
   const updated = [record, ...current];
   safeSet(JADWAL_STORAGE_KEY, updated);
-  window.dispatchEvent(new Event('classhub:jadwal-updated'));
+  window.dispatchEvent(new Event("classhub:jadwal-updated"));
 
   return record;
 }
@@ -612,7 +710,7 @@ export async function addJadwal(item) {
 export async function addJadwalBatch(items) {
   const payloads = items.map((item) => ({
     hari: item.hari,
-    prodi: item.prodi || 'Semua',
+    prodi: item.prodi || "Semua",
     jam: item.jam,
     mapel: item.mapel,
     guru: item.guru || null,
@@ -624,25 +722,33 @@ export async function addJadwalBatch(items) {
 
   if (client) {
     try {
-      const { data, error } = await client.from('jadwal').insert(payloads).select();
+      const { data, error } = await client
+        .from("jadwal")
+        .insert(payloads)
+        .select();
       if (!error && Array.isArray(data)) {
         inserted = data;
       } else {
-        console.warn('Insert batch jadwal Supabase gagal, simpan lokal:', error?.message);
+        console.warn(
+          "Insert batch jadwal Supabase gagal, simpan lokal:",
+          error?.message,
+        );
       }
     } catch (err) {
-      console.warn('Insert batch jadwal Supabase exception:', err);
+      console.warn("Insert batch jadwal Supabase exception:", err);
     }
   }
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const records = inserted || payloads.map((payload, index) => ({
-    ...payload,
-    id: Date.now() + index,
-  }));
+  const records =
+    inserted ||
+    payloads.map((payload, index) => ({
+      ...payload,
+      id: Date.now() + index,
+    }));
   safeSet(JADWAL_STORAGE_KEY, [...records, ...current]);
-  window.dispatchEvent(new Event('classhub:jadwal-updated'));
+  window.dispatchEvent(new Event("classhub:jadwal-updated"));
   return records;
 }
 
@@ -652,7 +758,7 @@ export async function addJadwalBatch(items) {
 export async function updateJadwal(id, updates) {
   const payload = {
     ...(updates.hari !== undefined && { hari: updates.hari }),
-    ...(updates.prodi !== undefined && { prodi: updates.prodi || 'Semua' }),
+    ...(updates.prodi !== undefined && { prodi: updates.prodi || "Semua" }),
     ...(updates.jam !== undefined && { jam: updates.jam }),
     ...(updates.mapel !== undefined && { mapel: updates.mapel }),
     ...(updates.guru !== undefined && { guru: updates.guru || null }),
@@ -665,29 +771,35 @@ export async function updateJadwal(id, updates) {
   if (client) {
     try {
       const { data, error } = await client
-        .from('jadwal')
+        .from("jadwal")
         .update(payload)
-        .eq('id', id)
+        .eq("id", id)
         .select()
         .single();
 
       if (!error && data) {
         updatedRecord = data;
       } else {
-        console.warn('Update jadwal Supabase gagal, simpan lokal:', error?.message);
+        console.warn(
+          "Update jadwal Supabase gagal, simpan lokal:",
+          error?.message,
+        );
       }
     } catch (err) {
-      console.warn('Update jadwal Supabase exception:', err);
+      console.warn("Update jadwal Supabase exception:", err);
     }
   }
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const existing = current.find(j => sameId(j.id, id));
-  const record = updatedRecord || (existing ? { ...existing, ...payload } : null);
-  const updated = record ? current.map(j => (sameId(j.id, id) ? record : j)) : current;
+  const existing = current.find((j) => sameId(j.id, id));
+  const record =
+    updatedRecord || (existing ? { ...existing, ...payload } : null);
+  const updated = record
+    ? current.map((j) => (sameId(j.id, id) ? record : j))
+    : current;
   safeSet(JADWAL_STORAGE_KEY, updated);
-  emitWindowEvent('classhub:jadwal-updated');
+  emitWindowEvent("classhub:jadwal-updated");
 
   return record;
 }
@@ -698,26 +810,25 @@ export async function updateJadwal(id, updates) {
 export async function deleteJadwalItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    const { error } = await client.from('jadwal').delete().eq('id', id);
+    const { error } = await client.from("jadwal").delete().eq("id", id);
     if (error) {
-      console.warn('Gagal delete jadwal di Supabase:', error.message);
-      throw new Error(error.message || 'Gagal menghapus jadwal di server.');
+      console.warn("Gagal delete jadwal di Supabase:", error.message);
+      throw new Error(error.message || "Gagal menghapus jadwal di server.");
     }
   }
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.filter(j => !sameId(j.id, id));
+  const updated = current.filter((j) => !sameId(j.id, id));
   safeSet(JADWAL_STORAGE_KEY, updated);
-  emitWindowEvent('classhub:jadwal-updated');
+  emitWindowEvent("classhub:jadwal-updated");
   return true;
 }
-
 
 // ==========================================
 // TUGAS API
 // ==========================================
-const TUGAS_STORAGE_KEY = 'classhub_tugas_v2';
+const TUGAS_STORAGE_KEY = "classhub_tugas_v2";
 
 /**
  * Mengambil daftar tugas dari Supabase (fallback ke localStorage / dummy).
@@ -728,26 +839,34 @@ export async function getTugasList() {
   if (client) {
     try {
       const { data, error } = await client
-        .from('tugas')
-        .select('*')
-        .order('created_at', { ascending: false });
+        .from("tugas")
+        .select("*")
+        .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(data)) {
         safeSet(TUGAS_STORAGE_KEY, data);
         return { data, isSupabase: true };
       }
-      console.warn('Supabase tugas fetch error, fallback ke local storage:', error?.message);
+      console.warn(
+        "Supabase tugas fetch error, fallback ke local storage:",
+        error?.message,
+      );
     } catch (e) {
-      console.warn('Supabase tugas fetch exception, fallback ke local storage:', e);
+      console.warn(
+        "Supabase tugas fetch exception, fallback ke local storage:",
+        e,
+      );
     }
   }
 
   // Fallback Local Storage
   const savedV2 = safeGet(TUGAS_STORAGE_KEY, null);
-  const savedV1 = safeGet('classhub_tugas_v1', null);
+  const savedV1 = safeGet("classhub_tugas_v1", null);
   const parsed = Array.isArray(savedV2) ? savedV2 : savedV1;
   if (Array.isArray(parsed)) {
-    const normalized = parsed.map(t => t.prodi === 'Teknik Informatika' ? { ...t, prodi: 'Ilmu Komputer' } : t);
+    const normalized = parsed.map((t) =>
+      t.prodi === "Teknik Informatika" ? { ...t, prodi: "Ilmu Komputer" } : t,
+    );
     return { data: normalized, isSupabase: false };
   }
   const seeded = Array.isArray(dummyTugas) ? dummyTugas : [];
@@ -760,12 +879,12 @@ export async function getTugasList() {
  */
 export async function addTugas(item) {
   const payload = {
-    prodi: item.prodi || 'Semua',
+    prodi: item.prodi || "Semua",
     mapel: item.mapel,
     judul: item.judul,
     deskripsi: item.deskripsi || null,
     deadline: item.deadline,
-    status: item.status || 'Ada Tugas',
+    status: item.status || "Ada Tugas",
     guru: item.guru || null,
     created_at: new Date().toISOString(),
   };
@@ -776,7 +895,7 @@ export async function addTugas(item) {
   if (client) {
     try {
       const { data, error } = await client
-        .from('tugas')
+        .from("tugas")
         .insert([payload])
         .select()
         .single();
@@ -784,10 +903,13 @@ export async function addTugas(item) {
       if (!error && data) {
         inserted = data;
       } else {
-        console.warn('Insert tugas Supabase gagal, simpan lokal:', error?.message);
+        console.warn(
+          "Insert tugas Supabase gagal, simpan lokal:",
+          error?.message,
+        );
       }
     } catch (err) {
-      console.warn('Insert tugas Supabase exception:', err);
+      console.warn("Insert tugas Supabase exception:", err);
     }
   }
 
@@ -796,7 +918,7 @@ export async function addTugas(item) {
   const record = inserted || { ...payload, id: Date.now() };
   const updated = [record, ...current];
   safeSet(TUGAS_STORAGE_KEY, updated);
-  emitWindowEvent('classhub:tugas-updated');
+  emitWindowEvent("classhub:tugas-updated");
 
   return record;
 }
@@ -806,12 +928,16 @@ export async function addTugas(item) {
  */
 export async function updateTugas(id, updates) {
   const payload = {
-    ...(updates.prodi !== undefined && { prodi: updates.prodi || 'Semua' }),
+    ...(updates.prodi !== undefined && { prodi: updates.prodi || "Semua" }),
     ...(updates.mapel !== undefined && { mapel: updates.mapel }),
     ...(updates.judul !== undefined && { judul: updates.judul }),
-    ...(updates.deskripsi !== undefined && { deskripsi: updates.deskripsi || null }),
+    ...(updates.deskripsi !== undefined && {
+      deskripsi: updates.deskripsi || null,
+    }),
     ...(updates.deadline !== undefined && { deadline: updates.deadline }),
-    ...(updates.status !== undefined && { status: updates.status || 'Ada Tugas' }),
+    ...(updates.status !== undefined && {
+      status: updates.status || "Ada Tugas",
+    }),
     ...(updates.guru !== undefined && { guru: updates.guru || null }),
   };
 
@@ -821,29 +947,35 @@ export async function updateTugas(id, updates) {
   if (client) {
     try {
       const { data, error } = await client
-        .from('tugas')
+        .from("tugas")
         .update(payload)
-        .eq('id', id)
+        .eq("id", id)
         .select()
         .single();
 
       if (!error && data) {
         updatedRecord = data;
       } else {
-        console.warn('Update tugas Supabase gagal, simpan lokal:', error?.message);
+        console.warn(
+          "Update tugas Supabase gagal, simpan lokal:",
+          error?.message,
+        );
       }
     } catch (err) {
-      console.warn('Update tugas Supabase exception:', err);
+      console.warn("Update tugas Supabase exception:", err);
     }
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const existing = current.find(t => sameId(t.id, id));
-  const record = updatedRecord || (existing ? { ...existing, ...payload } : null);
-  const updated = record ? current.map(t => (sameId(t.id, id) ? record : t)) : current;
+  const existing = current.find((t) => sameId(t.id, id));
+  const record =
+    updatedRecord || (existing ? { ...existing, ...payload } : null);
+  const updated = record
+    ? current.map((t) => (sameId(t.id, id) ? record : t))
+    : current;
   safeSet(TUGAS_STORAGE_KEY, updated);
-  emitWindowEvent('classhub:tugas-updated');
+  emitWindowEvent("classhub:tugas-updated");
 
   return record;
 }
@@ -856,20 +988,24 @@ export async function updateTugasStatus(id, newStatus) {
 
   if (client) {
     const { error } = await client
-      .from('tugas')
+      .from("tugas")
       .update({ status: newStatus })
-      .eq('id', id);
+      .eq("id", id);
     if (error) {
-      console.warn('Gagal update status tugas di Supabase:', error.message);
-      throw new Error(error.message || 'Gagal memperbarui status tugas di server.');
+      console.warn("Gagal update status tugas di Supabase:", error.message);
+      throw new Error(
+        error.message || "Gagal memperbarui status tugas di server.",
+      );
     }
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.map(t => (sameId(t.id, id) ? { ...t, status: newStatus } : t));
+  const updated = current.map((t) =>
+    sameId(t.id, id) ? { ...t, status: newStatus } : t,
+  );
   safeSet(TUGAS_STORAGE_KEY, updated);
-  emitWindowEvent('classhub:tugas-updated');
+  emitWindowEvent("classhub:tugas-updated");
   return { id, status: newStatus };
 }
 
@@ -879,43 +1015,44 @@ export async function updateTugasStatus(id, newStatus) {
 export async function deleteTugasItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    const { error } = await client.from('tugas').delete().eq('id', id);
+    const { error } = await client.from("tugas").delete().eq("id", id);
     if (error) {
-      console.warn('Gagal delete tugas di Supabase:', error.message);
-      throw new Error(error.message || 'Gagal menghapus tugas di server.');
+      console.warn("Gagal delete tugas di Supabase:", error.message);
+      throw new Error(error.message || "Gagal menghapus tugas di server.");
     }
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const updated = current.filter(t => !sameId(t.id, id));
+  const updated = current.filter((t) => !sameId(t.id, id));
   safeSet(TUGAS_STORAGE_KEY, updated);
-  emitWindowEvent('classhub:tugas-updated');
+  emitWindowEvent("classhub:tugas-updated");
   return true;
 }
-
 
 // ==========================================
 // PENGUMUMAN API
 // ==========================================
-const PENGUMUMAN_STORAGE_KEY = 'classhub_pengumuman_v1';
-const PENGUMUMAN_TABLE = 'pengumuman';
+const PENGUMUMAN_STORAGE_KEY = "classhub_pengumuman_v1";
+const PENGUMUMAN_TABLE = "pengumuman";
 
 /**
  * Normalisasi record pengumuman agar UI selalu menerima bentuk yang sama
  * meskipun sumbernya Supabase, localStorage lama, atau hasil input form.
  */
 function normalizePengumuman(item) {
-  if (!item || typeof item !== 'object') return null;
-  const judul = String(item.judul ?? item.title ?? '').trim();
+  if (!item || typeof item !== "object") return null;
+  const judul = String(item.judul ?? item.title ?? "").trim();
   if (!judul) return null;
   return {
     ...item,
-    id: item.id ?? `lokal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id:
+      item.id ??
+      `lokal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     judul,
-    isi: String(item.isi ?? item.deskripsi ?? '').trim(),
-    kategori: String(item.kategori ?? '').trim() || 'Umum',
-    penulis: String(item.penulis ?? '').trim() || 'Admin Fakultas',
+    isi: String(item.isi ?? item.deskripsi ?? "").trim(),
+    kategori: String(item.kategori ?? "").trim() || "Umum",
+    penulis: String(item.penulis ?? "").trim() || "Admin Fakultas",
     created_at: item.created_at || new Date().toISOString(),
   };
 }
@@ -930,22 +1067,30 @@ export async function getPengumumanList() {
     try {
       const { data, error } = await client
         .from(PENGUMUMAN_TABLE)
-        .select('*')
-        .order('created_at', { ascending: false });
+        .select("*")
+        .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(data)) {
         const normalized = data.map(normalizePengumuman).filter(Boolean);
         safeSet(PENGUMUMAN_STORAGE_KEY, normalized);
         return { data: normalized, isSupabase: true };
       }
-      console.warn('Supabase pengumuman fetch error, fallback ke local storage:', error?.message);
+      console.warn(
+        "Supabase pengumuman fetch error, fallback ke local storage:",
+        error?.message,
+      );
     } catch (e) {
-      console.warn('Supabase pengumuman fetch exception, fallback ke local storage:', e);
+      console.warn(
+        "Supabase pengumuman fetch exception, fallback ke local storage:",
+        e,
+      );
     }
   }
 
   const saved = safeGet(PENGUMUMAN_STORAGE_KEY, []);
-  const list = Array.isArray(saved) ? saved.map(normalizePengumuman).filter(Boolean) : [];
+  const list = Array.isArray(saved)
+    ? saved.map(normalizePengumuman).filter(Boolean)
+    : [];
   return { data: list, isSupabase: false };
 }
 
@@ -955,15 +1100,15 @@ export async function getPengumumanList() {
  */
 export async function addPengumuman(item) {
   const payload = {
-    judul: String(item.judul || '').trim(),
-    isi: String(item.isi || '').trim(),
-    kategori: String(item.kategori || '').trim() || 'Umum',
-    penulis: String(item.penulis || '').trim() || 'Admin Fakultas',
+    judul: String(item.judul || "").trim(),
+    isi: String(item.isi || "").trim(),
+    kategori: String(item.kategori || "").trim() || "Umum",
+    penulis: String(item.penulis || "").trim() || "Admin Fakultas",
     created_at: new Date().toISOString(),
   };
 
   if (!payload.judul) {
-    throw new Error('Judul pengumuman wajib diisi.');
+    throw new Error("Judul pengumuman wajib diisi.");
   }
 
   const client = getSupabaseClient();
@@ -980,16 +1125,21 @@ export async function addPengumuman(item) {
       if (!error && data) {
         inserted = data;
       } else {
-        console.warn('Insert pengumuman Supabase gagal, simpan lokal:', error?.message);
+        console.warn(
+          "Insert pengumuman Supabase gagal, simpan lokal:",
+          error?.message,
+        );
       }
     } catch (err) {
-      console.warn('Insert pengumuman Supabase exception:', err);
+      console.warn("Insert pengumuman Supabase exception:", err);
     }
   }
 
   const saved = safeGet(PENGUMUMAN_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const record = normalizePengumuman(inserted || { ...payload, id: Date.now() });
+  const record = normalizePengumuman(
+    inserted || { ...payload, id: Date.now() },
+  );
   safeSet(PENGUMUMAN_STORAGE_KEY, [record, ...current]);
   return record;
 }
@@ -1000,37 +1150,42 @@ export async function addPengumuman(item) {
 export async function deletePengumumanItem(id) {
   const client = getSupabaseClient();
   if (client) {
-    const { error } = await client.from(PENGUMUMAN_TABLE).delete().eq('id', id);
+    const { error } = await client.from(PENGUMUMAN_TABLE).delete().eq("id", id);
     if (error) {
-      console.warn('Gagal delete pengumuman di Supabase:', error.message);
-      throw new Error(error.message || 'Gagal menghapus pengumuman di server.');
+      console.warn("Gagal delete pengumuman di Supabase:", error.message);
+      throw new Error(error.message || "Gagal menghapus pengumuman di server.");
     }
   }
 
   const saved = safeGet(PENGUMUMAN_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  safeSet(PENGUMUMAN_STORAGE_KEY, current.filter(item => !sameId(item.id, id)));
+  safeSet(
+    PENGUMUMAN_STORAGE_KEY,
+    current.filter((item) => !sameId(item.id, id)),
+  );
   return true;
 }
-
 
 // ==========================================
 // GALERI API
 // ==========================================
-const GALERI_STORAGE_KEY = 'classhub_galeri_data';
-const GALERI_TABLE = 'galeri';
+const GALERI_STORAGE_KEY = "classhub_galeri_data";
+const GALERI_TABLE = "galeri";
 
 function normalizeGaleriItem(item) {
-  if (!item || typeof item !== 'object') return null;
-  const url = String(item.url || '').trim();
-  const caption = String(item.caption || '').trim();
+  if (!item || typeof item !== "object") return null;
+  const url = String(item.url || "").trim();
+  const caption = String(item.caption || "").trim();
   if (!url || !caption) return null;
   return {
-    id: String(item.id ?? `galeri_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`),
+    id: String(
+      item.id ??
+        `galeri_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    ),
     url,
-    fileName: String(item.fileName ?? item.file_name ?? '').trim(),
+    fileName: String(item.fileName ?? item.file_name ?? "").trim(),
     caption,
-    date: String(item.date || '').trim(),
+    date: String(item.date || "").trim(),
     created_at: item.created_at || new Date().toISOString(),
   };
 }
@@ -1044,23 +1199,32 @@ export async function getGaleriList() {
     try {
       const { data, error } = await client
         .from(GALERI_TABLE)
-        .select('*')
-        .order('created_at', { ascending: false });
+        .select("*")
+        .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(data)) {
         const normalized = data.map(normalizeGaleriItem).filter(Boolean);
         safeSet(GALERI_STORAGE_KEY, normalized);
         return { data: normalized, isSupabase: true };
       }
-      console.warn('Supabase galeri fetch error, fallback ke local storage:', error?.message);
+      console.warn(
+        "Supabase galeri fetch error, fallback ke local storage:",
+        error?.message,
+      );
     } catch (e) {
-      console.warn('Supabase galeri fetch exception, fallback ke local storage:', e);
+      console.warn(
+        "Supabase galeri fetch exception, fallback ke local storage:",
+        e,
+      );
     }
   }
 
   const saved = safeGet(GALERI_STORAGE_KEY, null);
   if (Array.isArray(saved)) {
-    return { data: saved.map(normalizeGaleriItem).filter(Boolean), isSupabase: false };
+    return {
+      data: saved.map(normalizeGaleriItem).filter(Boolean),
+      isSupabase: false,
+    };
   }
   return { data: null, isSupabase: false };
 }
@@ -1085,19 +1249,20 @@ export async function saveGaleriList(items) {
       const payload = normalizedList.map((item, index) => ({
         id: String(item.id),
         url: item.url,
-        file_name: item.fileName || '',
+        file_name: item.fileName || "",
         caption: item.caption,
-        date: item.date || '',
-        created_at: item.created_at || new Date(Date.now() - index * 1000).toISOString(),
+        date: item.date || "",
+        created_at:
+          item.created_at || new Date(Date.now() - index * 1000).toISOString(),
       }));
 
       if (payload.length > 0) {
         const { error } = await client
           .from(GALERI_TABLE)
-          .upsert(payload, { onConflict: 'id' });
+          .upsert(payload, { onConflict: "id" });
         if (error) {
           syncError = error.message;
-          console.warn('Gagal sync galeri ke Supabase:', error.message);
+          console.warn("Gagal sync galeri ke Supabase:", error.message);
         } else {
           synced = true;
         }
@@ -1105,8 +1270,8 @@ export async function saveGaleriList(items) {
         synced = true;
       }
     } catch (err) {
-      syncError = err.message || 'Gagal menghubungi Supabase';
-      console.warn('Exception sync galeri ke Supabase:', err);
+      syncError = err.message || "Gagal menghubungi Supabase";
+      console.warn("Exception sync galeri ke Supabase:", err);
     }
   }
 
@@ -1117,7 +1282,9 @@ export async function saveGaleriList(items) {
  * Menghapus 1 foto galeri dari Supabase dan localStorage.
  */
 export async function deleteGaleriItem(id, remainingItems = []) {
-  const normalizedRemaining = (Array.isArray(remainingItems) ? remainingItems : [])
+  const normalizedRemaining = (
+    Array.isArray(remainingItems) ? remainingItems : []
+  )
     .map(normalizeGaleriItem)
     .filter(Boolean);
   safeSet(GALERI_STORAGE_KEY, normalizedRemaining);
@@ -1131,22 +1298,21 @@ export async function deleteGaleriItem(id, remainingItems = []) {
       const { error } = await client
         .from(GALERI_TABLE)
         .delete()
-        .eq('id', String(id));
+        .eq("id", String(id));
       if (error) {
         syncError = error.message;
-        console.warn('Gagal menghapus galeri di Supabase:', error.message);
+        console.warn("Gagal menghapus galeri di Supabase:", error.message);
       } else {
         synced = true;
       }
     } catch (err) {
-      syncError = err.message || 'Gagal menghapus galeri di Supabase';
-      console.warn('Exception delete galeri di Supabase:', err);
+      syncError = err.message || "Gagal menghapus galeri di Supabase";
+      console.warn("Exception delete galeri di Supabase:", err);
     }
   }
 
   return { data: normalizedRemaining, synced, error: syncError };
 }
-
 
 // ==========================================
 // SITE VISITOR COUNTER API (REALTIME)
@@ -1156,14 +1322,14 @@ export async function recordSiteVisit() {
   if (!client) return null;
 
   try {
-    const { data, error } = await client.rpc('increment_visitors');
+    const { data, error } = await client.rpc("increment_visitors");
     if (error) {
-      console.warn('Gagal mencatat kunjungan situs:', error.message);
+      console.warn("Gagal mencatat kunjungan situs:", error.message);
       return null;
     }
-    return typeof data === 'number' ? data : (data ?? null);
+    return typeof data === "number" ? data : (data ?? null);
   } catch (err) {
-    console.warn('Exception recordSiteVisit:', err);
+    console.warn("Exception recordSiteVisit:", err);
     return null;
   }
 }
@@ -1174,18 +1340,224 @@ export async function getSiteVisitorCount() {
 
   try {
     const { data, error } = await client
-      .from('site_stats')
-      .select('total_visits')
-      .eq('id', 'main')
+      .from("site_stats")
+      .select("total_visits")
+      .eq("id", "main")
       .single();
 
     if (error) {
-      console.warn('Gagal mengambil jumlah pengunjung:', error.message);
+      console.warn("Gagal mengambil jumlah pengunjung:", error.message);
       return null;
     }
     return data?.total_visits ?? null;
   } catch (err) {
-    console.warn('Exception getSiteVisitorCount:', err);
+    console.warn("Exception getSiteVisitorCount:", err);
     return null;
   }
+}
+
+
+// ==========================================
+// STRUKTUR PENGURUS API (SUPABASE + STORAGE)
+// ==========================================
+const STRUKTUR_STORAGE_KEY = 'classhub_struktur_data';
+const STRUKTUR_TABLE = 'struktur_pengurus';
+const STRUKTUR_BUCKET = 'avatars';
+
+function normalizeStrukturItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const id = String(item.id || '').trim();
+  const name = String(item.name || '').trim();
+  const role = String(item.role || '').trim();
+  if (!id || !name || !role) return null;
+  return {
+    id,
+    name,
+    role,
+    level: Number(item.level) || 1,
+    photo: item.photo ? String(item.photo).trim() : '',
+  };
+}
+
+export async function getStrukturList() {
+  const client = getSupabaseClient();
+  if (client) {
+    try {
+      const { data, error } = await client
+        .from(STRUKTUR_TABLE)
+        .select('*')
+        .order('level', { ascending: true });
+
+      if (!error && Array.isArray(data)) {
+        const normalized = data.map(normalizeStrukturItem).filter(Boolean);
+        if (normalized.length > 0) {
+          safeSet(STRUKTUR_STORAGE_KEY, normalized);
+        }
+        return { data: normalized, isSupabase: true, error: null };
+      }
+      return {
+        data: [],
+        isSupabase: false,
+        error: error?.message || 'Gagal mengambil Struktur Pengurus dari Supabase.',
+      };
+    } catch (err) {
+      return {
+        data: [],
+        isSupabase: false,
+        error: err?.message || 'Gagal menghubungi Supabase.',
+      };
+    }
+  }
+
+  const saved = safeGet(STRUKTUR_STORAGE_KEY, []);
+  const list = Array.isArray(saved) ? saved.map(normalizeStrukturItem).filter(Boolean) : [];
+  return { data: list, isSupabase: false, error: null };
+}
+
+export async function saveStrukturList(items) {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase belum dikonfigurasi. Data tidak dapat disimpan ke cloud.');
+  }
+
+  const now = new Date().toISOString();
+  const payloads = (Array.isArray(items) ? items : [])
+    .map(normalizeStrukturItem)
+    .filter(Boolean)
+    .map((item) => ({
+      id: item.id,
+      name: item.name,
+      role: item.role,
+      level: item.level,
+      photo: item.photo || null,
+      updated_at: now,
+    }));
+
+  if (payloads.length === 0) {
+    throw new Error('Data Struktur Pengurus tidak valid.');
+  }
+
+  const { data, error } = await client
+    .from(STRUKTUR_TABLE)
+    .upsert(payloads, { onConflict: 'id' })
+    .select();
+
+  if (error) {
+    throw new Error(error.message || 'Gagal menyimpan Struktur Pengurus ke Supabase.');
+  }
+
+  const normalized = (Array.isArray(data) ? data : payloads)
+    .map(normalizeStrukturItem)
+    .filter(Boolean);
+
+  safeSet(STRUKTUR_STORAGE_KEY, normalized);
+  emitWindowEvent('classhub:struktur-updated');
+  return { data: normalized, isSupabase: true };
+}
+
+function compressImageToBlob(file, maxSize = 480, maxBytes = 150 * 1024) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+      const width = Math.max(1, Math.round((img.width || maxSize) * scale));
+      const height = Math.max(1, Math.round((img.height || maxSize) * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Canvas tidak tersedia untuk kompresi gambar.'));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const tryEncode = (mimeType, quality) =>
+        new Promise((res) => {
+          canvas.toBlob((blob) => res(blob), mimeType, quality);
+        });
+
+      (async () => {
+        const qualities = [0.82, 0.68, 0.54, 0.4];
+        for (const q of qualities) {
+          const webpBlob = await tryEncode('image/webp', q);
+          if (webpBlob && webpBlob.size <= maxBytes) {
+            resolve({ blob: webpBlob, ext: 'webp', mime: 'image/webp' });
+            return;
+          }
+        }
+        for (const q of qualities) {
+          const jpegBlob = await tryEncode('image/jpeg', q);
+          if (jpegBlob && jpegBlob.size <= maxBytes) {
+            resolve({ blob: jpegBlob, ext: 'jpg', mime: 'image/jpeg' });
+            return;
+          }
+        }
+        const fallbackBlob = await tryEncode('image/jpeg', 0.35);
+        if (fallbackBlob) {
+          resolve({ blob: fallbackBlob, ext: 'jpg', mime: 'image/jpeg' });
+        } else {
+          reject(new Error('Gagal mengompres gambar.'));
+        }
+      })();
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('File gambar tidak dapat dibaca.'));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+function blobToDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Gagal mengonversi gambar.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export async function uploadStrukturPhoto(file, positionId = 'pengurus') {
+  if (!file || !file.type?.startsWith('image/')) {
+    throw new Error('File harus berupa gambar (JPG, PNG, atau WebP).');
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('Ukuran file gambar maksimal 5 MB.');
+  }
+
+  const { blob, ext, mime } = await compressImageToBlob(file, 480, 150 * 1024);
+  const client = getSupabaseClient();
+
+  if (client) {
+    try {
+      const filePath = `struktur/${String(positionId).replace(/[^a-z0-9_-]/gi, '')}-${Date.now()}.${ext}`;
+      const { error: uploadError } = await client.storage
+        .from(STRUKTUR_BUCKET)
+        .upload(filePath, blob, {
+          contentType: mime,
+          upsert: true,
+        });
+
+      if (!uploadError) {
+        const { data: publicData } = client.storage
+          .from(STRUKTUR_BUCKET)
+          .getPublicUrl(filePath);
+        if (publicData?.publicUrl) {
+          return { url: publicData.publicUrl, mode: 'storage' };
+        }
+      }
+    } catch (err) {
+      console.warn('Supabase Storage upload gagal, gunakan kompresi Base64 untuk DB:', err);
+    }
+  }
+
+  const dataUrl = await blobToDataUrl(blob);
+  return { url: dataUrl, mode: 'compressed_base64' };
 }

@@ -33,6 +33,10 @@ import {
   getGaleriList,
   saveGaleriList,
   deleteGaleriItem,
+  getStrukturList,
+  saveStrukturList,
+  uploadStrukturPhoto,
+  getSupabaseClient,
 } from "../lib/supabase";
 import {
   JADWAL_UMIBA_S1_FTIA,
@@ -434,15 +438,26 @@ function StructurePhoto({ item }) {
   );
 }
 
-function StructureFileInput({ onChange }) {
-  const handleChange = (event) => {
+function StructureFileInput({ itemId, onChange, onNotify, onUploadingChange }) {
+  const handleChange = async (event) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) return;
-    if (file.size > 5 * 1024 * 1024) return;
-    const reader = new FileReader();
-    reader.onload = () => onChange(String(reader.result));
-    reader.readAsDataURL(file);
+    onUploadingChange?.(true);
+    try {
+      const { url, mode } = await uploadStrukturPhoto(file, itemId);
+      onChange(url);
+      onNotify?.(
+        mode === "storage"
+          ? "Foto berhasil diunggah ke Supabase Storage. Klik Simpan untuk menerapkan."
+          : "Foto dikompres & siap disimpan ke Supabase Database. Klik Simpan untuk menerapkan.",
+        "info",
+      );
+    } catch (err) {
+      onNotify?.(err?.message || "Gagal mengunggah foto pengurus.", "error");
+    } finally {
+      onUploadingChange?.(false);
+    }
   };
 
   return (
@@ -455,7 +470,9 @@ function StructureFileInput({ onChange }) {
   );
 }
 
-function StructureCard({ item, index, isDark, inputClass, onChange }) {
+function StructureCard({ item, index, isDark, inputClass, onChange, onNotify }) {
+  const [uploading, setUploading] = useState(false);
+
   return (
     <article
       className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -493,14 +510,19 @@ function StructureCard({ item, index, isDark, inputClass, onChange }) {
               value={item.photo?.startsWith("data:") ? "" : item.photo || ""}
               onChange={(event) => onChange(index, "photo", event.target.value)}
               className={`${inputClass} min-w-0 flex-1`}
-              placeholder="URL foto"
+              placeholder={item.photo?.startsWith("data:") ? "Foto terkompresi siap disimpan" : "URL foto"}
             />
             <label
-              className={`shrink-0 cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition ${isDark ? "border-white/10 text-indigo-300 hover:bg-indigo-500/10" : "border-indigo-200 text-indigo-600 hover:bg-indigo-50"}`}
+              className={`shrink-0 cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                uploading ? "opacity-60 pointer-events-none" : ""
+              } ${isDark ? "border-white/10 text-indigo-300 hover:bg-indigo-500/10" : "border-indigo-200 text-indigo-600 hover:bg-indigo-50"}`}
             >
-              Upload
+              {uploading ? "Mengunggah..." : "Upload"}
               <StructureFileInput
+                itemId={item.id}
                 onChange={(photo) => onChange(index, "photo", photo)}
+                onNotify={onNotify}
+                onUploadingChange={setUploading}
               />
             </label>
           </div>
@@ -600,6 +622,7 @@ function StrukturSection({
   handleStrukturSubmit,
   handleStrukturReset,
   handleStrukturChange,
+  onNotify,
 }) {
   return (
     <section className={panelClass}>
@@ -627,6 +650,7 @@ function StrukturSection({
               isDark={isDark}
               inputClass={inputClass}
               onChange={handleStrukturChange}
+              onNotify={onNotify}
             />
           ))}
         </div>
@@ -828,22 +852,45 @@ export default function Admin({
     const config = getSupabaseConfig();
     setSupaUrl(config.url || "");
     setSupaKey(config.key || "");
-    const savedStruktur = safeGet("classhub_struktur_data");
-    if (Array.isArray(savedStruktur)) {
-      const savedById = new Map(savedStruktur.map((item) => [item?.id, item]));
-      const normalizedStruktur = defaultStruktur.map((defaultItem) => ({
-        ...defaultItem,
-        ...(savedById.get(defaultItem.id) || {}),
-        id: defaultItem.id,
-        level: defaultItem.level,
-      }));
-      setStrukturList(normalizedStruktur);
-      safeSet("classhub_struktur_data", normalizedStruktur);
-    } else {
-      setStrukturList(defaultStruktur);
-      safeSet("classhub_struktur_data", defaultStruktur);
-    }
     let isMounted = true;
+
+    const syncStrukturFromSupabase = async () => {
+      try {
+        const res = await getStrukturList();
+        if (!isMounted) return;
+        if (Array.isArray(res?.data) && res.data.length > 0) {
+          const savedById = new Map(res.data.map((item) => [item?.id, item]));
+          const normalizedStruktur = defaultStruktur.map((defaultItem) => ({
+            ...defaultItem,
+            ...(savedById.get(defaultItem.id) || {}),
+            id: defaultItem.id,
+            level: defaultItem.level,
+          }));
+          setStrukturList(normalizedStruktur);
+        } else {
+          setStrukturList(defaultStruktur);
+        }
+      } catch (err) {
+        console.warn("Struktur Pengurus gagal dimuat dari Supabase:", err);
+      }
+    };
+
+    syncStrukturFromSupabase();
+
+    const client = getSupabaseClient();
+    const strukturChannel = client
+      ? client
+          .channel("struktur-pengurus-admin-realtime")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "struktur_pengurus" },
+            () => {
+              syncStrukturFromSupabase();
+            },
+          )
+          .subscribe()
+      : null;
+
     const savedGallery = safeGet("classhub_galeri_data");
     setGaleriList(Array.isArray(savedGallery) ? savedGallery : defaultGaleri);
     if (!Array.isArray(savedGallery))
@@ -859,6 +906,9 @@ export default function Admin({
 
     return () => {
       isMounted = false;
+      if (client && strukturChannel) {
+        client.removeChannel(strukturChannel);
+      }
     };
   }, []);
   const onUpdateMenfestRef = useRef(onUpdateMenfest);
@@ -1247,12 +1297,6 @@ export default function Admin({
     notify("Foto galeri berhasil dihapus.");
   };
 
-  const persistStruktur = (nextList) => {
-    setStrukturList(nextList);
-    safeSet("classhub_struktur_data", nextList);
-    window.dispatchEvent(new Event("classhub:struktur-updated"));
-  };
-
   const handleStrukturChange = (index, field, value) => {
     setStrukturList((prev) => {
       const updated = [...prev];
@@ -1261,7 +1305,7 @@ export default function Admin({
     });
   };
 
-  const handleStrukturSubmit = (event) => {
+  const handleStrukturSubmit = async (event) => {
     event.preventDefault();
     if (strukturList.some((item) => !item.name?.trim() || !item.role?.trim())) {
       notify(
@@ -1279,13 +1323,47 @@ export default function Admin({
         item.photo?.trim() ||
         `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name.trim())}`,
     }));
-    persistStruktur(nextList);
-    setStrukturSaving(false);
-    notify("Struktur Pengurus Berhasil Disimpan!", "success");
+
+    try {
+      const { data } = await saveStrukturList(nextList);
+      const savedById = new Map((data || nextList).map((item) => [item?.id, item]));
+      const merged = defaultStruktur.map((defaultItem) => ({
+        ...defaultItem,
+        ...(savedById.get(defaultItem.id) || {}),
+        id: defaultItem.id,
+        level: defaultItem.level,
+      }));
+      setStrukturList(merged);
+      notify("Struktur Pengurus berhasil disimpan ke Supabase Cloud!", "success");
+    } catch (error) {
+      notify(
+        error?.message || "Gagal menyimpan Struktur Pengurus ke Supabase.",
+        "error",
+      );
+    } finally {
+      setStrukturSaving(false);
+    }
   };
 
-  const handleStrukturReset = () => {
-    setStrukturList(defaultStruktur.map((item) => ({ ...item })));
+  const handleStrukturReset = async () => {
+    try {
+      const res = await getStrukturList();
+      if (Array.isArray(res?.data) && res.data.length > 0) {
+        const savedById = new Map(res.data.map((item) => [item?.id, item]));
+        setStrukturList(
+          defaultStruktur.map((defaultItem) => ({
+            ...defaultItem,
+            ...(savedById.get(defaultItem.id) || {}),
+            id: defaultItem.id,
+            level: defaultItem.level,
+          })),
+        );
+      } else {
+        setStrukturList(defaultStruktur.map((item) => ({ ...item })));
+      }
+    } catch {
+      setStrukturList(defaultStruktur.map((item) => ({ ...item })));
+    }
     notify("Perubahan struktur dibatalkan.", "info");
   };
   const handleTugasSubmit = async (event) => {
@@ -2529,6 +2607,7 @@ export default function Admin({
               handleStrukturSubmit={handleStrukturSubmit}
               handleStrukturReset={handleStrukturReset}
               handleStrukturChange={handleStrukturChange}
+              onNotify={notify}
             />
           )}
 

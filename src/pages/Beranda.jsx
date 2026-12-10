@@ -12,7 +12,7 @@ import {
 import JadwalHariIniLive from '../components/JadwalHariIniLive';
 import AnimatedCounter from '../components/AnimatedCounter';
 import ResponsiveModal from '../components/ResponsiveModal';
-import { getPengumumanList, getGaleriList } from '../lib/supabase';
+import { getPengumumanList, getGaleriList, getStrukturList, getSupabaseClient } from '../lib/supabase';
 import { isTugasAktif } from '../utils/tugasStatus';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
@@ -407,26 +407,54 @@ export default function Beranda({
   }, []);
 
   useEffect(() => {
-    const loadStruktur = () => {
-      const saved = safeGet('classhub_struktur_data', null);
-      if (!Array.isArray(saved)) {
-        safeSet('classhub_struktur_data', defaultStruktur);
-        setStruktur(defaultStruktur);
-        return;
+    let isMounted = true;
+
+    const loadStruktur = async () => {
+      try {
+        const res = await getStrukturList();
+        if (!isMounted) return;
+        if (Array.isArray(res?.data) && res.data.length > 0) {
+          const savedById = new Map(res.data.map(item => [item?.id, item]));
+          setStruktur(defaultStruktur.map(defaultItem => ({
+            ...defaultItem,
+            ...(savedById.get(defaultItem.id) || {}),
+            id: defaultItem.id,
+            level: defaultItem.level,
+          })));
+          return;
+        }
+      } catch (err) {
+        console.warn('Gagal memuat Struktur Pengurus:', err);
       }
-      const savedById = new Map(saved.map(item => [item?.id, item]));
-      setStruktur(defaultStruktur.map(defaultItem => ({
-        ...defaultItem,
-        ...(savedById.get(defaultItem.id) || {}),
-        id: defaultItem.id,
-        level: defaultItem.level,
-      })));
+
+      if (isMounted) {
+        setStruktur(defaultStruktur);
+      }
     };
 
     loadStruktur();
+
+    const client = getSupabaseClient();
+    const strukturChannel = client
+      ? client
+          .channel('struktur-pengurus-beranda-realtime')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'struktur_pengurus' },
+            () => {
+              loadStruktur();
+            },
+          )
+          .subscribe()
+      : null;
+
     window.addEventListener('storage', loadStruktur);
     window.addEventListener('classhub:struktur-updated', loadStruktur);
     return () => {
+      isMounted = false;
+      if (client && strukturChannel) {
+        client.removeChannel(strukturChannel);
+      }
       window.removeEventListener('storage', loadStruktur);
       window.removeEventListener('classhub:struktur-updated', loadStruktur);
     };

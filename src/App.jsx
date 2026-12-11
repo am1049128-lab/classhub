@@ -36,6 +36,7 @@ import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider, useToast } from "./context/ToastContext";
 import { initialProdi, classInfo as defaultClassInfo } from "./data/dummy";
 import {
+  broadcastVisitorUpdate,
   getAdminSession,
   getAnggotaList,
   getMenfestList,
@@ -64,7 +65,10 @@ function AppContent() {
       .then(() => getTotalVisitors())
       .then((total) => {
         if (typeof total === "number") {
-          setVisitorCount(total);
+          setVisitorCount((prev) =>
+            typeof prev === "number" ? Math.max(prev, total) : total,
+          );
+          broadcastVisitorUpdate(total);
         }
       })
       .finally(() => setVisitorLoaded(true));

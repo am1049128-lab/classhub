@@ -169,6 +169,8 @@ export function saveSupabaseConfig(url, key) {
   else safeRemove("classhub_supabase_key");
 
   supabaseInstance = null;
+  visitorChannel = null;
+  visitorChannelSubscribed = false;
 }
 
 // ==========================================
@@ -1678,6 +1680,142 @@ export async function getTotalVisitors() {
   } catch (err) {
     console.warn('Exception getTotalVisitors (fallback aman):', err);
     return null;
+  }
+}
+
+const VISITOR_REALTIME_TOPIC = 'daily-visitors-live';
+const VISITOR_BROADCAST_EVENT = 'visitor-update';
+const visitorListeners = new Set();
+let visitorChannel = null;
+let visitorChannelSubscribed = false;
+let pendingVisitorBroadcast = null;
+let ephemeralVisitorTimer = null;
+
+function notifyVisitorListeners(total) {
+  const parsed = Number(total);
+  if (!Number.isFinite(parsed) || parsed < 0) return;
+  visitorListeners.forEach((cb) => {
+    try {
+      cb(parsed);
+    } catch (err) {
+      console.warn('Visitor listener callback error:', err);
+    }
+  });
+}
+
+function sendVisitorBroadcastPayload(channel, total) {
+  if (!channel || typeof total !== 'number' || !Number.isFinite(total)) return;
+  channel
+    .send({
+      type: 'broadcast',
+      event: VISITOR_BROADCAST_EVENT,
+      payload: { total },
+    })
+    .catch((err) => {
+      console.warn('Gagal broadcast visitor update:', err);
+    });
+}
+
+function ensureVisitorRealtimeChannel() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  if (ephemeralVisitorTimer) {
+    clearTimeout(ephemeralVisitorTimer);
+    ephemeralVisitorTimer = null;
+  }
+
+  if (!visitorChannel) {
+    visitorChannelSubscribed = false;
+    visitorChannel = client
+      .channel(VISITOR_REALTIME_TOPIC)
+      .on('broadcast', { event: VISITOR_BROADCAST_EVENT }, (msg) => {
+        const nextTotal = msg?.payload?.total;
+        if (nextTotal !== undefined && nextTotal !== null) {
+          notifyVisitorListeners(nextTotal);
+        }
+      })
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: DAILY_VISITORS_TABLE,
+        },
+        () => {
+          getTotalVisitors().then((total) => {
+            if (typeof total === 'number') notifyVisitorListeners(total);
+          });
+        },
+      )
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          visitorChannelSubscribed = true;
+          if (pendingVisitorBroadcast !== null) {
+            const totalToSend = pendingVisitorBroadcast;
+            pendingVisitorBroadcast = null;
+            sendVisitorBroadcastPayload(visitorChannel, totalToSend);
+          }
+          getTotalVisitors().then((total) => {
+            if (typeof total === 'number') notifyVisitorListeners(total);
+          });
+        } else if (
+          status === 'CLOSED' ||
+          status === 'CHANNEL_ERROR' ||
+          status === 'TIMED_OUT'
+        ) {
+          visitorChannelSubscribed = false;
+        }
+      });
+  }
+
+  return visitorChannel;
+}
+
+export function subscribeVisitorUpdates(listener) {
+  if (typeof listener !== 'function') return () => {};
+  visitorListeners.add(listener);
+  ensureVisitorRealtimeChannel();
+
+  return () => {
+    visitorListeners.delete(listener);
+    if (visitorListeners.size === 0 && visitorChannel) {
+      const client = getSupabaseClient();
+      const ch = visitorChannel;
+      visitorChannel = null;
+      visitorChannelSubscribed = false;
+      if (client && ch) {
+        client.removeChannel(ch);
+      }
+    }
+  };
+}
+
+export function broadcastVisitorUpdate(total) {
+  const parsed = Number(total);
+  if (!Number.isFinite(parsed) || parsed < 0) return;
+
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  if (visitorChannel && visitorChannelSubscribed) {
+    sendVisitorBroadcastPayload(visitorChannel, parsed);
+    return;
+  }
+
+  pendingVisitorBroadcast = parsed;
+  ensureVisitorRealtimeChannel();
+
+  if (visitorListeners.size === 0) {
+    ephemeralVisitorTimer = setTimeout(() => {
+      ephemeralVisitorTimer = null;
+      if (visitorListeners.size === 0 && visitorChannel) {
+        const ch = visitorChannel;
+        visitorChannel = null;
+        visitorChannelSubscribed = false;
+        client.removeChannel(ch);
+      }
+    }, 5000);
   }
 }
 

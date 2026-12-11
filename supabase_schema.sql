@@ -345,3 +345,16 @@ ON public.daily_visitors FOR UPDATE USING (true) WITH CHECK (true);
 
 GRANT SELECT, INSERT, UPDATE ON public.daily_visitors TO anon, authenticated;
 
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'daily_visitors'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.daily_visitors;
+  END IF;
+END $$;
+

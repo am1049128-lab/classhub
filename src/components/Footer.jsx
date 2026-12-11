@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Eye } from "lucide-react";
-import { getTotalVisitors, getSupabaseClient } from "../lib/supabase";
+import { getTotalVisitors, subscribeVisitorUpdates } from "../lib/supabase";
 
 export default function Footer({
   setActivePage,
@@ -17,63 +17,81 @@ export default function Footer({
 
   useEffect(() => {
     let isMounted = true;
+    const hasParentLoader = typeof propVisitorLoaded === "boolean";
 
     const applyVisitorCount = (nextCount) => {
-      if (!isMounted || typeof nextCount !== "number") return;
+      const parsed = Number(nextCount);
+      if (!isMounted || !Number.isFinite(parsed) || parsed < 0) return;
       setLocalVisitorCount((prev) =>
-        typeof prev === "number" ? Math.max(prev, nextCount) : nextCount,
+        typeof prev === "number" ? Math.max(prev, parsed) : parsed,
       );
       onVisitorCountChange?.((prev) =>
-        typeof prev === "number" ? Math.max(prev, nextCount) : nextCount,
+        typeof prev === "number" ? Math.max(prev, parsed) : parsed,
       );
     };
 
+    const refreshVisitorCount = () =>
+      getTotalVisitors().then((count) => {
+        applyVisitorCount(count);
+        return count;
+      });
+
     // Jika parent (App) belum menangani fetch kunjungan, ambil langsung dari Footer.
-    if (typeof propVisitorLoaded !== "boolean") {
-      getTotalVisitors()
-        .then((count) => {
-          applyVisitorCount(count);
-        })
-        .finally(() => {
-          if (isMounted) setLocalVisitorLoaded(true);
-        });
+    if (!hasParentLoader) {
+      refreshVisitorCount().finally(() => {
+        if (isMounted) setLocalVisitorLoaded(true);
+      });
     }
 
-    const client = getSupabaseClient();
-    if (!client) {
-      return () => {
-        isMounted = false;
-      };
-    }
-
-    // Tunda subscription Realtime agar tidak bersaing dengan main-thread saat initial paint.
-    let channel = null;
-    const subscribeTimer = window.setTimeout(() => {
+    // Langganan real-time instan (Supabase Broadcast + Postgres Changes)
+    let unsubscribeRealtime = () => {};
+    const subscribeTimer = setTimeout(() => {
       if (!isMounted) return;
-      channel = client
-        .channel("daily-visitors-realtime")
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "daily_visitors",
-          },
-          () => {
-            getTotalVisitors().then((count) => {
-              applyVisitorCount(count);
-            });
-          },
-        )
-        .subscribe();
-    }, 1500);
+      unsubscribeRealtime = subscribeVisitorUpdates((count) => {
+        applyVisitorCount(count);
+        if (isMounted && !hasParentLoader) {
+          setLocalVisitorLoaded(true);
+        }
+      });
+    }, 300);
+
+    // Sinkronisasi otomatis berkala saat tab aktif & saat tab kembali fokus/online
+    const pollInterval = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        refreshVisitorCount();
+      }
+    }, 8000);
+
+    const handleResumeSync = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        refreshVisitorCount();
+      }
+    };
+
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", handleResumeSync);
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("focus", handleResumeSync);
+      window.addEventListener("online", handleResumeSync);
+    }
 
     return () => {
       isMounted = false;
-      window.clearTimeout(subscribeTimer);
-      if (channel) client.removeChannel(channel);
+      clearTimeout(subscribeTimer);
+      clearInterval(pollInterval);
+      unsubscribeRealtime();
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", handleResumeSync);
+      }
+      if (typeof window !== "undefined") {
+        window.removeEventListener("focus", handleResumeSync);
+        window.removeEventListener("online", handleResumeSync);
+      }
     };
-  }, [onVisitorCountChange, propVisitorLoaded]);
+    // Sengaja hanya bergantung pada onVisitorCountChange agar channel Realtime tidak di-reset saat propVisitorLoaded berubah.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onVisitorCountChange]);
   const quickLinks = [
     { id: "beranda", label: "Beranda" },
     { id: "prodi", label: "Prodi & Anggota" },

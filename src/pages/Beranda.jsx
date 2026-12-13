@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { classInfo as defaultClassInfo, galeri as defaultGaleri, defaultStruktur, initialProdi } from '../data/dummy';
 import { safeGet, safeSet } from '../utils/storage';
@@ -314,6 +314,191 @@ function BirthdayWidget({ siswaList = [] }) {
           </div>
         );
       })}
+    </div>
+  );
+}
+
+const GALERI_FALLBACK_RATIO = 4 / 3;
+const GALERI_GAP_PX = 12;
+
+function clampPhotoRatio(ratio) {
+  if (!Number.isFinite(ratio) || ratio <= 0) return GALERI_FALLBACK_RATIO;
+  return Math.min(2.35, Math.max(0.55, ratio));
+}
+
+function buildAdaptiveGaleriRows(items, ratioMap, containerWidth) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+
+  const safeWidth = Math.max(280, containerWidth || 920);
+  const isMobile = safeWidth < 560;
+  const isTablet = safeWidth >= 560 && safeWidth < 900;
+  const targetAspect = isMobile ? 1.55 : isTablet ? 2.35 : 3.05;
+  const maxItemsPerRow = isMobile ? 2 : isTablet ? 3 : 4;
+  const maxRowHeight = isMobile ? 310 : isTablet ? 340 : 380;
+  const minRowHeight = isMobile ? 145 : 185;
+
+  const n = items.length;
+  const ratios = items.map((item) => clampPhotoRatio(ratioMap[item.id] ?? item.aspectRatio));
+
+  if (n === 1) {
+    const singleRatio = ratios[0];
+    const height = Math.min(420, Math.max(200, safeWidth / singleRatio));
+    return [{ items: [{ item: items[0], ratio: singleRatio }], ratioSum: singleRatio, height, isSingle: true }];
+  }
+
+  const dp = Array(n + 1).fill(Infinity);
+  const nextBreak = Array(n).fill(n);
+  dp[n] = 0;
+
+  for (let i = n - 1; i >= 0; i -= 1) {
+    let ratioSum = 0;
+    for (let j = i; j < Math.min(n, i + maxItemsPerRow); j += 1) {
+      ratioSum += ratios[j];
+      const count = j - i + 1;
+      const isLastRow = j === n - 1;
+      const usableWidth = Math.max(220, safeWidth - GALERI_GAP_PX * (count - 1));
+      const rowHeight = usableWidth / ratioSum;
+
+      let cost = Math.pow(ratioSum - targetAspect, 2);
+      const allowSingleWide = (isMobile && ratios[j] >= 1.15) || (isLastRow && ratios[j] >= 1.65);
+      if (count === 1 && !allowSingleWide) {
+        cost += 6.5;
+      }
+      if (rowHeight > maxRowHeight) {
+        cost += Math.pow((rowHeight - maxRowHeight) / 55, 2) * 2.5;
+      } else if (rowHeight < minRowHeight) {
+        cost += Math.pow((minRowHeight - rowHeight) / 45, 2) * 2.5;
+      }
+      if (isLastRow && count >= 2) {
+        cost *= 0.85;
+      }
+
+      const totalCost = cost + dp[j + 1];
+      if (totalCost < dp[i]) {
+        dp[i] = totalCost;
+        nextBreak[i] = j + 1;
+      }
+    }
+  }
+
+  const rows = [];
+  let cursor = 0;
+  while (cursor < n) {
+    const end = nextBreak[cursor];
+    const rowItems = [];
+    let ratioSum = 0;
+    for (let k = cursor; k < end; k += 1) {
+      rowItems.push({ item: items[k], ratio: ratios[k] });
+      ratioSum += ratios[k];
+    }
+    const usableWidth = Math.max(220, safeWidth - GALERI_GAP_PX * (rowItems.length - 1));
+    const height = Math.round(Math.min(maxRowHeight, Math.max(minRowHeight, usableWidth / ratioSum)));
+    rows.push({ items: rowItems, ratioSum, height, isSingle: false });
+    cursor = end;
+  }
+
+  return rows;
+}
+
+function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
+  const containerRef = useRef(null);
+  const [containerWidth, setContainerWidth] = useState(920);
+  const [ratioMap, setRatioMap] = useState({});
+
+  const updateContainerWidth = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const width = Math.round(el.clientWidth);
+    if (width > 0) {
+      setContainerWidth((prev) => (Math.abs(prev - width) >= 2 ? width : prev));
+    }
+  }, []);
+
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(updateContainerWidth);
+    const el = containerRef.current;
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined' && el) {
+      observer = new ResizeObserver(() => updateContainerWidth());
+      observer.observe(el);
+    }
+    window.addEventListener('resize', updateContainerWidth);
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      observer?.disconnect();
+      window.removeEventListener('resize', updateContainerWidth);
+    };
+  }, [updateContainerWidth]);
+
+  const handleImageRatio = useCallback((id, imgEl) => {
+    if (!imgEl || !imgEl.naturalWidth || !imgEl.naturalHeight) return;
+    const nextRatio = clampPhotoRatio(imgEl.naturalWidth / imgEl.naturalHeight);
+    setRatioMap((prev) => {
+      if (prev[id] && Math.abs(prev[id] - nextRatio) < 0.02) return prev;
+      return { ...prev, [id]: nextRatio };
+    });
+  }, []);
+
+  const rows = useMemo(
+    () => buildAdaptiveGaleriRows(items, ratioMap, containerWidth),
+    [items, ratioMap, containerWidth],
+  );
+
+  return (
+    <div ref={containerRef} className="space-y-3">
+      {rows.map((row, rowIndex) => (
+        <div
+          key={row.items.map((entry) => entry.item.id).join('-') || `row-${rowIndex}`}
+          className={row.isSingle ? 'flex justify-center w-full' : 'flex items-stretch gap-3 w-full'}
+          style={{ height: `${row.height}px` }}
+        >
+          {row.items.map(({ item: g, ratio }) => (
+            <div
+              key={g.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelectPhoto(g)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onSelectPhoto(g);
+                }
+              }}
+              aria-label={`Lihat foto ${g.caption || 'dokumentasi'}`}
+              style={
+                row.isSingle
+                  ? { width: `min(100%, ${Math.round(row.height * ratio)}px)` }
+                  : { flexGrow: ratio, flexBasis: 0 }
+              }
+              className="h-full min-w-0 group relative overflow-hidden rounded-2xl bg-zinc-900 border border-white/10 shadow-lg cursor-pointer transition-all duration-300 hover:shadow-orange-500/10 hover:border-white/20"
+            >
+              <img
+                src={g.url}
+                alt={g.caption}
+                width={600}
+                height={450}
+                onLoad={(e) => handleImageRatio(g.id, e.currentTarget)}
+                className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
+                loading="lazy"
+                decoding="async"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
+                <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full w-fit mb-1">
+                  {g.category || 'Dokumentasi'}
+                </span>
+                <p className="text-sm font-bold leading-snug text-white line-clamp-2">
+                  {g.caption}
+                </p>
+                {g.date && (
+                  <p className="font-mono-tech mt-1 text-[10px] text-zinc-300">
+                    {g.date}
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
@@ -1039,47 +1224,10 @@ export default function Beranda({
               Belum ada foto dokumentasi kegiatan saat ini.
             </p>
           ) : (
-            <div className="columns-1 sm:columns-2 lg:columns-3 xl:columns-4 gap-4 [column-fill:_balance]">
-              {galeri.slice(0, 8).map((g) => (
-                <div
-                  key={g.id}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setSelectedPhoto(g)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedPhoto(g);
-                    }
-                  }}
-                  aria-label={`Lihat foto ${g.caption || 'dokumentasi'}`}
-                  className="break-inside-avoid mb-4 group relative overflow-hidden rounded-2xl bg-zinc-900 border border-white/10 shadow-lg cursor-pointer transition-all duration-300 hover:shadow-orange-500/10 hover:border-white/20"
-                >
-                  <img
-                    src={g.url}
-                    alt={g.caption}
-                    width={600}
-                    height={450}
-                    className="w-full h-auto object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                    loading="lazy"
-                    decoding="async"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
-                    <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full w-fit mb-1">
-                      {g.category || 'Dokumentasi'}
-                    </span>
-                    <p className="text-sm font-bold leading-snug text-white line-clamp-2">
-                      {g.caption}
-                    </p>
-                    {g.date && (
-                      <p className="font-mono-tech mt-1 text-[10px] text-zinc-300">
-                        {g.date}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <AdaptiveGaleriGrid
+              items={galeri.slice(0, 8)}
+              onSelectPhoto={setSelectedPhoto}
+            />
           )}
         </div>
       </section>

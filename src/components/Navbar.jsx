@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Home,
   GraduationCap,
@@ -69,6 +69,96 @@ const NAV_ITEMS = [
   { id: 'menfest', label: 'Menfest', shortLabel: 'Menfest', Icon: Heart },
 ];
 
+function useLiquidGlassPill(containerRef, activeNavId, extraKey) {
+  const itemRefs = useRef({});
+  const [pillRect, setPillRect] = useState({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    visible: false,
+  });
+
+  const measure = useCallback(() => {
+    const container = containerRef.current;
+    const target = activeNavId ? itemRefs.current[activeNavId] : null;
+    if (!container || !target || container.offsetWidth === 0 || target.offsetWidth === 0) {
+      setPillRect((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+
+    const cRect = container.getBoundingClientRect();
+    const tRect = target.getBoundingClientRect();
+    const scaleX = container.offsetWidth ? cRect.width / container.offsetWidth : 1;
+    const scaleY = container.offsetHeight ? cRect.height / container.offsetHeight : 1;
+    const x = Math.round(((tRect.left - cRect.left) / scaleX) * 10) / 10;
+    const y = Math.round(((tRect.top - cRect.top) / scaleY) * 10) / 10;
+    const width = Math.round((tRect.width / scaleX) * 10) / 10;
+    const height = Math.round((tRect.height / scaleY) * 10) / 10;
+
+    setPillRect((prev) => {
+      if (
+        prev.visible &&
+        Math.abs(prev.x - x) < 0.4 &&
+        Math.abs(prev.y - y) < 0.4 &&
+        Math.abs(prev.width - width) < 0.4 &&
+        Math.abs(prev.height - height) < 0.4
+      ) {
+        return prev;
+      }
+      return { x, y, width, height, visible: true };
+    });
+  }, [containerRef, activeNavId]);
+
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(measure);
+    const container = containerRef.current;
+    const target = activeNavId ? itemRefs.current[activeNavId] : null;
+
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      observer = new ResizeObserver(() => measure());
+      observer.observe(container);
+      if (target) observer.observe(target);
+    }
+
+    const handleTransitionEnd = () => measure();
+    container?.addEventListener('transitionend', handleTransitionEnd);
+    window.addEventListener('resize', measure);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      observer?.disconnect();
+      container?.removeEventListener('transitionend', handleTransitionEnd);
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure, containerRef, activeNavId, extraKey]);
+
+  const setItemRef = useCallback(
+    (id) => (el) => {
+      itemRefs.current[id] = el;
+    },
+    [],
+  );
+
+  return { pillRect, setItemRef };
+}
+
+function handleGlassPointerMove(event) {
+  const el = event.currentTarget;
+  const rect = el.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const x = ((event.clientX - rect.left) / rect.width) * 100;
+  const y = ((event.clientY - rect.top) / rect.height) * 100;
+  el.style.setProperty('--lg-mx', `${x.toFixed(1)}%`);
+  el.style.setProperty('--lg-my', `${y.toFixed(1)}%`);
+}
+
+function handleGlassPointerLeave(event) {
+  event.currentTarget.style.setProperty('--lg-mx', '50%');
+  event.currentTarget.style.setProperty('--lg-my', '50%');
+}
+
 export default function Navbar({
   activePage,
   setActivePage,
@@ -86,8 +176,29 @@ export default function Navbar({
   const [isDesktopHovered, setIsDesktopHovered] = useState(false);
 
   const desktopDropdownRef = useRef(null);
+  const desktopNavRef = useRef(null);
   const mobileDropdownRef = useRef(null);
   const lastScrollYRef = useRef(0);
+
+  const activeNavId =
+    activePage === 'anggota'
+      ? 'prodi'
+      : NAV_ITEMS.some((item) => item.id === activePage)
+        ? activePage
+        : null;
+
+  const isDesktopCompact = isScrolled && !isDesktopHovered && !prodiDropdownOpen;
+
+  const { pillRect: desktopPill, setItemRef: setDesktopItemRef } = useLiquidGlassPill(
+    desktopNavRef,
+    activeNavId,
+    isDesktopCompact,
+  );
+  const { pillRect: mobilePill, setItemRef: setMobileItemRef } = useLiquidGlassPill(
+    mobileDropdownRef,
+    activeNavId,
+    showMobileDock,
+  );
 
   // Deteksi posisi dan arah scroll
   useEffect(() => {
@@ -150,7 +261,6 @@ export default function Navbar({
     setMobileProdiOpen(false);
   };
 
-  const isDesktopCompact = isScrolled && !isDesktopHovered && !prodiDropdownOpen;
   const activeProdiSource = Array.isArray(prodiList) && prodiList.length > 0 ? prodiList : initialProdi;
   const prodiOptions = [
     { id: 'Semua', label: 'Seluruh Prodi', badge: 'Semua', Icon: AllProdiIcon },
@@ -182,11 +292,10 @@ export default function Navbar({
               key={opt.id}
               type="button"
               onClick={() => handleNavClick('prodi', opt.id)}
-              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${
-                isSelected
-                  ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
-                  : 'text-[var(--text)] hover:bg-[var(--surface)]'
-              }`}
+              className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors ${isSelected
+                ? 'bg-[var(--btn-bg)] text-[var(--btn-text)] font-bold'
+                : 'text-[var(--text)] hover:bg-[var(--surface)]'
+                }`}
             >
               <span className="flex items-center gap-2">
                 <opt.Icon />
@@ -210,22 +319,28 @@ export default function Navbar({
       {/* ========================================================= */}
       <header
         onMouseEnter={() => setIsDesktopHovered(true)}
-        onMouseLeave={() => setIsDesktopHovered(false)}
-        className={`hidden md:flex fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] items-center backdrop-blur-xl shadow-2xl rounded-full transition-all duration-300 ease-out border ${
+        onMouseLeave={(e) => {
+          setIsDesktopHovered(false);
+          handleGlassPointerLeave(e);
+        }}
+        onMouseMove={handleGlassPointerMove}
+        className={`hidden md:flex fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] items-center rounded-full border liquid-glass-shell ${
           isDark
-            ? 'bg-zinc-950/80 border-white/10 text-white'
-            : 'bg-white/85 border-zinc-200/70 text-zinc-900'
+            ? 'liquid-glass-dark text-white'
+            : 'liquid-glass-light text-zinc-900'
         } ${isDesktopCompact ? 'px-2.5 py-1.5 gap-1.5' : 'px-3 py-2 gap-2 lg:px-4 lg:gap-3'}`}
       >
+        <div aria-hidden="true" className="liquid-glass-sheen" />
+
         {/* Kiri: Brand Logo FTIA + Teks ClassHub */}
         <button
           type="button"
           onClick={() => handleNavClick('beranda')}
-          className="group flex shrink-0 items-center gap-2 text-left"
+          className="relative z-10 group flex shrink-0 items-center gap-2 text-left"
           title="Class Hub FTIA"
         >
           <div
-            className={`aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/10 transition-all duration-300 ${
+            className={`aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/20 transition-all duration-300 ${
               isDesktopCompact ? 'h-7 w-7' : 'h-8 w-8'
             }`}
           >
@@ -239,9 +354,8 @@ export default function Navbar({
           </div>
 
           <div
-            className={`flex items-center gap-1.5 overflow-hidden transition-all duration-300 ease-out ${
-              isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[160px] opacity-100 pr-1'
-            }`}
+            className={`flex items-center gap-1.5 overflow-hidden transition-all duration-300 ease-out ${isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[160px] opacity-100 pr-1'
+              }`}
           >
             <span className="whitespace-nowrap text-sm font-extrabold tracking-tight leading-none">
               CLASSHUB<span className="text-[var(--accent)]">.</span>
@@ -249,8 +363,8 @@ export default function Navbar({
             <span
               className={`font-mono-tech hidden lg:inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                 isDark
-                  ? 'border-white/15 bg-white/10 text-zinc-300'
-                  : 'border-zinc-200 bg-zinc-100 text-zinc-600'
+                  ? 'border-white/15 bg-white/10 text-zinc-200'
+                  : 'border-zinc-900/10 bg-white/70 text-zinc-700'
               }`}
             >
               FTIA
@@ -260,12 +374,30 @@ export default function Navbar({
 
         {/* Pemisah halus */}
         <span
-          className={`h-4 w-px shrink-0 ${isDark ? 'bg-white/10' : 'bg-zinc-200'}`}
+          className={`relative z-10 h-4 w-px shrink-0 ${isDark ? 'bg-white/15' : 'bg-zinc-900/10'}`}
           aria-hidden="true"
         />
 
-        {/* Tengah: Nav Links */}
-        <nav className="flex items-center gap-1" aria-label="Navigasi Utama">
+        {/* Tengah: Nav Links dengan Kapsul Liquid Glass Meluncur */}
+        <nav
+          ref={desktopNavRef}
+          className="relative z-10 flex items-center gap-1"
+          aria-label="Navigasi Utama"
+        >
+          <span
+            aria-hidden="true"
+            className={`liquid-glass-pill ${
+              isDark ? 'liquid-glass-pill-dark' : 'liquid-glass-pill-light'
+            } ${desktopPill.visible ? 'opacity-100' : 'opacity-0 scale-90'}`}
+            style={{
+              left: 0,
+              top: 0,
+              width: `${desktopPill.width}px`,
+              height: `${desktopPill.height}px`,
+              transform: `translate3d(${desktopPill.x}px, ${desktopPill.y}px, 0)`,
+            }}
+          />
+
           {NAV_ITEMS.map((item) => {
             const isActive =
               activePage === item.id || (item.id === 'prodi' && activePage === 'anggota');
@@ -273,45 +405,54 @@ export default function Navbar({
 
             if (item.id === 'prodi') {
               return (
-                <div key={item.id} className="relative" ref={desktopDropdownRef}>
+                <div key={item.id} className="relative z-10" ref={desktopDropdownRef}>
                   <button
+                    ref={setDesktopItemRef(item.id)}
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       setProdiDropdownOpen((prev) => !prev);
                     }}
                     title={item.label}
-                    className={`spring-press flex shrink-0 select-none items-center rounded-full text-xs font-semibold transition-all duration-200 ${
+                    className={`spring-press flex shrink-0 select-none items-center rounded-full text-xs font-semibold transition-colors duration-200 ${
                       isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
                     } ${
                       isActive
                         ? isDark
-                          ? 'bg-white/15 text-orange-400 font-bold'
-                          : 'bg-zinc-900 text-white font-bold'
+                          ? 'text-white font-bold'
+                          : 'text-zinc-950 font-bold'
                         : isDark
                           ? 'text-zinc-300 hover:bg-white/10 hover:text-white'
-                          : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span
-                      className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
-                        isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[130px] opacity-100'
+                          : 'text-zinc-700 hover:bg-white/50 hover:text-zinc-950'
                       }`}
+                  >
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
+                        isActive ? 'text-[var(--accent)]' : ''
+                      }`}
+                    />
+                    <span
+                      className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[130px] opacity-100'
+                        }`}
                     >
                       {item.label}
                     </span>
                     {!isDesktopCompact && (
                       <ChevronDown
-                        className={`h-3 w-3 shrink-0 transition-transform duration-200 ${
-                          prodiDropdownOpen ? 'rotate-180' : ''
-                        }`}
+                        className={`h-3 w-3 shrink-0 transition-transform duration-200 ${prodiDropdownOpen ? 'rotate-180' : ''
+                          }`}
                       />
                     )}
                   </button>
 
                   {prodiDropdownOpen && (
-                    <div className="animate-dropdown-enter absolute left-0 top-full z-[100] mt-3 w-64 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)] shadow-2xl">
+                    <div
+                      className={`liquid-glass-dropdown absolute left-0 top-full z-[100] mt-3 w-64 rounded-2xl border p-2 shadow-2xl ${
+                        isDark
+                          ? 'liquid-glass-dark text-white'
+                          : 'liquid-glass-light text-zinc-900'
+                      }`}
+                    >
                       {renderProdiDropdownList(isActive)}
                     </div>
                   )}
@@ -322,26 +463,30 @@ export default function Navbar({
             return (
               <button
                 key={item.id}
+                ref={setDesktopItemRef(item.id)}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 title={item.label}
-                className={`spring-press flex shrink-0 items-center rounded-full text-xs font-semibold transition-all duration-200 ${
+                className={`relative z-10 spring-press flex shrink-0 items-center rounded-full text-xs font-semibold transition-colors duration-200 ${
                   isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
                 } ${
                   isActive
                     ? isDark
-                      ? 'bg-white/15 text-orange-400 font-bold'
-                      : 'bg-zinc-900 text-white font-bold'
+                      ? 'text-white font-bold'
+                      : 'text-zinc-950 font-bold'
                     : isDark
                       ? 'text-zinc-300 hover:bg-white/10 hover:text-white'
-                      : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
-                <span
-                  className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
-                    isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[90px] opacity-100'
+                      : 'text-zinc-700 hover:bg-white/50 hover:text-zinc-950'
                   }`}
+              >
+                <Icon
+                  className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
+                    isActive ? 'text-[var(--accent)]' : ''
+                  }`}
+                />
+                <span
+                  className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[90px] opacity-100'
+                    }`}
                 >
                   {item.label}
                 </span>
@@ -352,24 +497,22 @@ export default function Navbar({
 
         {/* Pemisah halus */}
         <span
-          className={`h-4 w-px shrink-0 ${isDark ? 'bg-white/10' : 'bg-zinc-200'}`}
+          className={`relative z-10 h-4 w-px shrink-0 ${isDark ? 'bg-white/15' : 'bg-zinc-900/10'}`}
           aria-hidden="true"
         />
 
         {/* Kanan: Toggle Tema + Tombol Admin */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="relative z-10 flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
             title={isDark ? 'Ganti ke Warm Paper (Light)' : 'Ganti ke Charcoal (Dark)'}
-            className={`spring-press flex items-center rounded-full border text-xs font-semibold transition-all duration-200 ${
-              isDesktopCompact ? 'p-2' : 'gap-1.5 px-2.5 py-1.5'
-            } ${
-              isDark
+            className={`spring-press flex items-center rounded-full border text-xs font-semibold transition-all duration-200 ${isDesktopCompact ? 'p-2' : 'gap-1.5 px-2.5 py-1.5'
+              } ${isDark
                 ? 'border-white/15 bg-white/10 text-zinc-200 hover:bg-white/15'
-                : 'border-zinc-200 bg-zinc-100 text-zinc-700 hover:bg-zinc-200/70'
-            }`}
+                : 'border-zinc-900/10 bg-white/60 text-zinc-700 hover:bg-white/90'
+              }`}
           >
             {isDark ? (
               <Moon className="h-3.5 w-3.5 text-orange-400 shrink-0" />
@@ -377,9 +520,8 @@ export default function Navbar({
               <Sun className="h-3.5 w-3.5 text-orange-500 shrink-0" />
             )}
             <span
-              className={`font-mono-tech hidden lg:inline overflow-hidden whitespace-nowrap text-[11px] transition-all duration-300 ${
-                isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[48px] opacity-100'
-              }`}
+              className={`font-mono-tech hidden lg:inline overflow-hidden whitespace-nowrap text-[11px] transition-all duration-300 ${isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[48px] opacity-100'
+                }`}
             >
               {isDark ? 'Dark' : 'Paper'}
             </span>
@@ -389,21 +531,18 @@ export default function Navbar({
             type="button"
             onClick={() => handleNavClick('admin')}
             title="Buka FTIA Workspace / Admin Portal"
-            className={`spring-press flex items-center rounded-full text-xs font-bold transition-all duration-200 ${
-              isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
-            } ${
-              activePage === 'admin'
+            className={`spring-press flex items-center rounded-full text-xs font-bold transition-all duration-200 ${isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
+              } ${activePage === 'admin'
                 ? 'bg-[var(--accent)] text-white'
                 : isDark
                   ? 'bg-white text-zinc-950 hover:bg-zinc-200'
                   : 'bg-zinc-900 text-white hover:bg-zinc-800'
-            }`}
+              }`}
           >
             <Shield className="h-3.5 w-3.5 shrink-0" />
             <span
-              className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
-                isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[56px] opacity-100'
-              }`}
+              className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[56px] opacity-100'
+                }`}
             >
               Admin
             </span>
@@ -415,19 +554,21 @@ export default function Navbar({
       {/* 2. MOBILE TOP BAR (Layar HP < md)                         */}
       {/* ========================================================= */}
       <header
-        className={`md:hidden fixed top-3 left-4 right-4 z-40 flex items-center justify-between px-4 py-2 rounded-full backdrop-blur-xl border shadow-lg transition-colors duration-200 ${
+        className={`md:hidden fixed top-3 left-4 right-4 z-40 flex items-center justify-between px-4 py-2 rounded-full border liquid-glass-shell ${
           isDark
-            ? 'bg-zinc-950/75 border-white/10 text-white'
-            : 'bg-white/85 border-zinc-200/70 text-zinc-900'
+            ? 'liquid-glass-dark text-white'
+            : 'liquid-glass-light text-zinc-900'
         }`}
       >
+        <div aria-hidden="true" className="liquid-glass-sheen" />
+
         <button
           type="button"
           onClick={() => handleNavClick('beranda')}
-          className="flex shrink-0 items-center gap-2 text-left"
+          className="relative z-10 flex shrink-0 items-center gap-2 text-left"
           title="Class Hub FTIA"
         >
-          <div className="h-7 w-7 aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/10">
+          <div className="h-7 w-7 aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/20">
             <img
               src="/logo-ftia.webp"
               alt="Logo FTIA"
@@ -443,8 +584,8 @@ export default function Navbar({
             <span
               className={`font-mono-tech rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${
                 isDark
-                  ? 'border-white/15 bg-white/10 text-zinc-300'
-                  : 'border-zinc-200 bg-zinc-100 text-zinc-600'
+                  ? 'border-white/15 bg-white/10 text-zinc-200'
+                  : 'border-zinc-900/10 bg-white/70 text-zinc-700'
               }`}
             >
               FTIA
@@ -452,7 +593,7 @@ export default function Navbar({
           </div>
         </button>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="relative z-10 flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={toggleTheme}
@@ -460,7 +601,7 @@ export default function Navbar({
             className={`spring-press flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
               isDark
                 ? 'border-white/15 bg-white/10 text-orange-400'
-                : 'border-zinc-200 bg-zinc-100 text-orange-500'
+                : 'border-zinc-900/10 bg-white/65 text-orange-500'
             }`}
           >
             {isDark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
@@ -470,13 +611,12 @@ export default function Navbar({
             type="button"
             onClick={() => handleNavClick('admin')}
             aria-label="Buka Admin Portal"
-            className={`spring-press flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold transition-opacity ${
-              activePage === 'admin'
-                ? 'bg-[var(--accent)] text-white'
-                : isDark
-                  ? 'bg-white text-zinc-950'
-                  : 'bg-zinc-900 text-white'
-            }`}
+            className={`spring-press flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold transition-opacity ${activePage === 'admin'
+              ? 'bg-[var(--accent)] text-white'
+              : isDark
+                ? 'bg-white text-zinc-950'
+                : 'bg-zinc-900 text-white'
+              }`}
           >
             <Shield className="h-3 w-3" />
             <span>Admin</span>
@@ -489,7 +629,7 @@ export default function Navbar({
       {/* ========================================================= */}
       <nav
         aria-label="Navigasi Mobile"
-        className={`md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-in-out ${
+        className={`md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out ${
           showMobileDock
             ? 'translate-y-0 opacity-100 scale-100'
             : 'translate-y-20 opacity-0 scale-95 pointer-events-none'
@@ -497,14 +637,36 @@ export default function Navbar({
       >
         <div
           ref={mobileDropdownRef}
-          className={`relative flex items-center gap-1 sm:gap-2 px-3 py-2 rounded-full backdrop-blur-2xl border shadow-[0_10px_30px_rgba(0,0,0,0.5)] ${
+          className={`relative flex items-center gap-1 sm:gap-2 px-3 py-2 rounded-full border liquid-glass-shell ${
             isDark
-              ? 'bg-zinc-950/90 border-white/15 text-white'
-              : 'bg-white/95 border-zinc-200/80 text-zinc-900'
+              ? 'liquid-glass-dark text-white'
+              : 'liquid-glass-light text-zinc-900'
           }`}
         >
+          <div aria-hidden="true" className="liquid-glass-sheen" />
+
+          <span
+            aria-hidden="true"
+            className={`liquid-glass-pill ${
+              isDark ? 'liquid-glass-pill-dark' : 'liquid-glass-pill-light'
+            } ${mobilePill.visible ? 'opacity-100' : 'opacity-0 scale-90'}`}
+            style={{
+              left: 0,
+              top: 0,
+              width: `${mobilePill.width}px`,
+              height: `${mobilePill.height}px`,
+              transform: `translate3d(${mobilePill.x}px, ${mobilePill.y}px, 0)`,
+            }}
+          />
+
           {mobileProdiOpen && (
-            <div className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-[min(17rem,calc(100vw-2rem))] z-50 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-2 text-[var(--text)] shadow-2xl transition-all duration-200 origin-bottom">
+            <div
+              className={`liquid-glass-dropdown-up absolute bottom-full mb-3 left-1/2 w-[min(17rem,calc(100vw-2rem))] z-50 rounded-2xl border p-2 shadow-2xl ${
+                isDark
+                  ? 'liquid-glass-dark text-white'
+                  : 'liquid-glass-light text-zinc-900'
+              }`}
+            >
               {renderProdiDropdownList(activePage === 'prodi' || activePage === 'anggota')}
             </div>
           )}
@@ -517,6 +679,7 @@ export default function Navbar({
               return (
                 <button
                   key={item.id}
+                  ref={setMobileItemRef(item.id)}
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
@@ -524,14 +687,14 @@ export default function Navbar({
                   }}
                   aria-label={item.label}
                   aria-expanded={mobileProdiOpen}
-                  className={`spring-press relative flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-all duration-200 ${
+                  className={`relative z-10 spring-press flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-colors duration-200 ${
                     isActive
                       ? isDark
-                        ? 'bg-white/10 text-orange-400'
-                        : 'bg-orange-500/10 text-orange-600'
+                        ? 'text-orange-400'
+                        : 'text-orange-600'
                       : isDark
-                        ? 'text-zinc-400 hover:text-white'
-                        : 'text-zinc-500 hover:text-zinc-900'
+                        ? 'text-zinc-300 hover:text-white'
+                        : 'text-zinc-600 hover:text-zinc-950'
                   }`}
                 >
                   <Icon className="h-4 w-4 shrink-0" />
@@ -551,17 +714,18 @@ export default function Navbar({
             return (
               <button
                 key={item.id}
+                ref={setMobileItemRef(item.id)}
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 aria-label={item.label}
-                className={`spring-press relative flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-all duration-200 ${
+                className={`relative z-10 spring-press flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-colors duration-200 ${
                   isActive
                     ? isDark
-                      ? 'bg-white/10 text-orange-400'
-                      : 'bg-orange-500/10 text-orange-600'
+                      ? 'text-orange-400'
+                      : 'text-orange-600'
                     : isDark
-                      ? 'text-zinc-400 hover:text-white'
-                      : 'text-zinc-500 hover:text-zinc-900'
+                      ? 'text-zinc-300 hover:text-white'
+                      : 'text-zinc-600 hover:text-zinc-950'
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />

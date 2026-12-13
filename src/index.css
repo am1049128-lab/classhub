@@ -35,7 +35,9 @@
     box-sizing: border-box;
   }
 
-  html, body, #root {
+  html,
+  body,
+  #root {
     min-height: 100%;
     max-width: 100%;
     background-color: var(--bg);
@@ -49,13 +51,16 @@
     width: 6px;
     height: 6px;
   }
+
   ::-webkit-scrollbar-track {
     background: var(--bg);
   }
+
   ::-webkit-scrollbar-thumb {
     background: var(--border);
     border-radius: 9999px;
   }
+
   ::-webkit-scrollbar-thumb:hover {
     background: var(--muted);
   }
@@ -103,9 +108,11 @@
     font-weight: 700;
     transition: opacity 150ms ease, transform 150ms ease;
   }
+
   .editorial-btn-primary:hover {
     opacity: 0.88;
   }
+
   .editorial-btn-primary:active {
     transform: scale(0.98);
   }
@@ -118,6 +125,7 @@
     font-weight: 600;
     transition: border-color 150ms ease, background-color 150ms ease;
   }
+
   .editorial-btn-secondary:hover {
     border-color: var(--muted);
     background-color: var(--surface);
@@ -126,6 +134,7 @@
   .spring-press {
     transition: opacity 150ms ease, transform 150ms ease;
   }
+
   .spring-press:active {
     transform: scale(0.98);
   }
@@ -134,6 +143,7 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
@@ -144,6 +154,7 @@
     position: relative;
     isolation: isolate;
   }
+
   .birthday-spark {
     position: absolute;
     border-radius: 9999px;
@@ -152,6 +163,7 @@
     animation: birthdayFloat 4.5s ease-in-out infinite;
     will-change: transform, opacity;
   }
+
   .birthday-confetti {
     position: absolute;
     top: 0;
@@ -163,6 +175,7 @@
     animation: confettiBurst 1.9s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
     will-change: transform, opacity;
   }
+
   .birthday-glow-layer {
     position: absolute;
     inset: -2px;
@@ -174,22 +187,43 @@
   }
 
   @keyframes birthdayFloat {
-    0%   { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.6); }
-    25%  { opacity: 0.95; }
-    50%  { opacity: 0.7; transform: translate3d(3px, -10px, 0) scale(1); }
-    75%  { opacity: 0.5; }
-    100% { opacity: 0; transform: translate3d(-3px, -22px, 0) scale(0.7); }
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0) scale(0.6);
+    }
+
+    25% {
+      opacity: 0.95;
+    }
+
+    50% {
+      opacity: 0.7;
+      transform: translate3d(3px, -10px, 0) scale(1);
+    }
+
+    75% {
+      opacity: 0.5;
+    }
+
+    100% {
+      opacity: 0;
+      transform: translate3d(-3px, -22px, 0) scale(0.7);
+    }
   }
+
   @keyframes confettiBurst {
     0% {
       opacity: 1;
       transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
     }
-    70% { opacity: 0.9; }
+
+    70% {
+      opacity: 0.9;
+    }
+
     100% {
       opacity: 0;
-      transform: translate3d(var(--confetti-x, 0px), var(--confetti-y, 140px), 0)
-        rotate(var(--confetti-rotate, 320deg)) scale(0.7);
+      transform: translate3d(var(--confetti-x, 0px), var(--confetti-y, 140px), 0) rotate(var(--confetti-rotate, 320deg)) scale(0.7);
     }
   }
 
@@ -199,11 +233,13 @@
       opacity: 0;
       transform: translate3d(0, 8px, 0);
     }
+
     to {
       opacity: 1;
       transform: none;
     }
   }
+
   .animate-page-enter {
     animation: pageEnter 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
@@ -213,11 +249,13 @@
       opacity: 0;
       transform: translate3d(0, -6px, 0) scale(0.97);
     }
+
     to {
       opacity: 1;
       transform: none;
     }
   }
+
   .animate-dropdown-enter {
     transform-origin: top left;
     animation: dropdownEnter 170ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -228,11 +266,13 @@
       opacity: 0;
       transform: translate3d(0, 8px, 0) scale(0.97);
     }
+
     to {
       opacity: 1;
       transform: none;
     }
   }
+
   .animate-modal-enter {
     animation: modalEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
@@ -242,55 +282,110 @@
       opacity: 0;
       transform: translate3d(0, 8px, 0);
     }
+
     to {
       opacity: 1;
       transform: none;
     }
   }
+
   .animate-card-stagger {
     animation: cardStagger 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
     animation-delay: calc(var(--stagger-index, 0) * 30ms);
   }
 
   @keyframes heartPop {
-    0% { transform: scale(1); }
-    40% { transform: scale(1.32); }
-    75% { transform: scale(0.92); }
-    100% { transform: scale(1); }
+    0% {
+      transform: scale(1);
+    }
+
+    40% {
+      transform: scale(1.32);
+    }
+
+    75% {
+      transform: scale(0.92);
+    }
+
+    100% {
+      transform: scale(1);
+    }
   }
+
   .animate-heart-pop {
     display: inline-block;
     animation: heartPop 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   @keyframes eqBar1 {
-    0%, 100% { transform: scaleY(0.35); }
-    50% { transform: scaleY(1); }
+
+    0%,
+    100% {
+      transform: scaleY(0.35);
+    }
+
+    50% {
+      transform: scaleY(1);
+    }
   }
+
   @keyframes eqBar2 {
-    0%, 100% { transform: scaleY(0.85); }
-    45% { transform: scaleY(0.3); }
-    75% { transform: scaleY(1); }
+
+    0%,
+    100% {
+      transform: scaleY(0.85);
+    }
+
+    45% {
+      transform: scaleY(0.3);
+    }
+
+    75% {
+      transform: scaleY(1);
+    }
   }
+
   @keyframes eqBar3 {
-    0%, 100% { transform: scaleY(0.5); }
-    35% { transform: scaleY(1); }
-    70% { transform: scaleY(0.35); }
+
+    0%,
+    100% {
+      transform: scaleY(0.5);
+    }
+
+    35% {
+      transform: scaleY(1);
+    }
+
+    70% {
+      transform: scaleY(0.35);
+    }
   }
+
   .animate-eq-1,
   .animate-eq-2,
   .animate-eq-3 {
     transform-origin: bottom;
   }
-  .animate-eq-1 { animation: eqBar1 0.8s ease-in-out infinite; }
-  .animate-eq-2 { animation: eqBar2 0.65s ease-in-out infinite; }
-  .animate-eq-3 { animation: eqBar3 0.9s ease-in-out infinite; }
+
+  .animate-eq-1 {
+    animation: eqBar1 0.8s ease-in-out infinite;
+  }
+
+  .animate-eq-2 {
+    animation: eqBar2 0.65s ease-in-out infinite;
+  }
+
+  .animate-eq-3 {
+    animation: eqBar3 0.9s ease-in-out infinite;
+  }
 
   @keyframes shimmer-sweep {
     0% {
       transform: translateX(-150%) skewX(-20deg);
     }
-    30%, 100% {
+
+    30%,
+    100% {
       transform: translateX(250%) skewX(-20deg);
     }
   }
@@ -307,22 +402,36 @@
     left: 0;
     width: 60%;
     height: 100%;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.4),
-      transparent
-    );
+    background: linear-gradient(90deg,
+        transparent,
+        rgba(255, 255, 255, 0.4),
+        transparent);
     animation: shimmer-sweep 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     pointer-events: none;
   }
 
   @keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    20% { transform: translateX(-8px); }
-    40% { transform: translateX(8px); }
-    60% { transform: translateX(-5px); }
-    80% { transform: translateX(5px); }
+
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+
+    20% {
+      transform: translateX(-8px);
+    }
+
+    40% {
+      transform: translateX(8px);
+    }
+
+    60% {
+      transform: translateX(-5px);
+    }
+
+    80% {
+      transform: translateX(5px);
+    }
   }
 
   .animate-shake {
@@ -334,6 +443,7 @@
       opacity: 0;
       transform: translateY(-24px) scale(0.88);
     }
+
     100% {
       opacity: 1;
       transform: translateY(0) scale(1);
@@ -344,6 +454,7 @@
     from {
       width: 100%;
     }
+
     to {
       width: 0%;
     }
@@ -354,9 +465,11 @@
       transform: scale(0.5);
       opacity: 0;
     }
+
     70% {
       transform: scale(1.15);
     }
+
     100% {
       transform: scale(1);
       opacity: 1;
@@ -371,11 +484,219 @@
     animation: toast-icon-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
   }
 
+  /* ===== Liquid Glass Menu Bar Surfaces & Fluid Motion ===== */
+  .liquid-glass-shell {
+    --lg-mx: 50%;
+    --lg-my: 50%;
+    backdrop-filter: blur(22px) saturate(185%);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    transition:
+      background-color 280ms ease,
+      border-color 280ms ease,
+      box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      padding 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      gap 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .liquid-glass-dark {
+    background: linear-gradient(
+      135deg,
+      rgba(34, 34, 38, 0.62) 0%,
+      rgba(16, 16, 18, 0.56) 52%,
+      rgba(28, 28, 32, 0.64) 100%
+    );
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow:
+      0 14px 36px -8px rgba(0, 0, 0, 0.62),
+      0 2px 10px -2px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.38),
+      inset 0 0 18px rgba(255, 255, 255, 0.04);
+  }
+
+  .liquid-glass-light {
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.72) 0%,
+      rgba(248, 247, 243, 0.58) 52%,
+      rgba(255, 255, 255, 0.74) 100%
+    );
+    border-color: rgba(255, 255, 255, 0.75);
+    box-shadow:
+      0 14px 34px -10px rgba(20, 20, 19, 0.18),
+      0 2px 8px -2px rgba(20, 20, 19, 0.08),
+      inset 0 1.5px 0.5px rgba(255, 255, 255, 0.92),
+      inset 0 -1px 1px rgba(20, 20, 19, 0.07),
+      inset 0 0 16px rgba(255, 255, 255, 0.35);
+  }
+
+  .liquid-glass-sheen {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .liquid-glass-sheen::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      160px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
+      rgba(255, 255, 255, 0.22),
+      rgba(232, 93, 53, 0.07) 42%,
+      transparent 72%
+    );
+    opacity: 0.75;
+    transition: opacity 240ms ease;
+  }
+
+  .liquid-glass-light .liquid-glass-sheen::before {
+    background: radial-gradient(
+      160px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
+      rgba(255, 255, 255, 0.75),
+      rgba(217, 78, 40, 0.07) 45%,
+      transparent 72%
+    );
+  }
+
+  @keyframes liquidSheenDrift {
+    0% {
+      transform: translate3d(-120%, 0, 0) skewX(-22deg);
+      opacity: 0;
+    }
+    12% {
+      opacity: 0.7;
+    }
+    45% {
+      transform: translate3d(220%, 0, 0) skewX(-22deg);
+      opacity: 0.5;
+    }
+    46%, 100% {
+      transform: translate3d(220%, 0, 0) skewX(-22deg);
+      opacity: 0;
+    }
+  }
+
+  .liquid-glass-sheen::after {
+    content: '';
+    position: absolute;
+    top: -10%;
+    left: 0;
+    width: 38%;
+    height: 120%;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.22) 48%,
+      rgba(255, 255, 255, 0.05) 65%,
+      transparent
+    );
+    animation: liquidSheenDrift 8.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    will-change: transform, opacity;
+  }
+
+  .liquid-glass-light .liquid-glass-sheen::after {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.65) 48%,
+      rgba(255, 255, 255, 0.15) 65%,
+      transparent
+    );
+  }
+
+  .liquid-glass-pill {
+    position: absolute;
+    pointer-events: none;
+    border-radius: 9999px;
+    transition:
+      transform 420ms cubic-bezier(0.22, 1.18, 0.36, 1),
+      width 420ms cubic-bezier(0.22, 1.18, 0.36, 1),
+      height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease;
+    will-change: transform, width;
+  }
+
+  .liquid-glass-pill-dark {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.1) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    box-shadow:
+      0 4px 14px -2px rgba(0, 0, 0, 0.4),
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.45),
+      inset 0 -1px 1px rgba(232, 93, 53, 0.18);
+  }
+
+  .liquid-glass-pill-light {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(241, 240, 234, 0.78) 100%
+    );
+    border: 1px solid rgba(20, 20, 19, 0.1);
+    box-shadow:
+      0 4px 14px -2px rgba(20, 20, 19, 0.14),
+      inset 0 1.5px 0.5px rgba(255, 255, 255, 1),
+      inset 0 -1px 1px rgba(217, 78, 40, 0.12);
+  }
+
+  @keyframes liquidDropdownPop {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, -8px, 0) scale(0.94);
+    }
+    70% {
+      opacity: 1;
+      transform: translate3d(0, 1px, 0) scale(1.01);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes liquidDropdownPopUp {
+    0% {
+      opacity: 0;
+      transform: translate3d(-50%, 8px, 0) scale(0.94);
+    }
+    70% {
+      opacity: 1;
+      transform: translate3d(-50%, -1px, 0) scale(1.01);
+    }
+    100% {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0) scale(1);
+    }
+  }
+
+  .liquid-glass-dropdown {
+    backdrop-filter: blur(24px) saturate(190%);
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+    animation: liquidDropdownPop 240ms cubic-bezier(0.22, 1.18, 0.36, 1) backwards;
+  }
+
+  .liquid-glass-dropdown-up {
+    backdrop-filter: blur(24px) saturate(190%);
+    -webkit-backdrop-filter: blur(24px) saturate(190%);
+    animation: liquidDropdownPopUp 240ms cubic-bezier(0.22, 1.18, 0.36, 1) backwards;
+  }
+
   @media (prefers-reduced-motion: reduce) {
+
     .animate-toast-in,
     .animate-toast-icon,
     .animate-shake,
     .badge-shimmer::after,
+    .liquid-glass-sheen::after,
+    .liquid-glass-dropdown,
+    .liquid-glass-dropdown-up,
     .birthday-spark,
     .birthday-confetti,
     .animate-page-enter,
@@ -388,6 +709,13 @@
     .animate-eq-3 {
       animation: none;
     }
-    .birthday-spark { opacity: 0.6; }
+    .liquid-glass-pill,
+    .liquid-glass-shell {
+      transition: none;
+    }
+
+    .birthday-spark {
+      opacity: 0.6;
+    }
   }
 }

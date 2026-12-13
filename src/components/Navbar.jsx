@@ -324,11 +324,10 @@ export default function Navbar({
           handleGlassPointerLeave(e);
         }}
         onMouseMove={handleGlassPointerMove}
-        className={`hidden md:flex fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] items-center rounded-full border liquid-glass-shell ${
-          isDark
-            ? 'liquid-glass-dark text-white'
-            : 'liquid-glass-light text-zinc-900'
-        } ${isDesktopCompact ? 'px-2.5 py-1.5 gap-1.5' : 'px-3 py-2 gap-2 lg:px-4 lg:gap-3'}`}
+        className={`hidden md:flex fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-2rem)] items-center rounded-full border liquid-glass-shell ${isDark
+          ? 'liquid-glass-dark text-white'
+          : 'liquid-glass-light text-zinc-900'
+          } ${isDesktopCompact ? 'px-2.5 py-1.5 gap-1.5' : 'px-3 py-2 gap-2 lg:px-4 lg:gap-3'}`}
       >
         <div aria-hidden="true" className="liquid-glass-sheen" />
 
@@ -340,9 +339,8 @@ export default function Navbar({
           title="Class Hub FTIA"
         >
           <div
-            className={`aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/20 transition-all duration-300 ${
-              isDesktopCompact ? 'h-7 w-7' : 'h-8 w-8'
-            }`}
+            className={`aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/20 transition-all duration-300 ${isDesktopCompact ? 'h-7 w-7' : 'h-8 w-8'
+              }`}
           >
             <img
               src="/logo-ftia.webp"
@@ -361,11 +359,10 @@ export default function Navbar({
               CLASSHUB<span className="text-[var(--accent)]">.</span>
             </span>
             <span
-              className={`font-mono-tech hidden lg:inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                isDark
-                  ? 'border-white/15 bg-white/10 text-zinc-200'
-                  : 'border-zinc-900/10 bg-white/70 text-zinc-700'
-              }`}
+              className={`font-mono-tech hidden lg:inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold ${isDark
+                ? 'border-white/15 bg-white/10 text-zinc-200'
+                : 'border-zinc-900/10 bg-white/70 text-zinc-700'
+                }`}
             >
               FTIA
             </span>
@@ -386,9 +383,8 @@ export default function Navbar({
         >
           <span
             aria-hidden="true"
-            className={`liquid-glass-pill ${
-              isDark ? 'liquid-glass-pill-dark' : 'liquid-glass-pill-light'
-            } ${desktopPill.visible ? 'opacity-100' : 'opacity-0 scale-90'}`}
+            className={`liquid-glass-pill ${isDark ? 'liquid-glass-pill-dark' : 'liquid-glass-pill-light'
+              } ${desktopPill.visible ? 'opacity-100' : 'opacity-0 scale-90'}`}
             style={{
               left: 0,
               top: 0,
@@ -414,10 +410,8 @@ export default function Navbar({
                       setProdiDropdownOpen((prev) => !prev);
                     }}
                     title={item.label}
-                    className={`spring-press flex shrink-0 select-none items-center rounded-full text-xs font-semibold transition-colors duration-200 ${
-                      isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
-                    } ${
-                      isActive
+                    className={`spring-press flex shrink-0 select-none items-center rounded-full text-xs font-semibold transition-colors duration-200 ${isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
+                      } ${isActive
                         ? isDark
                           ? 'text-white font-bold'
                           : 'text-zinc-950 font-bold'
@@ -427,9 +421,8 @@ export default function Navbar({
                       }`}
                   >
                     <Icon
-                      className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
-                        isActive ? 'text-[var(--accent)]' : ''
-                      }`}
+                      className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${isActive ? 'text-[var(--accent)]' : ''
+                        }`}
                     />
                     <span
                       className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[130px] opacity-100'
@@ -447,10 +440,10 @@ export default function Navbar({
 
                   {prodiDropdownOpen && (
                     <div
-                      className={`liquid-glass-dropdown absolute left-0 top-full z-[100] mt-3 w-64 rounded-2xl border p-2 shadow-2xl ${
+                      className={`liquid-glass-dropdown absolute left-0 top-full z-[100] mt-3 w-64 rounded-2xl border p-2 ${
                         isDark
-                          ? 'liquid-glass-dark text-white'
-                          : 'liquid-glass-light text-zinc-900'
+                          ? 'liquid-glass-dropdown-dark text-white'
+                          : 'liquid-glass-dropdown-light text-zinc-900'
                       }`}
                     >
                       {renderProdiDropdownList(isActive)}
@@ -467,10 +460,8 @@ export default function Navbar({
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 title={item.label}
-                className={`relative z-10 spring-press flex shrink-0 items-center rounded-full text-xs font-semibold transition-colors duration-200 ${
-                  isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
-                } ${
-                  isActive
+                className={`relative z-10 spring-press flex shrink-0 items-center rounded-full text-xs font-semibold transition-colors duration-200 ${isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
+                  } ${isActive
                     ? isDark
                       ? 'text-white font-bold'
                       : 'text-zinc-950 font-bold'
@@ -480,9 +471,8 @@ export default function Navbar({
                   }`}
               >
                 <Icon
-                  className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${
-                    isActive ? 'text-[var(--accent)]' : ''
-                  }`}
+                  className={`h-3.5 w-3.5 shrink-0 transition-colors duration-200 ${isActive ? 'text-[var(--accent)]' : ''
+                    }`}
                 />
                 <span
                   className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${isDesktopCompact ? 'max-w-0 opacity-0' : 'max-w-[90px] opacity-100'
@@ -554,11 +544,10 @@ export default function Navbar({
       {/* 2. MOBILE TOP BAR (Layar HP < md)                         */}
       {/* ========================================================= */}
       <header
-        className={`md:hidden fixed top-3 left-4 right-4 z-40 flex items-center justify-between px-4 py-2 rounded-full border liquid-glass-shell ${
-          isDark
-            ? 'liquid-glass-dark text-white'
-            : 'liquid-glass-light text-zinc-900'
-        }`}
+        className={`md:hidden fixed top-3 left-4 right-4 z-40 flex items-center justify-between px-4 py-2 rounded-full border liquid-glass-shell ${isDark
+          ? 'liquid-glass-dark text-white'
+          : 'liquid-glass-light text-zinc-900'
+          }`}
       >
         <div aria-hidden="true" className="liquid-glass-sheen" />
 
@@ -582,11 +571,10 @@ export default function Navbar({
               CLASSHUB<span className="text-[var(--accent)]">.</span>
             </span>
             <span
-              className={`font-mono-tech rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${
-                isDark
-                  ? 'border-white/15 bg-white/10 text-zinc-200'
-                  : 'border-zinc-900/10 bg-white/70 text-zinc-700'
-              }`}
+              className={`font-mono-tech rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${isDark
+                ? 'border-white/15 bg-white/10 text-zinc-200'
+                : 'border-zinc-900/10 bg-white/70 text-zinc-700'
+                }`}
             >
               FTIA
             </span>
@@ -598,11 +586,10 @@ export default function Navbar({
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
-            className={`spring-press flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-              isDark
-                ? 'border-white/15 bg-white/10 text-orange-400'
-                : 'border-zinc-900/10 bg-white/65 text-orange-500'
-            }`}
+            className={`spring-press flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${isDark
+              ? 'border-white/15 bg-white/10 text-orange-400'
+              : 'border-zinc-900/10 bg-white/65 text-orange-500'
+              }`}
           >
             {isDark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
           </button>
@@ -629,7 +616,7 @@ export default function Navbar({
       {/* ========================================================= */}
       <nav
         aria-label="Navigasi Mobile"
-        className={`md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 transition-all duration-300 ease-out ${
+        className={`md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.25rem)] transition-all duration-300 ease-out ${
           showMobileDock
             ? 'translate-y-0 opacity-100 scale-100'
             : 'translate-y-20 opacity-0 scale-95 pointer-events-none'
@@ -637,7 +624,7 @@ export default function Navbar({
       >
         <div
           ref={mobileDropdownRef}
-          className={`relative flex items-center gap-1 sm:gap-2 px-3 py-2 rounded-full border liquid-glass-shell ${
+          className={`relative flex items-center gap-0.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-full border liquid-glass-shell ${
             isDark
               ? 'liquid-glass-dark text-white'
               : 'liquid-glass-light text-zinc-900'
@@ -647,9 +634,8 @@ export default function Navbar({
 
           <span
             aria-hidden="true"
-            className={`liquid-glass-pill ${
-              isDark ? 'liquid-glass-pill-dark' : 'liquid-glass-pill-light'
-            } ${mobilePill.visible ? 'opacity-100' : 'opacity-0 scale-90'}`}
+            className={`liquid-glass-pill ${isDark ? 'liquid-glass-pill-dark' : 'liquid-glass-pill-light'
+              } ${mobilePill.visible ? 'opacity-100' : 'opacity-0 scale-90'}`}
             style={{
               left: 0,
               top: 0,
@@ -660,14 +646,16 @@ export default function Navbar({
           />
 
           {mobileProdiOpen && (
-            <div
-              className={`liquid-glass-dropdown-up absolute bottom-full mb-3 left-1/2 w-[min(17rem,calc(100vw-2rem))] z-50 rounded-2xl border p-2 shadow-2xl ${
-                isDark
-                  ? 'liquid-glass-dark text-white'
-                  : 'liquid-glass-light text-zinc-900'
-              }`}
-            >
-              {renderProdiDropdownList(activePage === 'prodi' || activePage === 'anggota')}
+            <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-[min(17rem,calc(100vw-2rem))] z-50">
+              <div
+                className={`liquid-glass-dropdown-up w-full rounded-2xl border p-2 ${
+                  isDark
+                    ? 'liquid-glass-dropdown-dark text-white'
+                    : 'liquid-glass-dropdown-light text-zinc-900'
+                }`}
+              >
+                {renderProdiDropdownList(activePage === 'prodi' || activePage === 'anggota')}
+              </div>
             </div>
           )}
           {NAV_ITEMS.map((item) => {
@@ -687,7 +675,7 @@ export default function Navbar({
                   }}
                   aria-label={item.label}
                   aria-expanded={mobileProdiOpen}
-                  className={`relative z-10 spring-press flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-colors duration-200 ${
+                  className={`relative z-10 spring-press flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 pt-2 pb-2.5 transition-colors duration-200 ${
                     isActive
                       ? isDark
                         ? 'text-orange-400'
@@ -704,7 +692,7 @@ export default function Navbar({
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="mt-0.5 h-1 w-1 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"
+                      className="absolute bottom-1 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"
                     />
                   )}
                 </button>
@@ -718,7 +706,7 @@ export default function Navbar({
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 aria-label={item.label}
-                className={`relative z-10 spring-press flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 py-1.5 transition-colors duration-200 ${
+                className={`relative z-10 spring-press flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 pt-2 pb-2.5 transition-colors duration-200 ${
                   isActive
                     ? isDark
                       ? 'text-orange-400'
@@ -735,7 +723,7 @@ export default function Navbar({
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="mt-0.5 h-1 w-1 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"
+                    className="absolute bottom-1 left-1/2 -translate-x-1/2 h-1 w-1 rounded-full bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.9)]"
                   />
                 )}
               </button>

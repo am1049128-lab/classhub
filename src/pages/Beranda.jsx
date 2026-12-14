@@ -13,7 +13,7 @@ import JadwalHariIniLive from '../components/JadwalHariIniLive';
 import AnimatedCounter from '../components/AnimatedCounter';
 import ResponsiveModal from '../components/ResponsiveModal';
 import { getPengumumanList, getGaleriList, getStrukturList, getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
-import { isTugasAktif } from '../utils/tugasStatus';
+import { isTugasAktif, parseTugasDeadline } from '../utils/tugasStatus';
 import {
   SEVEN_DAYS_MS,
   formatMenfestDateOnly,
@@ -42,8 +42,13 @@ function getActivityTimestamp(item, activityType) {
   return Date.now();
 }
 
-function getTimeGreeting() {
-  const hour = new Date().getHours();
+function getTimeGreeting(nowMs = Date.now()) {
+  const hourStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    hour12: false,
+  }).format(new Date(nowMs));
+  const hour = Number(hourStr);
   if (hour >= 4 && hour < 11) return 'Selamat pagi';
   if (hour >= 11 && hour < 15) return 'Selamat siang';
   if (hour >= 15 && hour < 18) return 'Selamat sore';
@@ -54,23 +59,17 @@ function CountdownCard({ tugas }) {
   const [timeLeft, setTimeLeft] = useState({});
   useEffect(() => {
     const update = () => {
-      const value = String(tugas.deadline || '');
-      const deadline = new Date(value + (value.includes('T') ? '' : 'T23:59:59'));
-      const timestamp = deadline.getTime();
-      if (!Number.isFinite(timestamp)) return setTimeLeft({ invalid: true });
-      const diff = timestamp - Date.now();
+      const nowMs = Date.now();
+      const parsed = parseTugasDeadline(tugas.deadline, nowMs);
+      if (!parsed.isValid || parsed.timestamp === null) return setTimeLeft({ invalid: true });
+      const diff = parsed.timestamp - nowMs;
       if (diff <= 0) return setTimeLeft({ expired: true });
       const totalMinutes = Math.floor(diff / 60000);
-      const todayMidnight = new Date();
-      todayMidnight.setHours(0, 0, 0, 0);
-      const deadlineDateOnly = new Date(deadline);
-      deadlineDateOnly.setHours(0, 0, 0, 0);
-      const diffDays = Math.round((deadlineDateOnly.getTime() - todayMidnight.getTime()) / 86400000);
       setTimeLeft({
         hari: Math.floor(totalMinutes / 1440),
         jam: Math.floor((totalMinutes % 1440) / 60),
         menit: totalMinutes % 60,
-        diffDays,
+        diffDays: parsed.diffDays,
       });
     };
     update();
@@ -144,12 +143,11 @@ function CountdownCard({ tugas }) {
 function AnnouncementItem({ activity }) {
   const isPengumuman = activity.activityType === 'pengumuman';
   const isTask = activity.activityType === 'tugas';
-  const deadlineValue = String(activity.deadline || '');
-  const deadline = new Date(deadlineValue + (deadlineValue.includes('T') ? '' : 'T00:00:00'));
+  const parsedDeadline = parseTugasDeadline(activity.deadline);
   const activityText = isPengumuman
     ? `${activity.judul}${activity.kategori && activity.kategori !== 'Umum' ? ` (${activity.kategori})` : ''}`
     : isTask
-      ? `Tugas Baru: ${activity.judul} (${activity.mapel}) — Deadline ${Number.isFinite(deadline.getTime()) ? deadline.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : 'tidak tersedia'}`
+      ? `Tugas Baru: ${activity.judul} (${activity.mapel}) — Deadline ${parsedDeadline.isValid ? parsedDeadline.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : 'tidak tersedia'}`
       : `Menfest Baru dari ${activity.sender || 'Anonim'} untuk ${activity.to_who || 'Semua Orang'}`;
 
   return (
@@ -172,6 +170,7 @@ function AnnouncementItem({ activity }) {
               day: 'numeric',
               month: 'long',
               year: 'numeric',
+              timeZone: 'Asia/Jakarta',
             })}
             {isPengumuman && activity.penulis ? ` · ${activity.penulis}` : ''}
           </p>
@@ -199,7 +198,11 @@ const MENFEST_COLOR_HEX = {
 function getTopMenfest(menfestList, sinceTime) {
   if (!Array.isArray(menfestList)) return null;
   const popular = menfestList
-    .map(menfest => ({ ...menfest, likes: Number(menfest.likes) || 0, createdAtTime: new Date(menfest.created_at).getTime() }))
+    .map(menfest => ({
+      ...menfest,
+      likes: Number(menfest.likes) || 0,
+      createdAtTime: parseMenfestTimestamp(menfest.created_at) ?? Number.NaN,
+    }))
     .filter(menfest => menfest.likes > 0 && Number.isFinite(menfest.createdAtTime) && menfest.createdAtTime >= sinceTime)
     .sort((a, b) => b.likes - a.likes || b.createdAtTime - a.createdAtTime);
   return popular[0] || null;
@@ -298,6 +301,12 @@ function BirthdayWidget({ siswaList = [] }) {
             <img
               src={s.photo}
               alt={s.name}
+              loading="lazy"
+              decoding="async"
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.name || 'user')}`;
+              }}
               className={`h-10 w-10 shrink-0 rounded-xl border object-cover bg-[var(--surface)] ${isToday ? 'border-[var(--accent)]' : 'border-[var(--border)]'
                 }`}
               width={40}
@@ -460,24 +469,17 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
           style={{ height: `${row.height}px` }}
         >
           {row.items.map(({ item: g, ratio }) => (
-            <div
+            <button
               key={g.id}
-              role="button"
-              tabIndex={0}
+              type="button"
               onClick={() => onSelectPhoto(g)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onSelectPhoto(g);
-                }
-              }}
               aria-label={`Lihat foto ${g.caption || 'dokumentasi'}`}
               style={
                 row.isSingle
                   ? { width: `min(100%, ${Math.round(row.height * ratio)}px)` }
                   : { flexGrow: ratio, flexBasis: 0 }
               }
-              className="h-full min-w-0 group relative overflow-hidden rounded-2xl bg-zinc-900 border border-white/10 shadow-lg cursor-pointer transition-all duration-300 hover:shadow-orange-500/10 hover:border-white/20"
+              className="h-full min-w-0 group relative overflow-hidden rounded-2xl bg-zinc-900 border border-white/10 shadow-lg cursor-pointer text-left transition-all duration-300 hover:shadow-orange-500/10 hover:border-white/20"
             >
               <img
                 src={g.url}
@@ -485,12 +487,16 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
                 width={600}
                 height={450}
                 onLoad={(e) => handleImageRatio(g.id, e.currentTarget)}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/logo-ftia.webp';
+                }}
                 className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
                 loading="lazy"
                 decoding="async"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
-                <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full w-fit mb-1">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
+                <span className="bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full w-fit mb-1">
                   {g.category || 'Dokumentasi'}
                 </span>
                 <p className="text-sm font-bold leading-snug text-white line-clamp-2">
@@ -502,7 +508,7 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
                   </p>
                 )}
               </div>
-            </div>
+            </button>
           ))}
         </div>
       ))}
@@ -528,18 +534,26 @@ export default function Beranda({
   const [selectedStudentDetail, setSelectedStudentDetail] = useState(null);
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [pengumumanList, setPengumumanList] = useState([]);
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const sevenDaysAgoTime = Date.now() - SEVEN_DAYS_MS;
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const sevenDaysAgoTime = nowMs - SEVEN_DAYS_MS;
   const sourceTugas = Array.isArray(tugasList) ? tugasList : [];
 
   useEffect(() => {
     if (!showPengumumanModal) return undefined;
     const handleEscape = (event) => {
-      if (event.key === 'Escape') setShowPengumumanModal(false);
+      if (event.key === 'Escape' && !selectedPhoto && !selectedStudentDetail) {
+        setShowPengumumanModal(false);
+      }
     };
     window.addEventListener('keydown', handleEscape);
     return () => window.removeEventListener('keydown', handleEscape);
-  }, [showPengumumanModal]);
+  }, [showPengumumanModal, selectedPhoto, selectedStudentDetail]);
 
   useBodyScrollLock(Boolean(selectedPhoto));
 
@@ -703,20 +717,13 @@ export default function Beranda({
     : liveActivities.slice(0, ANNOUNCEMENT_PAGE_SIZE);
   const remainingActivities = liveActivities.length - visibleActivities.length;
 
-  const activeTugas = sourceTugas.filter((t) => isTugasAktif(t));
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const activeTugas = sourceTugas.filter((t) => isTugasAktif(t, nowMs));
 
   const urgentTasks = activeTugas
     .map((t) => {
-      const value = String(t.deadline || '');
-      const deadline = new Date(value + (value.includes('T') ? '' : 'T23:59:59'));
-      const deadlineTime = deadline.getTime();
-      if (!Number.isFinite(deadlineTime)) return null;
-      const deadlineDateOnly = new Date(deadline);
-      deadlineDateOnly.setHours(0, 0, 0, 0);
-      const diffDays = Math.round((deadlineDateOnly.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      return { ...t, deadlineTime, diffDays };
+      const parsed = parseTugasDeadline(t.deadline, nowMs);
+      if (!parsed.isValid || parsed.timestamp === null) return null;
+      return { ...t, deadlineTime: parsed.timestamp, diffDays: parsed.diffDays };
     })
     .filter((t) => t && t.diffDays >= 0 && t.diffDays <= 2)
     .sort((a, b) => a.deadlineTime - b.deadlineTime);
@@ -740,14 +747,14 @@ export default function Beranda({
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5">
             <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
             <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-              UNIVERSITAS MITRA BANGSA · FTIA
+              {classInfo.school || 'UNIVERSITAS MITRA BANGSA'} · FTIA
             </span>
           </div>
 
           {/* Headline ExtraBold + Subtitle */}
           <div className="space-y-3">
             <h1 className="text-3xl font-extrabold tracking-tight leading-[1.08] text-[var(--text)] sm:text-5xl">
-              {getTimeGreeting()}, Warga FTIA<span className="text-[var(--accent)]">.</span>
+              {getTimeGreeting(nowMs)}, Warga FTIA<span className="text-[var(--accent)]">.</span>
             </h1>
             <p className="max-w-2xl text-base leading-relaxed text-[var(--muted)] sm:text-lg">
               {classInfo.name} — {classInfo.motto}. Semua jadwal kuliah, tugas, direktori mahasiswa per prodi, dan menfest dalam satu tempat yang bersih dan jujur.
@@ -944,18 +951,23 @@ export default function Beranda({
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {anggotaList.slice(0, 6).map((mhs) => (
-                <div
+                <button
                   key={mhs.id || mhs.name}
-                  className="group flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 transition-colors hover:border-[var(--muted)]"
+                  type="button"
+                  onClick={() => setSelectedStudentDetail(mhs)}
+                  aria-label={`Lihat detail ${mhs.name}`}
+                  className="group flex w-full items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition-colors hover:border-[var(--muted)]"
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedStudentDetail(mhs)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                  >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <img
                       src={mhs.photo}
                       alt={mhs.name}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(mhs.name || 'user')}`;
+                      }}
                       className="h-12 w-12 shrink-0 rounded-xl border border-[var(--border)] bg-[var(--card)] object-cover"
                       width={48}
                       height={48}
@@ -968,17 +980,14 @@ export default function Beranda({
                         {mhs.prodi} · &ldquo;{mhs.nickname || mhs.name.split(' ')[0]}&rdquo;
                       </p>
                     </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedStudentDetail(mhs)}
-                    className="spring-press shrink-0 rounded-full p-2 text-sm text-[var(--muted)] transition-colors hover:bg-[var(--card)] hover:text-[var(--text)]"
-                    title="Lihat detail quote & info"
-                    aria-label="Detail Mahasiswa"
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="shrink-0 rounded-full p-2 text-sm text-[var(--muted)] transition-colors group-hover:bg-[var(--card)] group-hover:text-[var(--text)]"
                   >
                     →
-                  </button>
-                </div>
+                  </span>
+                </button>
               ))}
             </div>
           )}
@@ -1271,6 +1280,10 @@ export default function Beranda({
             <img
               src={selectedPhoto.url}
               alt={selectedPhoto.caption || 'Dokumentasi Kelas'}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = '/logo-ftia.webp';
+              }}
               className="max-h-[70dvh] w-auto max-w-full rounded-2xl border border-white/10 object-contain shadow-2xl"
             />
 

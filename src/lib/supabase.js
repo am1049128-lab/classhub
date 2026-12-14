@@ -19,6 +19,29 @@ const sameId = (a, b) => String(a) === String(b);
 const emitWindowEvent = (name) => {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(name));
 };
+const RASTER_DATA_URL_RE =
+  /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+
+export function sanitizeMediaUrl(value) {
+  const raw = asTrimmedString(value);
+  if (!raw) return "";
+  if (RASTER_DATA_URL_RE.test(raw)) return raw;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return raw;
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+export function sanitizeInstagramHandle(value) {
+  const cleaned = asTrimmedString(value).replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
+  return cleaned ? `@${cleaned}` : "";
+}
 
 // Mendapatkan konfigurasi Supabase (mendukung .env dan input lewat UI Super Admin)
 export function getSupabaseConfig() {
@@ -132,10 +155,16 @@ export function onAuthStateChange(callback) {
 // Uji koneksi Supabase
 export async function testSupabaseConnection(customUrl, customKey) {
   try {
-    const url = customUrl || getSupabaseConfig().url;
-    const key = customKey || getSupabaseConfig().key;
+    const url = asTrimmedString(customUrl || getSupabaseConfig().url);
+    const key = asTrimmedString(customKey || getSupabaseConfig().key);
     if (!url || !key)
       return { success: false, error: "URL dan Anon Key wajib diisi" };
+    if (!/^https?:\/\//i.test(url)) {
+      return {
+        success: false,
+        error: "URL Supabase harus diawali https:// atau http://.",
+      };
+    }
 
     const client = createClient(url, key, { auth: { persistSession: false } });
     const { error } = await client.from("menfest").select("id").limit(1);
@@ -169,13 +198,47 @@ export function saveSupabaseConfig(url, key) {
   const cleanUrl = asTrimmedString(url);
   const cleanKey = asTrimmedString(key);
 
+  if (cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+    throw new Error("URL Supabase harus diawali https:// atau http://.");
+  }
+
   if (cleanUrl) safeSet("classhub_supabase_url", cleanUrl);
   else safeRemove("classhub_supabase_url");
 
   if (cleanKey) safeSet("classhub_supabase_key", cleanKey);
   else safeRemove("classhub_supabase_key");
 
+  if (ephemeralVisitorTimer) {
+    clearTimeout(ephemeralVisitorTimer);
+    ephemeralVisitorTimer = null;
+  }
+  if (ephemeralProdiTimer) {
+    clearTimeout(ephemeralProdiTimer);
+    ephemeralProdiTimer = null;
+  }
+  if (ephemeralClassInfoTimer) {
+    clearTimeout(ephemeralClassInfoTimer);
+    ephemeralClassInfoTimer = null;
+  }
+  if (ephemeralAnggotaTimer) {
+    clearTimeout(ephemeralAnggotaTimer);
+    ephemeralAnggotaTimer = null;
+  }
+
+  pendingVisitorBroadcast = null;
+  pendingProdiBroadcast = null;
+  pendingClassInfoBroadcast = null;
+  pendingAnggotaBroadcast = null;
+
+  try {
+    supabaseInstance?.removeAllChannels?.();
+  } catch (err) {
+    console.warn("Gagal menutup channel Supabase lama:", err);
+  }
+
   supabaseInstance = null;
+  lastUrl = "";
+  lastKey = "";
   visitorChannel = null;
   visitorChannelSubscribed = false;
   prodiChannel = null;
@@ -184,6 +247,7 @@ export function saveSupabaseConfig(url, key) {
   classInfoChannelSubscribed = false;
   anggotaChannel = null;
   anggotaChannelSubscribed = false;
+  emitWindowEvent("classhub:supabase-config-updated");
 }
 
 // ==========================================
@@ -267,15 +331,18 @@ export async function getMenfestList() {
         });
         safeSet(MENFEST_STORAGE_KEY, merged);
 
-        // Cleanup cloud lama bersifat best-effort; RLS atau kegagalan jaringan
-        // tidak boleh menghalangi feed yang sudah berhasil dimuat.
+        // Cleanup cloud lama hanya dijalankan jika ada sesi admin terautentikasi
+        // agar browser pengunjung publik (anon) tidak mengirim DELETE yang ditolak RLS.
         try {
-          const { error: cleanupError } = await client
-            .from("menfest")
-            .delete()
-            .lt("created_at", sevenDaysAgoISOString);
-          if (cleanupError)
-            console.warn("Menfest cleanup dilewati:", cleanupError.message);
+          const { data: sessionData } = await client.auth.getSession();
+          if (sessionData?.session) {
+            const { error: cleanupError } = await client
+              .from("menfest")
+              .delete()
+              .lt("created_at", sevenDaysAgoISOString);
+            if (cleanupError)
+              console.warn("Menfest cleanup dilewati:", cleanupError.message);
+          }
         } catch (cleanupException) {
           console.warn(
             "Menfest cleanup exception, feed tetap digunakan:",
@@ -429,33 +496,10 @@ export async function toggleLikeMenfest(id, currentLikes = 0) {
     finalLikes = rpcLikes;
     synced = true;
   } else {
-    if (rpcError) {
-      console.warn(
-        "RPC increment_menfest_likes belum tersedia/gagal, mencoba update langsung:",
-        rpcError.message,
-      );
-    }
-    const { data: updatedRow, error: updateError } = await client
-      .from("menfest")
-      .update({ likes: optimisticLikes })
-      .eq("id", id)
-      .select("likes")
-      .maybeSingle();
-
-    if (
-      !updateError &&
-      updatedRow &&
-      typeof updatedRow.likes === "number"
-    ) {
-      finalLikes = updatedRow.likes;
-      synced = true;
-    } else {
-      throw new Error(
-        updateError?.message ||
-          rpcError?.message ||
-          "Gagal menyimpan like menfest ke server.",
-      );
-    }
+    throw new Error(
+      rpcError?.message ||
+        "Gagal menyimpan like menfest ke server. Pastikan fungsi RPC increment_menfest_likes aktif.",
+    );
   }
 
   // Update cache lokal setelah server sukses
@@ -469,15 +513,13 @@ export async function toggleLikeMenfest(id, currentLikes = 0) {
 }
 
 export async function deleteMenfestItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client.from("menfest").delete().eq("id", id);
-    if (error) {
-      console.warn("Gagal delete menfest di Supabase:", error.message);
-      throw new Error(
-        error.message || "Gagal menghapus pesan Menfest di server.",
-      );
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client.from("menfest").delete().eq("id", id);
+  if (error) {
+    console.warn("Gagal delete menfest di Supabase:", error.message);
+    throw new Error(
+      error.message || "Gagal menghapus pesan Menfest di server.",
+    );
   }
 
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
@@ -538,31 +580,31 @@ export async function getAnggotaList() {
 }
 
 export async function saveAnggota(item) {
-  const client = getSupabaseClient();
+  const client = await requireAuthenticatedAdminClient();
   const id = item.id || `mhs_${Date.now()}`;
+  const cleanName = asTrimmedString(item.name);
+  const safePhoto = sanitizeMediaUrl(item.photo);
   const record = {
     id: String(id),
-    name: item.name,
-    nickname: item.nickname || item.name.split(" ")[0],
-    prodi: item.prodi || "Ilmu Komputer",
-    nim: item.nim || "-",
-    birthday: item.birthday || "2005-01-01",
-    quote: item.quote || "Semangat menuntut ilmu!",
+    name: cleanName,
+    nickname: asTrimmedString(item.nickname) || cleanName.split(" ")[0],
+    prodi: asTrimmedString(item.prodi) || "Ilmu Komputer",
+    nim: asTrimmedString(item.nim) || "-",
+    birthday: asTrimmedString(item.birthday) || "",
+    quote: asTrimmedString(item.quote) || "Semangat menuntut ilmu!",
     photo:
-      item.photo ||
-      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name)}`,
-    instagram: item.instagram || "",
+      safePhoto ||
+      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(cleanName)}`,
+    instagram: sanitizeInstagramHandle(item.instagram),
     created_at: item.created_at || new Date().toISOString(),
   };
 
-  if (client) {
-    const { error } = await client.from("anggota").upsert([record]);
-    if (error) {
-      console.warn("Supabase save anggota error:", error.message);
-      throw new Error(
-        error.message || "Gagal menyimpan data anggota ke server.",
-      );
-    }
+  const { error } = await client.from("anggota").upsert([record]);
+  if (error) {
+    console.warn("Supabase save anggota error:", error.message);
+    throw new Error(
+      error.message || "Gagal menyimpan data anggota ke server.",
+    );
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
@@ -572,29 +614,31 @@ export async function saveAnggota(item) {
     ...current.filter((existing) => !sameId(existing.id, record.id)),
   ];
   safeSet(ANGGOTA_STORAGE_KEY, updated);
+  broadcastAnggotaUpdate({ action: "save", id: record.id });
+  emitWindowEvent("classhub:anggota-updated");
 
   return record;
 }
 
 export async function deleteAnggotaItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client
-      .from("anggota")
-      .delete()
-      .eq("id", String(id));
-    if (error) {
-      console.warn("Supabase delete anggota error:", error.message);
-      throw new Error(
-        error.message || "Gagal menghapus data anggota dari server.",
-      );
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client
+    .from("anggota")
+    .delete()
+    .eq("id", String(id));
+  if (error) {
+    console.warn("Supabase delete anggota error:", error.message);
+    throw new Error(
+      error.message || "Gagal menghapus data anggota dari server.",
+    );
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
   const updated = current.filter((item) => !sameId(item.id, id));
   safeSet(ANGGOTA_STORAGE_KEY, updated);
+  broadcastAnggotaUpdate({ action: "delete", id: String(id) });
+  emitWindowEvent("classhub:anggota-updated");
   return true;
 }
 
@@ -688,10 +732,7 @@ export async function addJadwal(item) {
     created_at: new Date().toISOString(),
   };
 
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
+  const client = await requireAuthenticatedAdminClient();
 
   const { data, error } = await client
     .from("jadwal")
@@ -726,10 +767,7 @@ export async function addJadwalBatch(items) {
     ruangan: item.ruangan || null,
     created_at: new Date().toISOString(),
   }));
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
+  const client = await requireAuthenticatedAdminClient();
 
   const { data, error } = await client
     .from("jadwal")
@@ -749,55 +787,14 @@ export async function addJadwalBatch(items) {
 }
 
 /**
- * Update data jadwal kuliah berdasarkan id.
- */
-export async function updateJadwal(id, updates) {
-  const payload = {
-    ...(updates.hari !== undefined && { hari: updates.hari }),
-    ...(updates.prodi !== undefined && { prodi: updates.prodi || "Semua" }),
-    ...(updates.jam !== undefined && { jam: updates.jam }),
-    ...(updates.mapel !== undefined && { mapel: updates.mapel }),
-    ...(updates.guru !== undefined && { guru: updates.guru || null }),
-    ...(updates.ruangan !== undefined && { ruangan: updates.ruangan || null }),
-  };
-
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
-
-  const { data, error } = await client
-    .from("jadwal")
-    .update(payload)
-    .eq("id", id)
-    .select()
-    .single();
-
-  if (error || !data) {
-    console.warn("Update jadwal Supabase gagal:", error?.message);
-    throw new Error(error?.message || "Gagal memperbarui jadwal di server Supabase.");
-  }
-
-  const saved = safeGet(JADWAL_STORAGE_KEY, []);
-  const current = Array.isArray(saved) ? saved : [];
-  const updated = current.map((j) => (sameId(j.id, id) ? data : j));
-  safeSet(JADWAL_STORAGE_KEY, updated);
-  emitWindowEvent("classhub:jadwal-updated");
-
-  return data;
-}
-
-/**
  * Hapus satu jadwal kuliah berdasarkan id.
  */
 export async function deleteJadwalItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client.from("jadwal").delete().eq("id", id);
-    if (error) {
-      console.warn("Gagal delete jadwal di Supabase:", error.message);
-      throw new Error(error.message || "Gagal menghapus jadwal di server.");
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client.from("jadwal").delete().eq("id", id);
+  if (error) {
+    console.warn("Gagal delete jadwal di Supabase:", error.message);
+    throw new Error(error.message || "Gagal menghapus jadwal di server.");
   }
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
@@ -874,10 +871,7 @@ export async function addTugas(item) {
     created_at: new Date().toISOString(),
   };
 
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
+  const client = await requireAuthenticatedAdminClient();
 
   const { data, error } = await client
     .from("tugas")
@@ -900,66 +894,20 @@ export async function addTugas(item) {
 }
 
 /**
- * Update data tugas berdasarkan id.
- */
-export async function updateTugas(id, updates) {
-  const payload = {
-    ...(updates.prodi !== undefined && { prodi: updates.prodi || "Semua" }),
-    ...(updates.mapel !== undefined && { mapel: updates.mapel }),
-    ...(updates.judul !== undefined && { judul: updates.judul }),
-    ...(updates.deskripsi !== undefined && {
-      deskripsi: updates.deskripsi || null,
-    }),
-    ...(updates.deadline !== undefined && { deadline: updates.deadline }),
-    ...(updates.status !== undefined && {
-      status: updates.status || "Ada Tugas",
-    }),
-    ...(updates.guru !== undefined && { guru: updates.guru || null }),
-  };
-
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
-
-  const { data, error } = await client
-    .from("tugas")
-    .update(payload)
-    .eq("id", id)
-    .select()
-    .single();
-
-  if (error || !data) {
-    console.warn("Update tugas Supabase gagal:", error?.message);
-    throw new Error(error?.message || "Gagal memperbarui tugas di server Supabase.");
-  }
-
-  const saved = safeGet(TUGAS_STORAGE_KEY, []);
-  const current = Array.isArray(saved) ? saved : [];
-  const updated = current.map((t) => (sameId(t.id, id) ? data : t));
-  safeSet(TUGAS_STORAGE_KEY, updated);
-  emitWindowEvent("classhub:tugas-updated");
-
-  return data;
-}
-
-/**
  * Update status tugas ('Ada Tugas' <-> 'Tugas Selesai').
  */
 export async function updateTugasStatus(id, newStatus) {
-  const client = getSupabaseClient();
+  const client = await requireAuthenticatedAdminClient();
 
-  if (client) {
-    const { error } = await client
-      .from("tugas")
-      .update({ status: newStatus })
-      .eq("id", id);
-    if (error) {
-      console.warn("Gagal update status tugas di Supabase:", error.message);
-      throw new Error(
-        error.message || "Gagal memperbarui status tugas di server.",
-      );
-    }
+  const { error } = await client
+    .from("tugas")
+    .update({ status: newStatus })
+    .eq("id", id);
+  if (error) {
+    console.warn("Gagal update status tugas di Supabase:", error.message);
+    throw new Error(
+      error.message || "Gagal memperbarui status tugas di server.",
+    );
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
@@ -976,13 +924,11 @@ export async function updateTugasStatus(id, newStatus) {
  * Hapus tugas berdasarkan id.
  */
 export async function deleteTugasItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client.from("tugas").delete().eq("id", id);
-    if (error) {
-      console.warn("Gagal delete tugas di Supabase:", error.message);
-      throw new Error(error.message || "Gagal menghapus tugas di server.");
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client.from("tugas").delete().eq("id", id);
+  if (error) {
+    console.warn("Gagal delete tugas di Supabase:", error.message);
+    throw new Error(error.message || "Gagal menghapus tugas di server.");
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
@@ -1074,10 +1020,7 @@ export async function addPengumuman(item) {
     throw new Error("Judul pengumuman wajib diisi.");
   }
 
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
+  const client = await requireAuthenticatedAdminClient();
 
   const { data, error } = await client
     .from(PENGUMUMAN_TABLE)
@@ -1103,13 +1046,11 @@ export async function addPengumuman(item) {
  * Hapus pengumuman berdasarkan id.
  */
 export async function deletePengumumanItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client.from(PENGUMUMAN_TABLE).delete().eq("id", id);
-    if (error) {
-      console.warn("Gagal delete pengumuman di Supabase:", error.message);
-      throw new Error(error.message || "Gagal menghapus pengumuman di server.");
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client.from(PENGUMUMAN_TABLE).delete().eq("id", id);
+  if (error) {
+    console.warn("Gagal delete pengumuman di Supabase:", error.message);
+    throw new Error(error.message || "Gagal menghapus pengumuman di server.");
   }
 
   const saved = safeGet(PENGUMUMAN_STORAGE_KEY, []);
@@ -1129,7 +1070,7 @@ const GALERI_TABLE = "galeri";
 
 function normalizeGaleriItem(item) {
   if (!item || typeof item !== "object") return null;
-  const url = String(item.url || "").trim();
+  const url = sanitizeMediaUrl(item.url);
   const caption = String(item.caption || "").trim();
   if (!url || !caption) return null;
   return {
@@ -1193,10 +1134,7 @@ export async function saveGaleriList(items) {
     .map(normalizeGaleriItem)
     .filter(Boolean);
 
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
+  const client = await requireAuthenticatedAdminClient();
 
   const payload = normalizedList.map((item, index) => ({
     id: String(item.id),
@@ -1233,10 +1171,7 @@ export async function deleteGaleriItem(id, remainingItems = []) {
     .map(normalizeGaleriItem)
     .filter(Boolean);
 
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
+  const client = await requireAuthenticatedAdminClient();
 
   const { error } = await client
     .from(GALERI_TABLE)
@@ -1251,48 +1186,6 @@ export async function deleteGaleriItem(id, remainingItems = []) {
   safeSet(GALERI_STORAGE_KEY, normalizedRemaining);
   emitWindowEvent("classhub:galeri-updated");
   return { data: normalizedRemaining, synced: true, error: null };
-}
-
-// ==========================================
-// SITE VISITOR COUNTER API (REALTIME)
-// ==========================================
-export async function recordSiteVisit() {
-  const client = getSupabaseClient();
-  if (!client) return null;
-
-  try {
-    const { data, error } = await client.rpc("increment_visitors");
-    if (error) {
-      console.warn("Gagal mencatat kunjungan situs:", error.message);
-      return null;
-    }
-    return typeof data === "number" ? data : (data ?? null);
-  } catch (err) {
-    console.warn("Exception recordSiteVisit:", err);
-    return null;
-  }
-}
-
-export async function getSiteVisitorCount() {
-  const client = getSupabaseClient();
-  if (!client) return null;
-
-  try {
-    const { data, error } = await client
-      .from("site_stats")
-      .select("total_visits")
-      .eq("id", "main")
-      .single();
-
-    if (error) {
-      console.warn("Gagal mengambil jumlah pengunjung:", error.message);
-      return null;
-    }
-    return data?.total_visits ?? null;
-  } catch (err) {
-    console.warn("Exception getSiteVisitorCount:", err);
-    return null;
-  }
 }
 
 // ==========================================
@@ -1313,7 +1206,7 @@ function normalizeStrukturItem(item) {
     name,
     role,
     level: Number(item.level) || 1,
-    photo: item.photo ? String(item.photo).trim() : "",
+    photo: sanitizeMediaUrl(item.photo),
   };
 }
 
@@ -1356,12 +1249,7 @@ export async function getStrukturList() {
 }
 
 export async function saveStrukturList(items) {
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error(
-      "Supabase belum dikonfigurasi. Data tidak dapat disimpan ke cloud.",
-    );
-  }
+  const client = await requireAuthenticatedAdminClient();
 
   const now = new Date().toISOString();
   const payloads = (Array.isArray(items) ? items : [])
@@ -1473,8 +1361,12 @@ function blobToDataUrl(blob) {
 }
 
 async function uploadAvatarPhoto(file, folder = "avatars", prefix = "item") {
-  if (!file || !file.type?.startsWith("image/")) {
-    throw new Error("File harus berupa gambar (JPG, PNG, atau WebP).");
+  if (
+    !file ||
+    !file.type?.startsWith("image/") ||
+    file.type === "image/svg+xml"
+  ) {
+    throw new Error("File harus berupa gambar JPG, PNG, atau WebP.");
   }
   if (file.size > 5 * 1024 * 1024) {
     throw new Error("Ukuran file gambar maksimal 5 MB.");
@@ -1579,11 +1471,24 @@ export async function recordDailyVisit() {
   if (!client) return null;
 
   try {
-    const { data: existing } = await client
+    const { data: rpcCount, error: rpcError } = await client.rpc(
+      "increment_daily_visitor",
+    );
+    if (!rpcError && typeof rpcCount === "number") {
+      return rpcCount;
+    }
+
+    // Fallback aman jika RPC SQL belum dijalankan: cek readError agar tidak mereset hitungan menjadi 1.
+    const { data: existing, error: selectError } = await client
       .from(DAILY_VISITORS_TABLE)
       .select("count")
       .eq("visit_date", todayKey)
       .maybeSingle();
+
+    if (selectError) {
+      console.warn("Gagal membaca daily_visitors:", selectError.message);
+      return null;
+    }
 
     const nextCount = (Number(existing?.count) || 0) + 1;
     const { data, error } = await client
@@ -1755,6 +1660,7 @@ export function broadcastVisitorUpdate(total) {
   if (visitorListeners.size === 0) {
     ephemeralVisitorTimer = setTimeout(() => {
       ephemeralVisitorTimer = null;
+      pendingVisitorBroadcast = null;
       if (visitorListeners.size === 0 && visitorChannel) {
         const ch = visitorChannel;
         visitorChannel = null;
@@ -1956,6 +1862,7 @@ export function broadcastProdiUpdate(payload = { cascade: false }) {
   if (prodiListeners.size === 0) {
     ephemeralProdiTimer = setTimeout(() => {
       ephemeralProdiTimer = null;
+      pendingProdiBroadcast = null;
       if (prodiListeners.size === 0 && prodiChannel) {
         const ch = prodiChannel;
         prodiChannel = null;
@@ -2033,10 +1940,7 @@ export async function getProdiList() {
 }
 
 async function requireAuthenticatedAdminClient() {
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error("Supabase belum dikonfigurasi.");
-  }
+  const client = await requireAuthenticatedAdminClient();
   const { data: sessionData } = await client.auth.getSession();
   if (!sessionData?.session) {
     throw new Error("Sesi admin belum aktif di Supabase. Silakan login ulang.");
@@ -2086,6 +1990,9 @@ export async function addProdiItem(name) {
   const updated = await getProdiList();
   broadcastProdiUpdate({ action: "add", name: cleanName, cascade: false });
   emitWindowEvent("classhub:prodi-updated");
+  emitWindowEvent("classhub:jadwal-updated");
+  emitWindowEvent("classhub:tugas-updated");
+  emitWindowEvent("classhub:anggota-updated");
   return updated;
 }
 
@@ -2198,6 +2105,9 @@ export async function renameProdiItem(oldName, newName) {
     cascade: true,
   });
   emitWindowEvent("classhub:prodi-updated");
+  emitWindowEvent("classhub:jadwal-updated");
+  emitWindowEvent("classhub:tugas-updated");
+  emitWindowEvent("classhub:anggota-updated");
 
   return {
     prodi: prodiRes,
@@ -2252,6 +2162,9 @@ export async function deleteProdiItem(name) {
   const updated = await getProdiList();
   broadcastProdiUpdate({ action: "delete", name: cleanName, cascade: false });
   emitWindowEvent("classhub:prodi-updated");
+  emitWindowEvent("classhub:jadwal-updated");
+  emitWindowEvent("classhub:tugas-updated");
+  emitWindowEvent("classhub:anggota-updated");
   return updated;
 }
 
@@ -2405,6 +2318,7 @@ export function broadcastClassInfoUpdate(info) {
   if (classInfoListeners.size === 0) {
     ephemeralClassInfoTimer = setTimeout(() => {
       ephemeralClassInfoTimer = null;
+      pendingClassInfoBroadcast = null;
       if (classInfoListeners.size === 0 && classInfoChannel) {
         const ch = classInfoChannel;
         classInfoChannel = null;
@@ -2667,6 +2581,7 @@ export function broadcastAnggotaUpdate(payload = { updatedAt: Date.now() }) {
   if (anggotaListeners.size === 0) {
     ephemeralAnggotaTimer = setTimeout(() => {
       ephemeralAnggotaTimer = null;
+      pendingAnggotaBroadcast = null;
       if (anggotaListeners.size === 0 && anggotaChannel) {
         const ch = anggotaChannel;
         anggotaChannel = null;
@@ -2687,10 +2602,9 @@ export async function registerAnggotaMandiri(item) {
   const prodi = asTrimmedString(item?.prodi);
   const nim = asTrimmedString(item?.nim);
   const nickname = asTrimmedString(item?.nickname) || name.split(" ")[0];
-  const birthday = asTrimmedString(item?.birthday) || "2006-01-01";
+  const birthday = asTrimmedString(item?.birthday) || "";
   const quote = asTrimmedString(item?.quote) || "Semangat menuntut ilmu!";
-  const rawIg = asTrimmedString(item?.instagram);
-  const instagram = rawIg ? (rawIg.startsWith("@") ? rawIg : `@${rawIg}`) : "";
+  const instagram = sanitizeInstagramHandle(item?.instagram);
 
   if (!name || !prodi) {
     throw new Error("Nama lengkap dan Program Studi wajib diisi.");
@@ -2741,7 +2655,7 @@ export async function registerAnggotaMandiri(item) {
     birthday,
     quote,
     photo:
-      asTrimmedString(item?.photo) ||
+      sanitizeMediaUrl(item?.photo) ||
       `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`,
     instagram,
     created_at: new Date().toISOString(),

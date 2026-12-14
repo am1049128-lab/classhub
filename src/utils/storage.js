@@ -30,29 +30,3 @@ export function safeRemove(key) {
     return false;
   }
 }
-
-export function safeSessionGet(key, fallback = null) {
-  try {
-    return window.sessionStorage.getItem(key) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function safeSessionSet(key, value) {
-  try {
-    window.sessionStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function safeSessionRemove(key) {
-  try {
-    window.sessionStorage.removeItem(key);
-    return true;
-  } catch {
-    return false;
-  }
-}

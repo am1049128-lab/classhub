@@ -156,17 +156,28 @@ function useLiquidGlassPill(containerRef, activeNavId, extraKey) {
 
 function handleGlassPointerMove(event) {
   const el = event.currentTarget;
-  const rect = el.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
-  const x = ((event.clientX - rect.left) / rect.width) * 100;
-  const y = ((event.clientY - rect.top) / rect.height) * 100;
-  el.style.setProperty('--lg-mx', `${x.toFixed(1)}%`);
-  el.style.setProperty('--lg-my', `${y.toFixed(1)}%`);
+  const clientX = event.clientX;
+  const clientY = event.clientY;
+  if (el._lgRaf) cancelAnimationFrame(el._lgRaf);
+  el._lgRaf = window.requestAnimationFrame(() => {
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = ((clientX - rect.left) / rect.width) * 100;
+    const y = ((clientY - rect.top) / rect.height) * 100;
+    el.style.setProperty('--lg-mx', `${x.toFixed(1)}%`);
+    el.style.setProperty('--lg-my', `${y.toFixed(1)}%`);
+    el._lgRaf = null;
+  });
 }
 
 function handleGlassPointerLeave(event) {
-  event.currentTarget.style.setProperty('--lg-mx', '50%');
-  event.currentTarget.style.setProperty('--lg-my', '50%');
+  const el = event.currentTarget;
+  if (el._lgRaf) {
+    cancelAnimationFrame(el._lgRaf);
+    el._lgRaf = null;
+  }
+  el.style.setProperty('--lg-mx', '50%');
+  el.style.setProperty('--lg-my', '50%');
 }
 
 export default function Navbar({
@@ -253,11 +264,11 @@ export default function Navbar({
     }
 
     if (prodiDropdownOpen || mobileProdiOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('pointerdown', handleClickOutside);
       window.addEventListener('keydown', handleEscape);
     }
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('pointerdown', handleClickOutside);
       window.removeEventListener('keydown', handleEscape);
     };
   }, [prodiDropdownOpen, mobileProdiOpen]);
@@ -415,6 +426,8 @@ export default function Navbar({
                   <button
                     ref={setDesktopItemRef(item.id)}
                     type="button"
+                    aria-expanded={prodiDropdownOpen}
+                    aria-haspopup="menu"
                     onClick={(e) => {
                       e.stopPropagation();
                       setProdiDropdownOpen((prev) => !prev);
@@ -626,6 +639,8 @@ export default function Navbar({
       {/* ========================================================= */}
       <nav
         aria-label="Navigasi Mobile"
+        aria-hidden={!showMobileDock}
+        inert={!showMobileDock ? '' : undefined}
         className={`md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.25rem)] transition-all duration-300 ease-out ${
           showMobileDock
             ? 'translate-y-0 opacity-100 scale-100'
@@ -689,7 +704,7 @@ export default function Navbar({
                     isActive
                       ? isDark
                         ? 'text-orange-400'
-                        : 'text-orange-600'
+                        : 'text-orange-700'
                       : isDark
                         ? 'text-zinc-300 hover:text-white'
                         : 'text-zinc-600 hover:text-zinc-950'
@@ -720,7 +735,7 @@ export default function Navbar({
                   isActive
                     ? isDark
                       ? 'text-orange-400'
-                      : 'text-orange-600'
+                      : 'text-orange-700'
                     : isDark
                       ? 'text-zinc-300 hover:text-white'
                       : 'text-zinc-600 hover:text-zinc-950'

@@ -61,6 +61,7 @@ export function formatMenfestDateTime(
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "Asia/Jakarta",
   });
 }
 
@@ -78,5 +79,6 @@ export function formatMenfestDateOnly(
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Jakarta",
   });
 }

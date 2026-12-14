@@ -1,9 +1,24 @@
 export const TUGAS_STATUS_AKTIF = 'Ada Tugas';
 export const TUGAS_STATUS_SELESAI = 'Tugas Selesai';
 
+function getWibDatePartsFromMs(ms) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(ms));
+
+  return {
+    year: Number(parts.find((p) => p.type === 'year')?.value || 0),
+    month: Number(parts.find((p) => p.type === 'month')?.value || 1),
+    day: Number(parts.find((p) => p.type === 'day')?.value || 1),
+  };
+}
+
 /**
- * Mengurai string deadline tugas (`YYYY-MM-DD` atau ISO) dan menghitung
- * apakah tenggat waktu sudah terlewati terhadap `now`.
+ * Mengurai string deadline tugas (`YYYY-MM-DD` atau ISO) ke WIB (`Asia/Jakarta`)
+ * dan menghitung selisih hari kalender serta apakah tenggat waktu sudah lewat.
  */
 export function parseTugasDeadline(deadlineValue, now = Date.now()) {
   const raw = String(deadlineValue || '').trim();
@@ -22,7 +37,8 @@ export function parseTugasDeadline(deadlineValue, now = Date.now()) {
     };
   }
 
-  const date = new Date(isDateOnly ? `${raw}T23:59:59` : raw);
+  // Tanggal tanpa jam dievaluasi sebagai akhir hari di WIB (+07:00).
+  const date = new Date(isDateOnly ? `${raw}T23:59:59+07:00` : raw);
   const timestamp = date.getTime();
   if (!Number.isFinite(timestamp)) {
     return {
@@ -37,10 +53,11 @@ export function parseTugasDeadline(deadlineValue, now = Date.now()) {
   // Verifikasi kalender valid untuk format YYYY-MM-DD (misal menolak 2026-02-31).
   if (isDateOnly) {
     const [y, m, d] = raw.split('-').map(Number);
+    const utcCheck = new Date(Date.UTC(y, m - 1, d));
     if (
-      date.getFullYear() !== y ||
-      date.getMonth() + 1 !== m ||
-      date.getDate() !== d
+      utcCheck.getUTCFullYear() !== y ||
+      utcCheck.getUTCMonth() + 1 !== m ||
+      utcCheck.getUTCDate() !== d
     ) {
       return {
         date: null,
@@ -53,7 +70,15 @@ export function parseTugasDeadline(deadlineValue, now = Date.now()) {
   }
 
   const isExpired = now > timestamp;
-  const diffDays = Math.ceil((timestamp - now) / 86400000);
+  const nowWib = getWibDatePartsFromMs(now);
+  const deadlineWib = getWibDatePartsFromMs(timestamp);
+  const nowDayUtc = Date.UTC(nowWib.year, nowWib.month - 1, nowWib.day);
+  const deadlineDayUtc = Date.UTC(
+    deadlineWib.year,
+    deadlineWib.month - 1,
+    deadlineWib.day,
+  );
+  const diffDays = Math.round((deadlineDayUtc - nowDayUtc) / 86400000);
 
   return { date, timestamp, isValid: true, isExpired, diffDays };
 }

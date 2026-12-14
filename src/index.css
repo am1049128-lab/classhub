@@ -10,7 +10,7 @@
     --border: #E5E5E0;
     --text: #141413;
     --muted: #5C5C57;
-    --accent: #D94E28;
+    --accent: #B83B18;
     --btn-bg: #141413;
     --btn-text: #FFFFFF;
   }
@@ -701,6 +701,18 @@
       inset 0 1.5px 0.5px rgba(255, 255, 255, 0.96);
   }
 
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .liquid-glass-dark,
+    .liquid-glass-dropdown-dark {
+      background: rgba(17, 17, 16, 0.96);
+    }
+
+    .liquid-glass-light,
+    .liquid-glass-dropdown-light {
+      background: rgba(250, 249, 246, 0.97);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
 
     .animate-toast-in,
@@ -719,8 +731,11 @@
     .animate-heart-pop,
     .animate-eq-1,
     .animate-eq-2,
-    .animate-eq-3 {
-      animation: none;
+    .animate-eq-3,
+    .animate-ping,
+    .animate-pulse,
+    .animate-spin {
+      animation: none !important;
     }
 
     .liquid-glass-pill,

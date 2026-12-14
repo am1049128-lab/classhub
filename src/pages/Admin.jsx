@@ -48,9 +48,9 @@ import {
   getStrukturList,
   saveStrukturList,
   uploadStrukturPhoto,
+  uploadAnggotaPhoto,
   getSupabaseClient,
   getWeeklyVisitors,
-  getTotalVisitors,
   getProdiList,
   addProdiItem,
   renameProdiItem,
@@ -123,10 +123,6 @@ const compressGalleryImage = (file, maxDimension = 1280, quality = 0.82) =>
     const reader = new FileReader();
     reader.onload = () => {
       const rawDataUrl = String(reader.result || "");
-      if (file.type === "image/svg+xml" || rawDataUrl.length < 180 * 1024) {
-        resolve(rawDataUrl);
-        return;
-      }
       const img = new Image();
       img.onload = () => {
         const maxSide = Math.max(img.width || 1, img.height || 1);
@@ -136,18 +132,16 @@ const compressGalleryImage = (file, maxDimension = 1280, quality = 0.82) =>
         canvas.height = Math.max(1, Math.round(img.height * scale));
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          resolve(rawDataUrl);
+          reject(new Error("Canvas tidak tersedia."));
           return;
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const outputType =
           file.type === "image/png" ? "image/webp" : "image/jpeg";
         const compressed = canvas.toDataURL(outputType, quality);
-        resolve(
-          compressed.length < rawDataUrl.length ? compressed : rawDataUrl,
-        );
+        resolve(compressed);
       };
-      img.onerror = () => resolve(rawDataUrl);
+      img.onerror = () => reject(new Error("Foto gagal diproses."));
       img.src = rawDataUrl;
     };
     reader.onerror = () => reject(new Error("Foto gagal dibaca."));
@@ -536,20 +530,29 @@ function StructureCard({
         <Field label="Foto">
           <div className="flex items-center gap-2 w-full">
             <input
-              type="url"
+              type="text"
               value={item.photo?.startsWith("data:") ? "" : item.photo || ""}
               onChange={(event) => onChange(index, "photo", event.target.value)}
               className={`${inputClass} min-w-0 flex-1`}
               placeholder={
                 item.photo?.startsWith("data:")
                   ? "Foto terkompresi siap disimpan"
-                  : "URL foto"
+                  : "URL atau path foto (/logo-ftia.webp)"
               }
             />
+            {item.photo && (
+              <button
+                type="button"
+                onClick={() => onChange(index, "photo", "")}
+                className="shrink-0 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-2.5 text-xs font-bold text-rose-500 transition hover:bg-rose-500/20"
+              >
+                Hapus
+              </button>
+            )}
             <label
               className={`shrink-0 cursor-pointer rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
                 uploading ? "opacity-60 pointer-events-none" : ""
-              } ${isDark ? "border-white/10 text-indigo-300 hover:bg-indigo-500/10" : "border-indigo-200 text-indigo-600 hover:bg-indigo-50"}`}
+              } ${isDark ? "border-white/10 text-indigo-300 hover:bg-indigo-500/10" : "border-indigo-200 text-indigo-700 hover:bg-indigo-50"}`}
             >
               {uploading ? "Mengunggah..." : "Upload"}
               <StructureFileInput
@@ -636,12 +639,12 @@ function StrukturSection({
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="font-black">Struktur Pengurus</h2>
-          <p className="mt-1 max-w-2xl text-xs leading-5 text-zinc-400">
+          <p className={`mt-1 max-w-2xl text-xs leading-5 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
             Atur nama mahasiswa, jabatan, dan foto untuk Ketua Kelas dan Wakil
             Ketua Kelas.
           </p>
         </div>
-        <span className="inline-flex w-fit items-center rounded-full border border-indigo-400/20 bg-indigo-500/10 px-3 py-1.5 text-xs font-bold text-indigo-400">
+        <span className={`inline-flex w-fit items-center rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-1.5 text-xs font-bold ${isDark ? "text-indigo-300" : "text-indigo-700"}`}>
           {strukturList.length} posisi
         </span>
       </div>
@@ -700,7 +703,6 @@ export default function Admin({
   classInfo = defaultClassInfo,
   classInfoMeta = { isSupabase: true, tableMissing: false },
   onUpdateClassInfo,
-  visitorCount = 0,
 }) {
   const { isDark, toggleTheme } = useTheme();
   const [email, setEmail] = useState("");
@@ -710,7 +712,12 @@ export default function Admin({
   const [loginError, setLoginError] = useState("");
   const [loginShakeKey, setLoginShakeKey] = useState(0);
   const [adminGreeting] = useState(() => {
-    const hour = new Date().getHours();
+    const hourStr = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date());
+    const hour = Number(hourStr);
     if (hour >= 4 && hour < 11) return "Selamat Pagi";
     if (hour >= 11 && hour < 15) return "Selamat Siang";
     if (hour >= 15 && hour < 18) return "Selamat Sore";
@@ -779,6 +786,15 @@ export default function Admin({
   const [galeriList, setGaleriList] = useState(defaultGaleri);
   const [galleryModalOpen, setGalleryModalOpen] = useState(false);
   const [editingGalleryId, setEditingGalleryId] = useState(null);
+  const [memberPhotoUploading, setMemberPhotoUploading] = useState(false);
+  const [memberSaving, setMemberSaving] = useState(false);
+  const [gallerySaving, setGallerySaving] = useState(false);
+  const [tugasSaving, setTugasSaving] = useState(false);
+  const [pengumumanSaving, setPengumumanSaving] = useState(false);
+  const [jadwalSaving, setJadwalSaving] = useState(false);
+  const [templateLoading, setTemplateLoading] = useState(false);
+  const [menfestRefreshing, setMenfestRefreshing] = useState(false);
+  const strukturDirtyRef = useRef(false);
   const [galleryForm, setGalleryForm] = useState({
     url: "",
     caption: "",
@@ -786,8 +802,7 @@ export default function Admin({
     fileName: "",
   });
   const [strukturList, setStrukturList] = useState(defaultStruktur);
-  const [visitorRange, setVisitorRange] = useState(7);
-  const [totalSiteVisitors, setTotalSiteVisitors] = useState(0);
+  const [visitorRange] = useState(7);
   const [localTugasList, setLocalTugasList] = useState([]);
   const tugasList = Array.isArray(externalTugasList)
     ? externalTugasList
@@ -882,12 +897,15 @@ export default function Admin({
     const config = getSupabaseConfig();
     setSupaUrl(config.url || "");
     setSupaKey(config.key || "");
+    if (!isLoggedIn) return undefined;
+
     let isMounted = true;
 
-    const syncStrukturFromSupabase = async () => {
+    const syncStrukturFromSupabase = async (respectDirty = false) => {
+      if (respectDirty && strukturDirtyRef.current) return;
       try {
         const res = await getStrukturList();
-        if (!isMounted) return;
+        if (!isMounted || (respectDirty && strukturDirtyRef.current)) return;
         if (Array.isArray(res?.data) && res.data.length > 0) {
           const savedById = new Map(res.data.map((item) => [item?.id, item]));
           const normalizedStruktur = defaultStruktur.map((defaultItem) => ({
@@ -905,7 +923,7 @@ export default function Admin({
       }
     };
 
-    syncStrukturFromSupabase();
+    syncStrukturFromSupabase(false);
 
     const client = getSupabaseClient();
     const strukturChannel = client
@@ -915,7 +933,7 @@ export default function Admin({
             "postgres_changes",
             { event: "*", schema: "public", table: "struktur_pengurus" },
             () => {
-              syncStrukturFromSupabase();
+              syncStrukturFromSupabase(true);
             },
           )
           .subscribe()
@@ -938,7 +956,7 @@ export default function Admin({
         client.removeChannel(strukturChannel);
       }
     };
-  }, []);
+  }, [isLoggedIn]);
   const onUpdateMenfestRef = useRef(onUpdateMenfest);
   useEffect(() => {
     onUpdateMenfestRef.current = onUpdateMenfest;
@@ -990,11 +1008,6 @@ export default function Admin({
       getWeeklyVisitors(visitorRange)
         .then((days) => setWeeklyVisitors(Array.isArray(days) ? days : []))
         .catch(() => setWeeklyVisitors([]));
-      getTotalVisitors()
-        .then((count) => {
-          if (typeof count === "number") setTotalSiteVisitors(count);
-        })
-        .catch(() => {});
       getPengumumanList()
         .then((result) =>
           setPengumumanAdminList(
@@ -1002,14 +1015,14 @@ export default function Admin({
           ),
         )
         .catch(() => {});
-      if (tugasList.length === 0) {
+      if (tugasListRef.current.length === 0) {
         getTugasList()
           .then((result) =>
             applyTugasUpdate(Array.isArray(result?.data) ? result.data : []),
           )
           .catch(() => {});
       }
-      if (jadwalList.length === 0) {
+      if (jadwalListRef.current.length === 0) {
         getJadwalList()
           .then((result) =>
             applyJadwalUpdate(Array.isArray(result?.data) ? result.data : []),
@@ -1017,11 +1030,22 @@ export default function Admin({
           .catch(() => {});
       }
     }
+    if (activeSection === "menfest") {
+      getMenfestList()
+        .then((result) =>
+          onUpdateMenfestRef.current?.(
+            filterAndSortActiveMenfest(
+              Array.isArray(result?.data) ? result.data : [],
+            ),
+          ),
+        )
+        .catch(() => {});
+    }
     if (activeSection === "prodi") {
       getProdiList()
         .then((res) => {
           if (Array.isArray(res?.data)) {
-            onUpdateProdi?.(res.data);
+            onUpdateProdiRef.current?.(res.data);
           }
           setProdiMissingTable(Boolean(res?.tableMissing));
         })
@@ -1031,7 +1055,7 @@ export default function Admin({
       getClassInfo()
         .then((res) => {
           if (res?.data) {
-            onUpdateClassInfo?.(res.data);
+            onUpdateClassInfoRef.current?.(res.data);
           }
           setClassInfoMissingTable(Boolean(res?.tableMissing));
           setRegistrationColMissing(Boolean(res?.registrationColumnMissing));
@@ -1106,7 +1130,16 @@ export default function Admin({
         })
         .finally(() => setJadwalLoading(false));
     }
-  }, [activeSection, isLoggedIn, applyTugasUpdate, applyJadwalUpdate, notify]);
+  }, [activeSection, isLoggedIn, visitorRange, applyTugasUpdate, applyJadwalUpdate, notify]);
+
+  const onUpdateProdiRef = useRef(onUpdateProdi);
+  useEffect(() => {
+    onUpdateProdiRef.current = onUpdateProdi;
+  }, [onUpdateProdi]);
+  const onUpdateClassInfoRef = useRef(onUpdateClassInfo);
+  useEffect(() => {
+    onUpdateClassInfoRef.current = onUpdateClassInfo;
+  }, [onUpdateClassInfo]);
 
   useEffect(() => {
     setEditInfo({
@@ -1133,6 +1166,7 @@ export default function Admin({
     }
 
     onLogin();
+    setPassword("");
     notify("Login berhasil. Selamat datang di Admin Dashboard.", "success");
   };
   const renderStructureIcon = (icon) => {
@@ -1157,24 +1191,41 @@ export default function Admin({
     setEditingMemberId(null);
   };
 
-  const handleMemberPhotoChange = (event) => {
+  const handleMemberPhotoChange = async (event) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/"))
-      return notify("File harus berupa gambar.", "error");
-    if (file.size > 2 * 1024 * 1024)
-      return notify("Ukuran foto maksimal 2 MB.", "error");
-    const reader = new FileReader();
-    reader.onload = () =>
+    if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
+      return notify("File harus berupa gambar JPG, PNG, atau WebP.", "error");
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      return notify("Ukuran foto maksimal 5 MB.", "error");
+    }
+
+    setMemberPhotoUploading(true);
+    try {
+      const result = await uploadAnggotaPhoto(
+        file,
+        memberForm.name.trim() || "mahasiswa",
+      );
       setMemberForm((previous) => ({
         ...previous,
-        photo: String(reader.result),
+        photo: result.url,
       }));
-    reader.onerror = () => notify("Gagal membaca file foto.", "error");
-    reader.readAsDataURL(file);
+      notify(
+        result.mode === "storage"
+          ? "Foto anggota terkompres & diunggah ke Storage."
+          : "Foto anggota berhasil dikompres.",
+      );
+    } catch (error) {
+      notify(error?.message || "Gagal memproses foto anggota.", "error");
+    } finally {
+      setMemberPhotoUploading(false);
+    }
   };
   const handleMemberSubmit = async (event) => {
     event.preventDefault();
+    if (memberSaving || memberPhotoUploading) return;
     if (
       !memberForm.name.trim() ||
       !memberForm.quote.trim() ||
@@ -1184,6 +1235,7 @@ export default function Admin({
       return;
     }
 
+    setMemberSaving(true);
     try {
       const record = await saveAnggota({
         ...memberForm,
@@ -1210,6 +1262,8 @@ export default function Admin({
       resetMemberForm();
     } catch (error) {
       notify(error.message || "Data anggota gagal disimpan.", "error");
+    } finally {
+      setMemberSaving(false);
     }
   };
 
@@ -1220,6 +1274,9 @@ export default function Admin({
       onUpdateAnggota(
         anggotaList.filter((member) => String(member.id) !== String(id)),
       );
+      if (String(editingMemberId) === String(id)) {
+        resetMemberForm();
+      }
       notify("Data anggota berhasil dihapus.");
     } catch (error) {
       notify(error.message || "Data anggota gagal dihapus.", "error");
@@ -1320,22 +1377,49 @@ export default function Admin({
 
   const handleDeleteProdi = async (name) => {
     if (prodiSaving) return;
-    const relatedCount = anggotaList.filter(
+    const matchLower = name.toLowerCase();
+    const relatedAnggota = anggotaList.filter(
       (member) =>
-        String(member.prodi || "").trim().toLowerCase() === name.toLowerCase(),
+        String(member.prodi || "").trim().toLowerCase() === matchLower,
     ).length;
+    const relatedJadwal = safeJadwalList.filter(
+      (item) => String(item.prodi || "").trim().toLowerCase() === matchLower,
+    ).length;
+    const relatedTugas = safeTugasList.filter(
+      (item) => String(item.prodi || "").trim().toLowerCase() === matchLower,
+    ).length;
+    const relatedTotal = relatedAnggota + relatedJadwal + relatedTugas;
     const confirmMessage =
-      relatedCount > 0
-        ? `Hapus program studi "${name}"? Masih ada ${relatedCount} anggota terdaftar di prodi ini (disarankan Edit Nama jika hanya ingin mengganti nama).`
+      relatedTotal > 0
+        ? `Hapus program studi "${name}"? Masih ada ${relatedAnggota} anggota, ${relatedJadwal} jadwal, dan ${relatedTugas} tugas terkait (disarankan Edit Nama jika hanya ingin mengganti nama).`
         : `Hapus program studi "${name}"?`;
     if (!window.confirm(confirmMessage)) return;
 
     setProdiSaving(true);
     try {
       const updated = await deleteProdiItem(name);
+      const nextProdiList = Array.isArray(updated?.data)
+        ? updated.data
+        : prodiList.filter((p) => p.toLowerCase() !== matchLower);
       if (Array.isArray(updated?.data)) {
         onUpdateProdi?.(updated.data);
       }
+      const fallbackProdi = nextProdiList[0] || "";
+      setMemberForm((prev) =>
+        prev.prodi?.trim().toLowerCase() === matchLower
+          ? { ...prev, prodi: fallbackProdi }
+          : prev,
+      );
+      setTugasForm((prev) =>
+        prev.prodi?.trim().toLowerCase() === matchLower
+          ? { ...prev, prodi: fallbackProdi || "Semua" }
+          : prev,
+      );
+      setJadwalForm((prev) =>
+        prev.prodi?.trim().toLowerCase() === matchLower
+          ? { ...prev, prodi: fallbackProdi || "Semua" }
+          : prev,
+      );
       if (editingProdiName === name) {
         handleCancelEditProdi();
       }
@@ -1344,6 +1428,24 @@ export default function Admin({
       notify(error.message || "Gagal menghapus program studi.", "error");
     } finally {
       setProdiSaving(false);
+    }
+  };
+
+  const handleRefreshMenfest = async () => {
+    if (menfestRefreshing) return;
+    setMenfestRefreshing(true);
+    try {
+      const result = await getMenfestList();
+      onUpdateMenfest?.(
+        filterAndSortActiveMenfest(
+          Array.isArray(result?.data) ? result.data : [],
+        ),
+      );
+      notify("Daftar Menfest diperbarui.", "info");
+    } catch (error) {
+      notify(error?.message || "Gagal memuat ulang Menfest.", "error");
+    } finally {
+      setMenfestRefreshing(false);
     }
   };
 
@@ -1374,8 +1476,13 @@ export default function Admin({
   };
 
   const handleSaveSupabase = () => {
-    saveSupabaseConfig(supaUrl, supaKey);
-    notify("Konfigurasi Supabase berhasil disimpan.");
+    try {
+      saveSupabaseConfig(supaUrl, supaKey);
+      setSupaStatus(null);
+      notify("Konfigurasi Supabase berhasil disimpan.");
+    } catch (error) {
+      notify(error?.message || "Konfigurasi Supabase tidak valid.", "error");
+    }
   };
 
   const persistGallery = async (nextList) => {
@@ -1403,8 +1510,9 @@ export default function Admin({
   const handleGalleryFileChange = async (event) => {
     const file = event.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      notify("File yang dipilih harus berupa gambar.", "error");
+    if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
+      notify("File yang dipilih harus berupa gambar JPG, PNG, atau WebP.", "error");
+      event.target.value = "";
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
@@ -1420,11 +1528,14 @@ export default function Admin({
       }));
     } catch {
       notify("Foto gagal dibaca. Silakan coba lagi.", "error");
+    } finally {
+      event.target.value = "";
     }
   };
 
   const handleGallerySubmit = async (event) => {
     event.preventDefault();
+    if (gallerySaving) return;
     if (!galleryForm.url || !galleryForm.caption.trim()) {
       notify("Pilih foto dan isi judul kegiatan terlebih dahulu.", "error");
       return;
@@ -1436,19 +1547,23 @@ export default function Admin({
       );
       return;
     }
+    const existingItem = editingGalleryId
+      ? galeriList.find((item) => String(item.id) === String(editingGalleryId))
+      : null;
     const record = {
       id: editingGalleryId ? String(editingGalleryId) : `galeri_${Date.now()}`,
       url: galleryForm.url,
       fileName: galleryForm.fileName,
       caption: galleryForm.caption.trim(),
       date: galleryForm.date.trim(),
-      created_at: new Date().toISOString(),
+      created_at: existingItem?.created_at || new Date().toISOString(),
     };
     const nextList = editingGalleryId
       ? galeriList.map((item) =>
           String(item.id) === String(editingGalleryId) ? record : item,
         )
       : [record, ...galeriList];
+    setGallerySaving(true);
     try {
       await persistGallery(nextList);
       setGalleryModalOpen(false);
@@ -1459,6 +1574,8 @@ export default function Admin({
       );
     } catch (error) {
       notify(error?.message || "Gagal menyimpan galeri ke Supabase.", "error");
+    } finally {
+      setGallerySaving(false);
     }
   };
 
@@ -1469,11 +1586,7 @@ export default function Admin({
     );
     try {
       await deleteGaleriItem(id, remaining);
-      if (remaining.length > 0) {
-        await saveGaleriList(remaining);
-      }
       setGaleriList(remaining);
-      window.dispatchEvent(new Event("classhub:galeri-updated"));
       notify("Foto galeri berhasil dihapus.");
     } catch (error) {
       notify(
@@ -1484,6 +1597,7 @@ export default function Admin({
   };
 
   const handleStrukturChange = (index, field, value) => {
+    strukturDirtyRef.current = true;
     setStrukturList((prev) => {
       const updated = [...prev];
       updated[index] = { ...updated[index], [field]: value };
@@ -1522,6 +1636,7 @@ export default function Admin({
         level: defaultItem.level,
       }));
       setStrukturList(merged);
+      strukturDirtyRef.current = false;
       notify(
         "Struktur Pengurus berhasil disimpan ke Supabase Cloud!",
         "success",
@@ -1555,10 +1670,12 @@ export default function Admin({
     } catch {
       setStrukturList(defaultStruktur.map((item) => ({ ...item })));
     }
+    strukturDirtyRef.current = false;
     notify("Perubahan struktur dibatalkan.", "info");
   };
   const handleTugasSubmit = async (event) => {
     event.preventDefault();
+    if (tugasSaving) return;
     if (
       !tugasForm.mapel.trim() ||
       !tugasForm.judul.trim() ||
@@ -1567,6 +1684,7 @@ export default function Admin({
       return notify("Mapel, judul, dan deskripsi wajib diisi.", "error");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tugasForm.deadline))
       return notify("Deadline wajib berformat YYYY-MM-DD.", "error");
+    setTugasSaving(true);
     try {
       const record = await addTugas({
         ...tugasForm,
@@ -1587,6 +1705,8 @@ export default function Admin({
       notify("Tugas berhasil ditambahkan.");
     } catch (error) {
       notify(error.message || "Tugas gagal ditambahkan.", "error");
+    } finally {
+      setTugasSaving(false);
     }
   };
   const handleTugasStatusChange = async (id, status) => {
@@ -1620,8 +1740,10 @@ export default function Admin({
   };
   const handlePengumumanSubmit = async (event) => {
     event.preventDefault();
+    if (pengumumanSaving) return;
     if (!pengumumanForm.judul.trim())
       return notify("Judul pengumuman wajib diisi.", "error");
+    setPengumumanSaving(true);
     try {
       const record = await addPengumuman({
         judul: pengumumanForm.judul.trim(),
@@ -1640,6 +1762,8 @@ export default function Admin({
       notify("Pengumuman berhasil diterbitkan.");
     } catch (error) {
       notify(error.message || "Pengumuman gagal diterbitkan.", "error");
+    } finally {
+      setPengumumanSaving(false);
     }
   };
   const handleDeletePengumuman = async (id) => {
@@ -1657,8 +1781,10 @@ export default function Admin({
   };
   const handleJadwalSubmit = async (event) => {
     event.preventDefault();
+    if (jadwalSaving) return;
     if (!jadwalForm.hari || !jadwalForm.mapel.trim() || !jadwalForm.jam.trim())
       return notify("Hari, mapel, dan jam wajib diisi.", "error");
+    setJadwalSaving(true);
     try {
       const record = await addJadwal({
         ...jadwalForm,
@@ -1678,10 +1804,13 @@ export default function Admin({
       notify("Jadwal berhasil ditambahkan.");
     } catch (error) {
       notify(error.message || "Jadwal gagal ditambahkan.", "error");
+    } finally {
+      setJadwalSaving(false);
     }
   };
 
   const handleLoadTemplateUmiba = async (presetKey = "all") => {
+    if (templateLoading) return;
     const presetMap = {
       all: {
         label: "Semua Prodi (STI, ILKOM & Aktuaria — 10 MK)",
@@ -1728,12 +1857,15 @@ export default function Admin({
       )
     )
       return;
+    setTemplateLoading(true);
     try {
       const records = await addJadwalBatch(uniqueItems);
       applyJadwalUpdate((previous) => [...records, ...previous]);
       notify(`${records.length} jadwal template berhasil dimuat.`, "success");
     } catch (error) {
       notify(error.message || "Template gagal dimuat.", "error");
+    } finally {
+      setTemplateLoading(false);
     }
   };
   const handleDeleteJadwal = async (id) => {
@@ -2546,6 +2678,7 @@ export default function Admin({
           {activeSection === "overview" && (
             <AdminOverview
               anggotaList={safeAnggotaList}
+              prodiList={prodiList}
               tugasList={safeTugasList}
               jadwalList={safeJadwalList}
               menfestList={menfestList}
@@ -2621,7 +2754,7 @@ export default function Admin({
                       {editingMemberId ? "Edit anggota" : "Tambah anggota"}
                     </h2>
                     <p
-                      className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
+                      className={`mt-1 text-xs ${isDark ? "text-slate-400" : "text-slate-600"}`}
                     >
                       Lengkapi profil mahasiswa.
                     </p>
@@ -2691,15 +2824,15 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
-                      {tugasForm.prodi &&
-                        tugasForm.prodi !== "Semua" &&
+                      {memberForm.prodi &&
+                        memberForm.prodi !== "Semua" &&
                         !prodiList.some(
                           (prodi) =>
                             prodi.toLowerCase() ===
-                            tugasForm.prodi.toLowerCase(),
+                            memberForm.prodi.toLowerCase(),
                         ) && (
-                          <option value={tugasForm.prodi}>
-                            {tugasForm.prodi}
+                          <option value={memberForm.prodi}>
+                            {memberForm.prodi}
                           </option>
                         )}
                       {prodiList.map((prodi) => (
@@ -2740,16 +2873,36 @@ export default function Admin({
                   <Field label="Foto anggota">
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={memberPhotoUploading}
                       onChange={handleMemberPhotoChange}
-                      className={`w-full cursor-pointer rounded-xl border px-3 py-2 text-xs text-slate-400 outline-none transition file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-indigo-500/15 file:px-3 file:py-2 file:text-xs file:font-bold file:text-indigo-300 file:transition hover:file:bg-indigo-500/25 ${isDark ? "border-white/10 bg-slate-900/60 hover:border-indigo-400/40" : "border-slate-200 bg-slate-50 hover:border-indigo-300"}`}
+                      className={`w-full cursor-pointer rounded-xl border px-3 py-2 text-xs outline-none transition file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-indigo-500/15 file:px-3 file:py-2 file:text-xs file:font-bold file:transition hover:file:bg-indigo-500/25 disabled:opacity-60 ${isDark ? "border-white/10 bg-slate-900/60 text-slate-300 file:text-indigo-300 hover:border-indigo-400/40" : "border-slate-200 bg-slate-50 text-slate-600 file:text-indigo-700 hover:border-indigo-300"}`}
                     />
+                    {memberPhotoUploading && (
+                      <p className="mt-1.5 text-[11px] text-indigo-500">
+                        Mengompres &amp; mengunggah foto...
+                      </p>
+                    )}
                     {memberForm.photo && (
-                      <img
-                        src={memberForm.photo}
-                        alt="Preview foto anggota"
-                        className={`mt-2 h-20 w-20 rounded-xl border object-cover ${isDark ? "border-white/10" : "border-slate-200"}`}
-                      />
+                      <div className="mt-2 flex items-center gap-3">
+                        <img
+                          src={memberForm.photo}
+                          alt="Preview foto anggota"
+                          className={`h-20 w-20 rounded-xl border object-cover ${isDark ? "border-white/10" : "border-slate-200"}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMemberForm((previous) => ({
+                              ...previous,
+                              photo: "",
+                            }))
+                          }
+                          className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-500 transition hover:bg-rose-500/20"
+                        >
+                          Hapus foto
+                        </button>
+                      </div>
                     )}
                   </Field>
                   <Field label="Instagram">
@@ -2767,9 +2920,14 @@ export default function Admin({
                   </Field>
                   <button
                     type="submit"
-                    className="editorial-btn-primary w-full py-3 text-sm"
+                    disabled={memberSaving || memberPhotoUploading}
+                    className="editorial-btn-primary w-full py-3 text-sm disabled:opacity-60"
                   >
-                    {editingMemberId ? "Simpan perubahan" : "＋ Tambah anggota"}
+                    {memberSaving
+                      ? "Menyimpan..."
+                      : editingMemberId
+                        ? "Simpan perubahan"
+                        : "＋ Tambah anggota"}
                   </button>
                 </form>
               </section>
@@ -2778,7 +2936,7 @@ export default function Admin({
                   <div>
                     <h2 className="font-black">Direktori anggota</h2>
                     <p
-                      className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
+                      className={`mt-1 text-xs ${isDark ? "text-slate-400" : "text-slate-600"}`}
                     >
                       {anggotaList.length} profil terdaftar
                     </p>
@@ -2791,7 +2949,7 @@ export default function Admin({
                         className={`border-b text-[10px] uppercase tracking-wider ${isDark ? "border-white/10 text-slate-500" : "border-slate-200 text-slate-400"}`}
                       >
                         <th
-                          className={`sticky left-0 z-20 w-[165px] min-w-[165px] max-w-[165px] sm:w-[200px] sm:min-w-[200px] sm:max-w-[200px] md:w-auto md:min-w-0 md:max-w-none px-3 py-3 backdrop-blur border-r shadow-[4px_0_12px_-4px_rgba(0,0,0,0.4)] ${isDark ? "bg-zinc-900/95 border-white/10" : "bg-white/95 border-slate-200"}`}
+                          className={`sticky left-0 z-20 w-[165px] min-w-[165px] max-w-[165px] sm:w-[200px] sm:min-w-[200px] sm:max-w-[200px] md:w-auto md:min-w-0 md:max-w-none px-3 py-3 backdrop-blur border-r ${isDark ? "bg-[#1A1A18]/95 border-white/10 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.4)]" : "bg-white/95 border-slate-200 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.12)]"}`}
                         >
                           Profil
                         </th>
@@ -2810,7 +2968,7 @@ export default function Admin({
                           className={`border-b last:border-0 ${isDark ? "border-white/5 hover:bg-white/[0.03]" : "border-slate-100 hover:bg-slate-50"}`}
                         >
                           <td
-                            className={`sticky left-0 z-10 w-[165px] min-w-[165px] max-w-[165px] sm:w-[200px] sm:min-w-[200px] sm:max-w-[200px] md:w-auto md:min-w-0 md:max-w-none px-3 py-3 border-r shadow-[4px_0_12px_-4px_rgba(0,0,0,0.4)] ${isDark ? "bg-zinc-900 border-white/10" : "bg-white border-slate-200"}`}
+                            className={`sticky left-0 z-10 w-[165px] min-w-[165px] max-w-[165px] sm:w-[200px] sm:min-w-[200px] sm:max-w-[200px] md:w-auto md:min-w-0 md:max-w-none px-3 py-3 border-r ${isDark ? "bg-[#1A1A18] border-white/10 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.4)]" : "bg-white border-slate-200 shadow-[4px_0_12px_-4px_rgba(0,0,0,0.12)]"}`}
                           >
                             <div className="flex w-full max-w-[141px] sm:max-w-[176px] md:max-w-none items-center gap-2.5 sm:gap-3">
                               <img
@@ -2914,24 +3072,28 @@ export default function Admin({
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                       prodiMissingTable || prodiMeta?.tableMissing
-                        ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
-                        : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+                        : prodiMeta?.isSupabase
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
+                          : "bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30"
                     }`}
                   >
                     {prodiMissingTable || prodiMeta?.tableMissing
                       ? "Butuh Setup SQL"
-                      : "☁️ Cloud Sync Aktif"}
+                      : prodiMeta?.isSupabase
+                        ? "☁️ Cloud Sync Aktif"
+                        : "Mode Lokal"}
                   </span>
                 </div>
                 <p
-                  className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
+                  className={`mt-1 text-xs ${isDark ? "text-slate-400" : "text-slate-600"}`}
                 >
                   Kelola daftar program studi langsung di Supabase. Mengubah nama
                   prodi otomatis memperbarui data anggota, jadwal, dan tugas
                   terkait di semua perangkat.
                 </p>
                 {(prodiMissingTable || prodiMeta?.tableMissing) && (
-                  <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+                  <div className={`mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs ${isDark ? "text-amber-300" : "text-amber-800"}`}>
                     Tabel{" "}
                     <code className="font-mono-tech font-bold">
                       program_studi
@@ -3065,7 +3227,7 @@ export default function Admin({
 
           {activeSection === "rekap" && (
             <div className="space-y-6">
-              <div className="editorial-card flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="editorial-card flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <h2 className="font-extrabold text-[var(--text)]">
                     Pusat rekap data
@@ -3114,11 +3276,11 @@ export default function Admin({
                   accent="bg-violet-500/20"
                   buttonLabel="Export Rekap Tugas (.xls)"
                   disabledReason={
-                    tugasAktifList.length === 0
-                      ? tugasLoading
-                        ? ""
-                        : "Tidak ada tugas aktif untuk diekspor."
-                      : ""
+                    tugasLoading
+                      ? "Sedang memuat daftar tugas..."
+                      : tugasAktifList.length === 0
+                        ? "Tidak ada tugas aktif untuk diekspor."
+                        : ""
                   }
                   onExport={() => {
                     exportRecapExcel("tugas", tugasAktifList);
@@ -3139,11 +3301,11 @@ export default function Admin({
                   accent="bg-emerald-500/20"
                   buttonLabel="Export Jadwal Kuliah (.xls)"
                   disabledReason={
-                    safeJadwalList.length === 0
-                      ? jadwalLoading
-                        ? ""
-                        : "Belum ada sesi jadwal untuk diekspor."
-                      : ""
+                    jadwalLoading
+                      ? "Sedang memuat daftar jadwal..."
+                      : safeJadwalList.length === 0
+                        ? "Belum ada sesi jadwal untuk diekspor."
+                        : ""
                   }
                   onExport={() => {
                     exportRecapExcel("jadwal", safeJadwalList);
@@ -3179,17 +3341,27 @@ export default function Admin({
 
           {activeSection === "menfest" && (
             <section className={panelClass}>
-              <div className="mb-6">
-                <h2 className="font-black">Moderasi Menfest</h2>
-                <p
-                  className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-black">Moderasi Menfest</h2>
+                  <p
+                    className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-600"}`}
+                  >
+                    Review dan hapus pesan yang tidak sesuai.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={menfestRefreshing}
+                  onClick={handleRefreshMenfest}
+                  className={`rounded-xl border px-3 py-2 text-xs font-bold transition disabled:opacity-60 ${isDark ? "border-white/10 bg-white/5 text-slate-200 hover:bg-white/10" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"}`}
                 >
-                  Review dan hapus pesan yang tidak sesuai.
-                </p>
+                  {menfestRefreshing ? "Memuat..." : "↻ Muat ulang"}
+                </button>
               </div>
               <div className="space-y-3">
                 {menfestList.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-current/10 py-12 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
                     Belum ada pesan Menfest.
                   </p>
                 ) : (
@@ -3243,7 +3415,7 @@ export default function Admin({
                       Kapasitas Galeri: {galeriList.length} / 6 Foto
                     </span>
                     <span
-                      className={`text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
+                      className={`text-xs ${isDark ? "text-slate-400" : "text-slate-600"}`}
                     >
                       Foto aktif di Beranda
                     </span>
@@ -3297,7 +3469,7 @@ export default function Admin({
                 ))}
               </div>
               {galeriList.length === 0 && (
-                <p className="rounded-xl border border-dashed border-current/10 py-12 text-center text-xs text-slate-500">
+                <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
                   Belum ada foto galeri.
                 </p>
               )}
@@ -3375,9 +3547,10 @@ export default function Admin({
                   </div>
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-indigo-700 active:scale-[0.99]"
+                    disabled={pengumumanSaving}
+                    className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-60"
                   >
-                    ＋ Terbitkan pengumuman
+                    {pengumumanSaving ? "Menerbitkan..." : "＋ Terbitkan pengumuman"}
                   </button>
                 </form>
               </section>
@@ -3393,7 +3566,7 @@ export default function Admin({
                     Memuat pengumuman...
                   </p>
                 ) : pengumumanAdminList.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-current/10 py-12 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
                     Belum ada pengumuman.
                   </p>
                 ) : (
@@ -3461,15 +3634,15 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
-                      {tugasForm.prodi &&
-                        tugasForm.prodi !== "Semua" &&
+                      {memberForm.prodi &&
+                        memberForm.prodi !== "Semua" &&
                         !prodiList.some(
                           (prodi) =>
                             prodi.toLowerCase() ===
-                            tugasForm.prodi.toLowerCase(),
+                            memberForm.prodi.toLowerCase(),
                         ) && (
-                          <option value={tugasForm.prodi}>
-                            {tugasForm.prodi}
+                          <option value={memberForm.prodi}>
+                            {memberForm.prodi}
                           </option>
                         )}
                       {prodiList.map((prodi) => (
@@ -3566,9 +3739,10 @@ export default function Admin({
                   </Field>
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-indigo-700 active:scale-[0.99]"
+                    disabled={tugasSaving}
+                    className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-indigo-700 active:scale-[0.99] disabled:opacity-60"
                   >
-                    ＋ Tambah tugas
+                    {tugasSaving ? "Menyimpan..." : "＋ Tambah tugas"}
                   </button>
                 </form>
               </section>
@@ -3584,7 +3758,7 @@ export default function Admin({
                     Memuat tugas...
                   </p>
                 ) : safeTugasList.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-current/10 py-12 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
                     Belum ada tugas.
                   </p>
                 ) : (
@@ -3631,13 +3805,19 @@ export default function Admin({
                             </div>
                             <select
                               value={effectiveStatus}
+                              disabled={isExpired}
+                              title={
+                                isExpired
+                                  ? "Status otomatis Tugas Selesai karena deadline telah lewat"
+                                  : "Ubah status tugas"
+                              }
                               onChange={(event) =>
                                 handleTugasStatusChange(
                                   item.id,
                                   event.target.value,
                                 )
                               }
-                              className={inputClass}
+                              className={`${inputClass} w-auto sm:min-w-[160px] disabled:opacity-60 disabled:cursor-not-allowed`}
                             >
                               <option value={TUGAS_STATUS_AKTIF}>
                                 {TUGAS_STATUS_AKTIF}
@@ -3680,16 +3860,20 @@ export default function Admin({
                   </div>
                   <button
                     type="button"
+                    disabled={templateLoading}
                     onClick={() => handleLoadTemplateUmiba("all")}
-                    className="w-full rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition hover:brightness-110 active:scale-[0.98]"
+                    className="w-full rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-3 py-2 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
                   >
-                    📋 Muat Semua Prodi (STI, ILKOM &amp; Aktuaria)
+                    {templateLoading
+                      ? "Memuat template..."
+                      : "📋 Muat Semua Prodi (STI, ILKOM & Aktuaria)"}
                   </button>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <button
                       type="button"
+                      disabled={templateLoading}
                       onClick={() => handleLoadTemplateUmiba("ilkom_sti")}
-                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:opacity-60 ${
                         isDark
                           ? "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20"
                           : "border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100"
@@ -3699,8 +3883,9 @@ export default function Admin({
                     </button>
                     <button
                       type="button"
+                      disabled={templateLoading}
                       onClick={() => handleLoadTemplateUmiba("aktuaria")}
-                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition disabled:opacity-60 ${
                         isDark
                           ? "border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20"
                           : "border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100"
@@ -3729,6 +3914,7 @@ export default function Admin({
                         "Kamis",
                         "Jumat",
                         "Sabtu",
+                        "Minggu",
                       ].map((hari) => (
                         <option key={hari}>{hari}</option>
                       ))}
@@ -3817,9 +4003,10 @@ export default function Admin({
                   </Field>
                   <button
                     type="submit"
-                    className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white"
+                    disabled={jadwalSaving}
+                    className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60"
                   >
-                    ＋ Tambah jadwal
+                    {jadwalSaving ? "Menyimpan..." : "＋ Tambah jadwal"}
                   </button>
                 </form>
               </section>
@@ -3835,12 +4022,20 @@ export default function Admin({
                     Memuat jadwal...
                   </p>
                 ) : safeJadwalList.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-current/10 py-12 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
                     Belum ada jadwal.
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {safeJadwalList.map((item) => (
+                    {[...safeJadwalList]
+                      .sort((a, b) => {
+                        const dayOrder = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
+                        const dA = dayOrder.indexOf(a.hari);
+                        const dB = dayOrder.indexOf(b.hari);
+                        if (dA !== dB) return (dA === -1 ? 99 : dA) - (dB === -1 ? 99 : dB);
+                        return String(a.jam || "").localeCompare(String(b.jam || ""));
+                      })
+                      .map((item) => (
                       <article
                         key={item.id}
                         className={`flex items-start justify-between gap-3 rounded-xl border p-4 ${isDark ? "border-white/10 bg-white/[0.03]" : "border-slate-200 bg-slate-50"}`}
@@ -3874,7 +4069,7 @@ export default function Admin({
               <div className="mb-6">
                 <h2 className="font-black">Koneksi database</h2>
                 <p
-                  className={`mt-1 text-xs leading-5 ${isDark ? "text-slate-500" : "text-slate-400"}`}
+                  className={`mt-1 text-xs leading-5 ${isDark ? "text-slate-400" : "text-slate-600"}`}
                 >
                   Simpan konfigurasi Supabase untuk sinkronisasi data online.
                   Kunci anon tetap berada di sisi client sesuai konfigurasi
@@ -3912,10 +4107,11 @@ export default function Admin({
                 <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
                   <button
                     type="button"
+                    disabled={supaStatus?.loading}
                     onClick={handleTestSupabase}
-                    className={`w-full sm:w-auto rounded-xl border px-4 py-2.5 text-sm font-bold text-indigo-400 transition ${isDark ? "border-indigo-400/30 hover:bg-indigo-500/10" : "border-indigo-200 hover:bg-indigo-50"}`}
+                    className={`w-full sm:w-auto rounded-xl border px-4 py-2.5 text-sm font-bold transition disabled:opacity-60 ${isDark ? "border-indigo-400/30 text-indigo-400 hover:bg-indigo-500/10" : "border-indigo-200 text-indigo-700 hover:bg-indigo-50"}`}
                   >
-                    Uji koneksi
+                    {supaStatus?.loading ? "Menguji..." : "Uji koneksi"}
                   </button>
                   <button
                     type="button"
@@ -4035,23 +4231,27 @@ export default function Admin({
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                       classInfoMissingTable || classInfoMeta?.tableMissing
-                        ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
-                        : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+                        : classInfoMeta?.isSupabase
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
+                          : "bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30"
                     }`}
                   >
                     {classInfoMissingTable || classInfoMeta?.tableMissing
                       ? "Butuh Setup SQL"
-                      : "☁️ Cloud Sync Aktif"}
+                      : classInfoMeta?.isSupabase
+                        ? "☁️ Cloud Sync Aktif"
+                        : "Mode Lokal"}
                   </span>
                 </div>
                 <p
-                  className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
+                  className={`mt-1 text-xs ${isDark ? "text-slate-400" : "text-slate-600"}`}
                 >
                   Perbarui identitas yang tampil di halaman publik. Perubahan
                   langsung tersimpan ke Supabase dan sinkron di semua perangkat.
                 </p>
                 {(classInfoMissingTable || classInfoMeta?.tableMissing) && (
-                  <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+                  <div className={`mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs ${isDark ? "text-amber-300" : "text-amber-800"}`}>
                     Tabel{" "}
                     <code className="font-mono-tech font-bold">
                       site_settings
@@ -4158,7 +4358,7 @@ export default function Admin({
                       Ganti Foto
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         onChange={handleGalleryFileChange}
                         className="sr-only"
                       />
@@ -4177,9 +4377,8 @@ export default function Admin({
                     Klik untuk upload gambar · JPG, PNG, WEBP · Maks. 5 MB
                   </span>
                   <input
-                    required={!editingGalleryId}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     onChange={handleGalleryFileChange}
                     className="sr-only"
                   />
@@ -4221,9 +4420,14 @@ export default function Admin({
             </button>
             <button
               type="submit"
-              className="min-h-11 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white"
+              disabled={gallerySaving}
+              className="min-h-11 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white disabled:opacity-60"
             >
-              {editingGalleryId ? "Simpan perubahan" : "Tambah foto"}
+              {gallerySaving
+                ? "Menyimpan..."
+                : editingGalleryId
+                  ? "Simpan perubahan"
+                  : "Tambah foto"}
             </button>
           </div>
         </form>

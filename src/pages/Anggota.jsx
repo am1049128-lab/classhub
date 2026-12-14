@@ -125,12 +125,12 @@ function StructureTree({ struktur }) {
       {executors.length > 0 && (
         <>
           <div className="relative mx-auto my-4 hidden h-8 max-w-lg sm:block" aria-hidden="true">
-            <div className="absolute left-1/4 right-1/4 top-0 h-px bg-gradient-to-r from-white/10 via-white/40 to-white/10" />
-            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-white/30" />
-            <div className="absolute left-1/4 top-0 h-8 w-px bg-white/20" />
-            <div className="absolute right-1/4 top-0 h-8 w-px bg-white/20" />
+            <div className="absolute left-1/4 right-1/4 top-0 h-px bg-[var(--border)]" />
+            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-[var(--border)]" />
+            <div className="absolute left-1/4 top-0 h-8 w-px bg-[var(--border)]" />
+            <div className="absolute right-1/4 top-0 h-8 w-px bg-[var(--border)]" />
           </div>
-          <div className="mx-auto my-4 h-5 w-px bg-gradient-to-b from-white/40 to-white/10 sm:hidden" aria-hidden="true" />
+          <div className="mx-auto my-4 h-5 w-px bg-[var(--border)] sm:hidden" aria-hidden="true" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-4 sm:gap-4">
             {executors.map(item => <OrgNode key={item.id} item={item} />)}
           </div>
@@ -220,15 +220,16 @@ export default function Anggota({
     };
   }, []);
 
+  const query = search.trim().toLowerCase();
   const activeProdi = selectedProdi || 'Semua';
   const filtered = anggotaList
     .filter(item => {
       const matchProdi = activeProdi === 'Semua' || (item.prodi && item.prodi.toLowerCase() === activeProdi.toLowerCase());
-      const query = search.toLowerCase();
       return matchProdi && (
-        item.name.toLowerCase().includes(query) ||
-        (item.nickname && item.nickname.toLowerCase().includes(query)) ||
-        (item.quote && item.quote.toLowerCase().includes(query))
+        String(item.name || '').toLowerCase().includes(query) ||
+        String(item.nickname || '').toLowerCase().includes(query) ||
+        String(item.nim || '').toLowerCase().includes(query) ||
+        String(item.quote || '').toLowerCase().includes(query)
       );
     })
     // Prioritaskan anggota yang berulang tahun hari ini (WIB) di urutan atas.
@@ -248,7 +249,7 @@ export default function Anggota({
       nickname: '',
       prodi: defaultProdi,
       nim: '',
-      birthday: '2006-01-01',
+      birthday: '',
       instagram: '',
       quote: '',
       photo: '',
@@ -386,6 +387,7 @@ export default function Anggota({
           <div className="flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs transition-colors focus-within:border-[var(--muted)]">
             <span className="text-sm text-[var(--muted)]">🔍</span>
             <input
+              aria-label="Cari anggota berdasarkan nama, NIM, panggilan, atau quote"
               value={search}
               onChange={event => setSearch(event.target.value)}
               placeholder="Cari anggota, NIM, panggilan..."
@@ -394,6 +396,7 @@ export default function Anggota({
             {search && (
               <button
                 type="button"
+                aria-label="Hapus pencarian anggota"
                 onClick={() => setSearch('')}
                 className="text-xs text-[var(--muted)] hover:text-[var(--text)]"
               >
@@ -621,7 +624,7 @@ export default function Anggota({
       >
         <div className="space-y-4">
           <div>
-            <span className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-500">
+            <span className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Pendataan Mandiri Dibuka
             </span>

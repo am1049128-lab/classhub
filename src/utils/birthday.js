@@ -110,7 +110,7 @@ export function formatBirthdayIndo(value) {
   try {
     return new Date(Date.UTC(2000, parsed.month - 1, parsed.day)).toLocaleDateString(
       'id-ID',
-      { day: 'numeric', month: 'long' },
+      { day: 'numeric', month: 'long', timeZone: 'UTC' },
     );
   } catch {
     return String(value);

@@ -296,7 +296,7 @@ function ClassRow({ item, isNext }) {
                 {badge.label}
               </span>
             </div>
-            <h3 className="truncate text-sm font-bold text-[var(--text)] leading-snug">
+            <h3 className="line-clamp-2 text-sm font-bold text-[var(--text)] leading-snug">
               {item.mapel || 'Mata kuliah'}
             </h3>
             <p className="mt-0.5 truncate text-xs font-medium text-[var(--muted)]">
@@ -392,9 +392,11 @@ export default function JadwalHariIniLive({
     return () => clearInterval(timer);
   }, []);
 
-  // Sinkronisasi dengan perubahan jadwal dari Admin / tab lain.
+  // Sinkronisasi dengan perubahan jadwal dari Admin / tab lain;
+  // snapshot hanya berlaku untuk referensi `jadwalList` saat event diterima.
   useEffect(() => {
-    const syncFromStorage = () => setStorageSnapshot(readStoredJadwal());
+    const syncFromStorage = () =>
+      setStorageSnapshot({ data: readStoredJadwal(), forProp: jadwalList });
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') setNow(new Date());
     };
@@ -408,15 +410,17 @@ export default function JadwalHariIniLive({
       window.removeEventListener('classhub:jadwal-updated', syncFromStorage);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, []);
+  }, [jadwalList]);
 
   // Prioritas sumber data:
-  // 1. snapshot terbaru dari event admin / tab lain,
+  // 1. snapshot terbaru untuk prop saat ini dari event admin / tab lain,
   // 2. state `jadwalList` dari App (sumber utama Supabase),
   // 3. cache localStorage bila `jadwalList` kosong/belum siap,
   // 4. dummy.js hanya bila Supabase belum dikonfigurasi.
   const jadwalSource = useMemo(() => {
-    if (Array.isArray(storageSnapshot)) return storageSnapshot;
+    if (storageSnapshot && storageSnapshot.forProp === jadwalList && Array.isArray(storageSnapshot.data)) {
+      return storageSnapshot.data;
+    }
 
     if (Array.isArray(jadwalList) && jadwalList.length > 0) return jadwalList;
 

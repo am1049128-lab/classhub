@@ -7,6 +7,7 @@ export default function Footer({
   visitorCount: propVisitorCount,
   visitorLoaded: propVisitorLoaded,
   onVisitorCountChange,
+  schoolName = "Universitas Mitra Bangsa",
 }) {
   const [localVisitorCount, setLocalVisitorCount] = useState(null);
   const [localVisitorLoaded, setLocalVisitorLoaded] = useState(false);
@@ -55,12 +56,12 @@ export default function Footer({
       });
     }, 300);
 
-    // Sinkronisasi otomatis berkala saat tab aktif & saat tab kembali fokus/online
+    // Sinkronisasi cadangan periodik saat tab aktif (Realtime tetap menjadi jalur utama)
     const pollInterval = setInterval(() => {
       if (typeof document === "undefined" || document.visibilityState === "visible") {
         refreshVisitorCount();
       }
-    }, 8000);
+    }, 45000);
 
     const handleResumeSync = () => {
       if (typeof document === "undefined" || document.visibilityState === "visible") {
@@ -126,7 +127,7 @@ export default function Footer({
                   </span>
                 </h3>
                 <p className="font-mono-tech text-[10px] uppercase tracking-wider text-[var(--muted)]">
-                  Universitas Mitra Bangsa
+                  {schoolName || "Universitas Mitra Bangsa"}
                 </p>
               </div>
             </div>
@@ -139,7 +140,7 @@ export default function Footer({
 
           {/* Kanan: Tautan Navigasi Ringkas + Ke atas */}
           <div className="flex flex-col items-start gap-4 md:items-end">
-            <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <nav aria-label="Navigasi cepat footer" className="flex flex-wrap items-center gap-x-5 gap-y-2">
               {quickLinks.map((link) => (
                 <button
                   key={link.id}

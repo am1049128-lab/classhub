@@ -84,18 +84,32 @@ function AppContent() {
 
   useEffect(() => {
     let isMounted = true;
+    let subscription = null;
 
-    getAdminSession().then(({ data }) => {
-      if (isMounted) setIsAdminLoggedIn(Boolean(data?.session));
-    });
+    const bindAuthState = () => {
+      subscription?.unsubscribe?.();
+      subscription = null;
 
-    const { data } = onAuthStateChange((_event, session) => {
-      if (isMounted) setIsAdminLoggedIn(Boolean(session));
-    });
+      getAdminSession().then(({ data }) => {
+        if (isMounted) setIsAdminLoggedIn(Boolean(data?.session));
+      });
+
+      const { data } = onAuthStateChange((_event, session) => {
+        if (isMounted) setIsAdminLoggedIn(Boolean(session));
+      });
+      subscription = data?.subscription || null;
+    };
+
+    bindAuthState();
+    window.addEventListener("classhub:supabase-config-updated", bindAuthState);
 
     return () => {
       isMounted = false;
-      data?.subscription?.unsubscribe();
+      subscription?.unsubscribe?.();
+      window.removeEventListener(
+        "classhub:supabase-config-updated",
+        bindAuthState,
+      );
     };
   }, []);
 
@@ -280,8 +294,12 @@ function AppContent() {
     });
 
     const handleLocalEvent = () => syncProdiFromCloud({ cascade: false });
+    let lastFocusSyncAt = 0;
     const handleResumeSync = () => {
       if (typeof document === "undefined" || document.visibilityState === "visible") {
+        const now = Date.now();
+        if (now - lastFocusSyncAt < 10000) return;
+        lastFocusSyncAt = now;
         syncProdiFromCloud({ cascade: true });
       }
     };
@@ -336,8 +354,12 @@ function AppContent() {
     });
 
     const handleLocalEvent = () => syncClassInfoFromCloud();
+    let lastFocusSyncAt = 0;
     const handleResumeSync = () => {
       if (typeof document === "undefined" || document.visibilityState === "visible") {
+        const now = Date.now();
+        if (now - lastFocusSyncAt < 10000) return;
+        lastFocusSyncAt = now;
         syncClassInfoFromCloud();
       }
     };
@@ -388,8 +410,12 @@ function AppContent() {
     });
 
     const handleLocalEvent = () => syncAnggotaFromCloud();
+    let lastFocusSyncAt = 0;
     const handleResumeSync = () => {
       if (typeof document === "undefined" || document.visibilityState === "visible") {
+        const now = Date.now();
+        if (now - lastFocusSyncAt < 10000) return;
+        lastFocusSyncAt = now;
         syncAnggotaFromCloud();
       }
     };
@@ -408,6 +434,14 @@ function AppContent() {
       window.removeEventListener("online", handleResumeSync);
     };
   }, []);
+
+  // Reset posisi scroll ke atas saat berpindah halaman agar tidak tertinggal di posisi bawah.
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [activePage]);
 
   const handleAnggotaRegistered = useCallback((record) => {
     if (!record || !record.id) return;
@@ -516,10 +550,6 @@ function AppContent() {
 
   return (
     <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]">
-      <div
-        className="fixed inset-0 pointer-events-none hidden sm:block z-[45] bg-noise opacity-[0.035] dark:opacity-[0.045] mix-blend-screen"
-        aria-hidden="true"
-      />
       {isPublicPage && (
         <a
           href="#main-content"

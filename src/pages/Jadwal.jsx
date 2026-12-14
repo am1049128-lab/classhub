@@ -62,6 +62,28 @@ function isClassActiveNow(hari, jam) {
   return minutes >= range.start && minutes < range.end;
 }
 
+function normalizeHariValue(value) {
+  const clean = String(value || '').trim().toLowerCase();
+  const map = {
+    senin: 'Senin',
+    monday: 'Senin',
+    selasa: 'Selasa',
+    tuesday: 'Selasa',
+    rabu: 'Rabu',
+    wednesday: 'Rabu',
+    kamis: 'Kamis',
+    thursday: 'Kamis',
+    jumat: 'Jumat',
+    friday: 'Jumat',
+    sabtu: 'Sabtu',
+    saturday: 'Sabtu',
+    minggu: 'Minggu',
+    ahad: 'Minggu',
+    sunday: 'Minggu',
+  };
+  return map[clean] || String(value || '').trim();
+}
+
 export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJadwal }) {
   const todayName = getWibClockInfo().dayName;
   const hariToday = HARI.includes(todayName) ? todayName : 'Senin';
@@ -71,6 +93,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
   const [loading, setLoading] = useState(
     () => !(Array.isArray(jadwalList) && jadwalList.length > 0),
   );
+  const [fetchError, setFetchError] = useState('');
   const [isCloud, setIsCloud] = useState(false);
   const [, setClockTick] = useState(0);
   const hasFetchedRef = useRef(false);
@@ -85,6 +108,26 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
     const timer = setInterval(() => setClockTick((n) => n + 1), 30000);
     return () => clearInterval(timer);
   }, []);
+
+  const reloadJadwal = () => {
+    setLoading(true);
+    setFetchError('');
+    getJadwalList()
+      .then(({ data, isSupabase }) => {
+        if (Array.isArray(data)) {
+          setFetchedJadwal(data);
+          onUpdateJadwal?.(data);
+        }
+        setIsCloud(isSupabase);
+      })
+      .catch((err) => {
+        console.warn('Gagal fetch jadwal:', err);
+        setFetchError(err?.message || 'Gagal memuat jadwal dari server.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
 
   useEffect(() => {
     if (hasFetchedRef.current) return undefined;
@@ -102,6 +145,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
       })
       .catch((err) => {
         console.warn('Gagal fetch jadwal:', err);
+        if (isMounted) setFetchError(err?.message || 'Gagal memuat jadwal dari server.');
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -119,7 +163,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
       : 'Semua';
 
   const listJadwal = jadwalFlat
-    .filter(item => item.hari === activeHari && matchesJadwalProdi(item.prodi, activeFilterProdi))
+    .filter(item => normalizeHariValue(item.hari) === activeHari && matchesJadwalProdi(item.prodi, activeFilterProdi))
     .sort((a, b) => {
       const aStart = parseJamRange(a.jam)?.start ?? Number.POSITIVE_INFINITY;
       const bStart = parseJamRange(b.jam)?.start ?? Number.POSITIVE_INFINITY;
@@ -206,6 +250,18 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
       </div>
 
       {/* Main Content Layout */}
+      {fetchError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-300">
+          <span>{fetchError}</span>
+          <button
+            type="button"
+            onClick={reloadJadwal}
+            className="rounded-lg bg-rose-600 px-3 py-1 font-bold text-white hover:bg-rose-700"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
       {loading ? (
         <div className="editorial-card space-y-3 py-16 text-center text-[var(--muted)]">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" />
@@ -271,7 +327,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
                               {badge.label}
                             </span>
                             {isOngoing && (
-                              <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                              <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent-badge-bg)] px-2.5 py-0.5 text-[10px] font-bold text-white">
                                 <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
                                 BERLANGSUNG
                               </span>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useTheme } from "../context/ThemeContext";
 import { useToast } from "../context/ToastContext";
 import {
@@ -14,17 +14,17 @@ import {
 } from "../lib/supabase";
 
 const COLOR_OPTIONS = [
-  { id: "violet", label: "Ungu / Violet", hex: "#8B5CF6", lightHex: "#6D28D9", bg: "bg-violet-500" },
-  { id: "electric-blue", label: "Biru Elektrik", hex: "#3B82F6", lightHex: "#1D4ED8", bg: "bg-blue-500" },
-  { id: "cyan", label: "Sky Blue / Cyan", hex: "#06B6D4", lightHex: "#0E7490", bg: "bg-cyan-500" },
-  { id: "emerald", label: "Hijau Emerald", hex: "#10B981", lightHex: "#047857", bg: "bg-emerald-500" },
-  { id: "lime", label: "Lime Neon", hex: "#84CC16", lightHex: "#3F6212", bg: "bg-lime-500" },
-  { id: "amber", label: "Kuning Amber", hex: "#F59E0B", lightHex: "#B45309", bg: "bg-amber-500" },
-  { id: "orange", label: "Oranye Sunset", hex: "#F97316", lightHex: "#C2410C", bg: "bg-orange-500" },
-  { id: "rose", label: "Merah Rose", hex: "#F43F5E", lightHex: "#BE123C", bg: "bg-rose-500" },
-  { id: "magenta", label: "Pink Magenta", hex: "#EC4899", lightHex: "#BE185D", bg: "bg-pink-500" },
-  { id: "lavender", label: "Indigo Lavender", hex: "#6366F1", lightHex: "#4338CA", bg: "bg-indigo-500" },
-  { id: "purple", label: "Ungu Klasik", hex: "#9333EA", lightHex: "#7E22CE", bg: "bg-purple-500" },
+  { id: "violet", label: "Ungu / Violet", hex: "#8B5CF6", darkHex: "#C4B5FD", lightHex: "#6D28D9", bg: "bg-violet-500" },
+  { id: "electric-blue", label: "Biru Elektrik", hex: "#3B82F6", darkHex: "#93C5FD", lightHex: "#1D4ED8", bg: "bg-blue-500" },
+  { id: "cyan", label: "Sky Blue / Cyan", hex: "#06B6D4", darkHex: "#67E8F9", lightHex: "#0E7490", bg: "bg-cyan-500" },
+  { id: "emerald", label: "Hijau Emerald", hex: "#10B981", darkHex: "#6EE7B7", lightHex: "#047857", bg: "bg-emerald-500" },
+  { id: "lime", label: "Lime Neon", hex: "#84CC16", darkHex: "#BEF264", lightHex: "#3F6212", bg: "bg-lime-500" },
+  { id: "amber", label: "Kuning Amber", hex: "#F59E0B", darkHex: "#FCD34D", lightHex: "#B45309", bg: "bg-amber-500" },
+  { id: "orange", label: "Oranye Sunset", hex: "#F97316", darkHex: "#FDBA74", lightHex: "#C2410C", bg: "bg-orange-500" },
+  { id: "rose", label: "Merah Rose", hex: "#F43F5E", darkHex: "#FDA4AF", lightHex: "#BE123C", bg: "bg-rose-500" },
+  { id: "magenta", label: "Pink Magenta", hex: "#EC4899", darkHex: "#F9A8D4", lightHex: "#BE185D", bg: "bg-pink-500" },
+  { id: "lavender", label: "Indigo Lavender", hex: "#6366F1", darkHex: "#A5B4FC", lightHex: "#4338CA", bg: "bg-indigo-500" },
+  { id: "purple", label: "Ungu Klasik", hex: "#9333EA", darkHex: "#D8B4FE", lightHex: "#7E22CE", bg: "bg-purple-500" },
 ];
 
 const getColorOption = (color) =>
@@ -33,9 +33,11 @@ const getColorOption = (color) =>
 export default function Menfest({ onMenfestChange, menfestList: initialMenfestList = [] }) {
   const { isDark } = useTheme();
   const toast = useToast();
-  const initialActive = filterAndSortActiveMenfest(initialMenfestList);
-  const [menfestList, setMenfestList] = useState(initialActive);
-  const [loading, setLoading] = useState(() => initialActive.length === 0);
+  const [menfestList, setMenfestList] = useState(() =>
+    filterAndSortActiveMenfest(initialMenfestList),
+  );
+  const [loading, setLoading] = useState(() => menfestList.length === 0);
+  const [refreshing, setRefreshing] = useState(false);
   const [isSupabase, setIsSupabase] = useState(() => isSupabaseConfigured());
   const [search, setSearch] = useState("");
   const likingIdsRef = useRef(new Set());
@@ -87,7 +89,8 @@ export default function Menfest({ onMenfestChange, menfestList: initialMenfestLi
   };
 
   // Load menfest
-  const loadData = useCallback(async () => {
+  const fetchMenfestData = useCallback(async ({ showFeedback = false } = {}) => {
+    if (showFeedback) setRefreshing(true);
     try {
       const res = await getMenfestList();
       const nextList = filterAndSortActiveMenfest(res.data || []);
@@ -95,16 +98,37 @@ export default function Menfest({ onMenfestChange, menfestList: initialMenfestLi
       setIsSupabase(res.isSupabase || isSupabaseConfigured());
     } catch (err) {
       console.warn("Gagal memuat menfest:", err);
+      if (showFeedback) {
+        toast.error("Gagal menyegarkan feed", err?.message || "Silakan coba lagi.");
+      }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [commitMenfestList]);
+  }, [commitMenfestList, toast]);
 
   useEffect(() => {
-    loadData();
-    window.addEventListener("classhub:menfest-updated", loadData);
-    return () => window.removeEventListener("classhub:menfest-updated", loadData);
-  }, [loadData]);
+    let isMounted = true;
+    getMenfestList()
+      .then((res) => {
+        if (!isMounted) return;
+        commitMenfestList(filterAndSortActiveMenfest(res.data || []));
+        setIsSupabase(res.isSupabase || isSupabaseConfigured());
+      })
+      .catch((err) => {
+        console.warn("Gagal memuat menfest:", err);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    const handleUpdated = () => fetchMenfestData();
+    window.addEventListener("classhub:menfest-updated", handleUpdated);
+    return () => {
+      isMounted = false;
+      window.removeEventListener("classhub:menfest-updated", handleUpdated);
+    };
+  }, [commitMenfestList, fetchMenfestData]);
 
   const handleKirim = async (e) => {
     e.preventDefault();
@@ -239,12 +263,16 @@ export default function Menfest({ onMenfestChange, menfestList: initialMenfestLi
     }
   };
 
-  const filtered = filterAndSortActiveMenfest(menfestList).filter(
-    (item) =>
-      item.message?.toLowerCase().includes(search.toLowerCase()) ||
-      item.to_who?.toLowerCase().includes(search.toLowerCase()) ||
-      item.sender?.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return menfestList;
+    return menfestList.filter(
+      (item) =>
+        item.message?.toLowerCase().includes(query) ||
+        item.to_who?.toLowerCase().includes(query) ||
+        item.sender?.toLowerCase().includes(query),
+    );
+  }, [menfestList, search]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
@@ -291,12 +319,12 @@ export default function Menfest({ onMenfestChange, menfestList: initialMenfestLi
         {/* Refresh Feed Button */}
         <button
           type="button"
-          onClick={loadData}
-          disabled={loading}
+          onClick={() => fetchMenfestData({ showFeedback: true })}
+          disabled={loading || refreshing}
           className="editorial-btn-secondary flex shrink-0 items-center justify-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50"
         >
           <span>🔄</span>
-          <span>{loading ? "Memuat..." : "Refresh Feed"}</span>
+          <span>{loading || refreshing ? "Memuat..." : "Refresh Feed"}</span>
         </button>
       </div>
 
@@ -387,12 +415,13 @@ export default function Menfest({ onMenfestChange, menfestList: initialMenfestLi
               {/* Pesan */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="font-bold text-[var(--text)]">Isi Pesan Menfest *</label>
+                  <label htmlFor="menfest-message" className="font-bold text-[var(--text)]">Isi Pesan Menfest *</label>
                   <span className="font-mono-tech text-[10px] text-[var(--muted)]">
                     {message.length}/500
                   </span>
                 </div>
                 <textarea
+                  id="menfest-message"
                   required
                   rows={4}
                   maxLength={500}
@@ -482,7 +511,7 @@ export default function Menfest({ onMenfestChange, menfestList: initialMenfestLi
                           style={{
                             borderColor: `${accentColor.hex}55`,
                             backgroundColor: `${accentColor.hex}14`,
-                            color: isDark ? accentColor.hex : accentColor.lightHex,
+                            color: isDark ? accentColor.darkHex : accentColor.lightHex,
                           }}
                         >
                           Kepada: {item.to_who}

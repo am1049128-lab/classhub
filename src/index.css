@@ -11,6 +11,7 @@
     --text: #141413;
     --muted: #5C5C57;
     --accent: #B83B18;
+    --accent-badge-bg: #B83B18;
     --btn-bg: #141413;
     --btn-text: #FFFFFF;
   }
@@ -24,6 +25,7 @@
     --text: #F4F4F0;
     --muted: #9C9C95;
     --accent: #E85D35;
+    --accent-badge-bg: #C23E1A;
     --btn-bg: #F4F4F0;
     --btn-text: #111110;
   }

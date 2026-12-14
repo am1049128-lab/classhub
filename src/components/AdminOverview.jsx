@@ -31,51 +31,6 @@ function getWibTodayMeta() {
   };
 }
 
-function classifyProdi(prodi) {
-  const val = String(prodi || '').toLowerCase();
-  if (val.includes('ilmu komputer') || val.includes('ilkom')) return 'ilkom';
-  if (
-    val.includes('sistem teknologi informasi') ||
-    val.includes('sistem informasi') ||
-    val.includes('sti') ||
-    val.includes('sisfo')
-  ) {
-    return 'sti';
-  }
-  if (val.includes('aktuaria')) return 'aktuaria';
-  return 'other';
-}
-
-function parseDateOnlyMs(value) {
-  if (!value) return null;
-  const str = String(value).trim().slice(0, 10);
-  const parts = str.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
-  return Date.UTC(parts[0], parts[1] - 1, parts[2]);
-}
-
-function buildSmoothPath(points) {
-  if (!points || points.length === 0) return '';
-  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
-  let d = `M ${points[0].x} ${points[0].y}`;
-  for (let i = 0; i < points.length - 1; i += 1) {
-    const p0 = points[i];
-    const p1 = points[i + 1];
-    const cx = (p0.x + p1.x) / 2;
-    d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
-  }
-  return d;
-}
-
-const PRODI_GAUGE_PALETTE = [
-  { color: '#38BDF8', dot: 'bg-sky-400' },
-  { color: '#F97316', dot: 'bg-orange-500' },
-  { color: '#10B981', dot: 'bg-emerald-500' },
-  { color: '#A855F7', dot: 'bg-purple-500' },
-  { color: '#EC4899', dot: 'bg-pink-500' },
-  { color: '#EAB308', dot: 'bg-yellow-500' },
-];
-
 function SemiCircularProdiGauge({ breakdown = [], total }) {
   const safeTotal = Math.max(1, total);
   const radius = 82;
@@ -88,19 +43,21 @@ function SemiCircularProdiGauge({ breakdown = [], total }) {
     ...PRODI_GAUGE_PALETTE[idx % PRODI_GAUGE_PALETTE.length],
   }));
 
-  let offsetAcc = 0;
-  const arcs = segments.map((seg) => {
+  const arcs = segments.reduce((acc, seg) => {
+    const prevOffset =
+      acc.length > 0 ? acc[acc.length - 1].nextOffset : 0;
     const length = (seg.count / safeTotal) * semiCircumference;
     const dashArray = `${length} ${semiCircumference * 2}`;
-    const dashOffset = -offsetAcc;
-    offsetAcc += length;
-    return {
+    const dashOffset = -prevOffset;
+    acc.push({
       ...seg,
       dashArray,
       dashOffset,
+      nextOffset: prevOffset + length,
       pct: total > 0 ? Math.round((seg.count / total) * 100) : 0,
-    };
-  });
+    });
+    return acc;
+  }, []);
 
   const hasData = total > 0;
 
@@ -672,22 +629,26 @@ export default function AdminOverview({
                           fill={isActive ? 'rgba(249,115,22,0.08)' : 'transparent'}
                           rx="8"
                         />
-                        <rect
-                          x={centerX - barW - 2}
-                          y={baseline - kuliahH}
-                          width={barW}
-                          height={Math.max(2, kuliahH)}
-                          rx="4"
-                          fill="#F97316"
-                        />
-                        <rect
-                          x={centerX + 2}
-                          y={baseline - tugasH}
-                          width={barW}
-                          height={Math.max(2, tugasH)}
-                          rx="4"
-                          fill="#38BDF8"
-                        />
+                        {d.kuliah > 0 && (
+                          <rect
+                            x={centerX - barW - 2}
+                            y={baseline - Math.max(4, kuliahH)}
+                            width={barW}
+                            height={Math.max(4, kuliahH)}
+                            rx="4"
+                            fill="#F97316"
+                          />
+                        )}
+                        {d.tugas > 0 && (
+                          <rect
+                            x={centerX + 2}
+                            y={baseline - Math.max(4, tugasH)}
+                            width={barW}
+                            height={Math.max(4, tugasH)}
+                            rx="4"
+                            fill="#38BDF8"
+                          />
+                        )}
                         <text
                           x={centerX}
                           y={chartH - 10}
@@ -890,7 +851,7 @@ export default function AdminOverview({
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono-tech shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
+                  <span className="font-mono-tech max-w-[130px] truncate shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
                     {member.prodi}
                   </span>
                 </div>
@@ -939,7 +900,7 @@ export default function AdminOverview({
                       <span
                         className={`font-mono-tech shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                           isUrgent
-                            ? 'badge-shimmer border-orange-500/40 bg-orange-500/15 text-orange-500 dark:text-orange-300'
+                            ? 'badge-shimmer border-orange-500/40 bg-orange-500/15 text-orange-700 dark:text-orange-300'
                             : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted)]'
                         }`}
                       >

@@ -17,9 +17,14 @@ export default function ResponsiveModal({
   const isCenteredMobile = mobileLayout === 'center';
   const sheetRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
   const dragYRef = useRef(0);
   const startY = useRef(0);
   const isDraggingRef = useRef(false);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const resetSheetTransform = () => {
     dragYRef.current = 0;
@@ -32,7 +37,7 @@ export default function ResponsiveModal({
 
   const handleClose = () => {
     resetSheetTransform();
-    onClose?.();
+    onCloseRef.current?.();
   };
 
   useBodyScrollLock(isOpen);
@@ -56,9 +61,8 @@ export default function ResponsiveModal({
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        dragYRef.current = 0;
-        isDraggingRef.current = false;
-        onClose?.();
+        resetSheetTransform();
+        onCloseRef.current?.();
         return;
       }
 
@@ -89,7 +93,7 @@ export default function ResponsiveModal({
       window.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus?.({ preventScroll: true });
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -107,12 +111,10 @@ export default function ResponsiveModal({
   const handleTouchMove = (e) => {
     if (!isDraggingRef.current || !e.touches || e.touches.length === 0) return;
     const currentY = e.touches[0].clientY;
-    const delta = currentY - startY.current;
-    if (delta > 0) {
-      dragYRef.current = delta;
-      if (sheetRef.current) {
-        sheetRef.current.style.transform = `translateY(${delta}px)`;
-      }
+    const delta = Math.max(0, currentY - startY.current);
+    dragYRef.current = delta;
+    if (sheetRef.current) {
+      sheetRef.current.style.transform = delta > 0 ? `translateY(${delta}px)` : '';
     }
   };
 
@@ -120,7 +122,7 @@ export default function ResponsiveModal({
     const shouldClose = dragYRef.current > 100;
     resetSheetTransform();
     if (shouldClose) {
-      onClose?.();
+      onCloseRef.current?.();
     }
   };
 
@@ -157,6 +159,7 @@ export default function ResponsiveModal({
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
           >
             <div className="w-12 h-1.5 rounded-full bg-zinc-400/50 dark:bg-zinc-700 mx-auto" />
           </div>
@@ -171,6 +174,7 @@ export default function ResponsiveModal({
             onTouchStart={isCenteredMobile ? undefined : handleTouchStart}
             onTouchMove={isCenteredMobile ? undefined : handleTouchMove}
             onTouchEnd={isCenteredMobile ? undefined : handleTouchEnd}
+            onTouchCancel={isCenteredMobile ? undefined : handleTouchEnd}
           >
             <h2 className="text-base font-extrabold tracking-tight text-[var(--text)] sm:text-lg truncate">
               {title}
@@ -189,14 +193,18 @@ export default function ResponsiveModal({
             type="button"
             onClick={handleClose}
             aria-label="Tutup modal"
-            className="absolute right-4 top-4 z-20 grid h-8 w-8 place-items-center rounded-full bg-[var(--surface)] text-[var(--muted)] transition-colors hover:text-[var(--text)]"
+            className="absolute right-3.5 top-3.5 z-20 grid h-8 w-8 place-items-center rounded-full bg-[var(--surface)] text-[var(--muted)] transition-colors hover:text-[var(--text)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
 
         {/* Konten Scrollable */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-5 sm:p-6">
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-5 sm:p-6 ${
+            title ? '' : 'pt-12 sm:pt-12'
+          }`}
+        >
           {children}
         </div>
       </div>

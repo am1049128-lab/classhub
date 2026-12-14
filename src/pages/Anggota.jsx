@@ -92,7 +92,10 @@ function OrgNode({ item }) {
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-center transition-colors hover:border-[var(--muted)]">
       <div className="mx-auto mb-3 h-14 w-14 sm:h-16 sm:w-16 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--card)]">
         <img
-          src={item.photo}
+          src={
+            item.photo ||
+            `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || item.id)}`
+          }
           alt={item.name}
           width={64}
           height={64}
@@ -474,7 +477,7 @@ export default function Anggota({
                           {member.prodi || 'FTIA'}
                         </span>
                         {birthdayToday && (
-                          <span className="font-mono-tech inline-block rounded-full bg-[var(--accent)] px-2 py-0.5 text-[9px] font-bold text-white">
+                          <span className="font-mono-tech inline-block rounded-full bg-[var(--accent-badge-bg)] px-2 py-0.5 text-[9px] font-bold text-white">
                             🎂 ULTAH
                           </span>
                         )}
@@ -483,7 +486,7 @@ export default function Anggota({
                         {member.name}
                       </h3>
                       <p className="text-[11px] font-medium text-[var(--muted)]">
-                        &quot;{member.nickname || member.name.split(' ')[0]}&quot;
+                        &quot;{member.nickname || String(member.name || 'Mahasiswa').split(' ')[0]}&quot;
                       </p>
                       {member.nim && member.nim !== '-' && (
                         <p className="font-mono-tech mt-0.5 text-[10px] text-[var(--muted)]">

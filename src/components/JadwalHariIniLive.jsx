@@ -268,7 +268,7 @@ function ClassRow({ item, isNext }) {
   return (
     <li
       className={`relative flex gap-3.5 rounded-2xl border p-4 transition-colors ${style.card} ${
-        item.state === 'done' ? 'opacity-65' : ''
+        item.state === 'done' ? 'border-dashed' : ''
       }`}
     >
       {/* Blok waktu */}
@@ -381,14 +381,14 @@ export default function JadwalHariIniLive({
   setSelectedProdi,
   setActivePage,
 }) {
-  const [now, setNow] = useState(() => new Date());
+  const [nowMs, setNowMs] = useState(() => Date.now());
   // `null` = belum ada event sinkron; objek = hasil pembacaan storage terakhir.
   // Data kosong tetap dihormati agar penghapusan jadwal oleh admin tercermin.
   const [storageSnapshot, setStorageSnapshot] = useState(null);
 
   // Perbarui status kelas tiap 30 detik (jam detik dirender terpisah di WibClock).
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30000);
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -398,7 +398,7 @@ export default function JadwalHariIniLive({
     const syncFromStorage = () =>
       setStorageSnapshot({ data: readStoredJadwal(), forProp: jadwalList });
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') setNow(new Date());
+      if (document.visibilityState === 'visible') setNowMs(Date.now());
     };
 
     window.addEventListener('storage', syncFromStorage);
@@ -437,8 +437,8 @@ export default function JadwalHariIniLive({
     typeof selectedProdi === 'string' && selectedProdi.trim() ? selectedProdi.trim() : 'Semua';
   const filterActive = activeProdi !== 'Semua';
 
-  const wib = getWibNow(now);
-  const todayName = wib.dayName || HARI_ORDER[(now.getDay() + 6) % 7];
+  const wib = useMemo(() => getWibNow(new Date(nowMs)), [nowMs]);
+  const todayName = wib.dayName;
 
   const todayClasses = useMemo(
     () => buildDayClasses(jadwalSource, todayName, activeProdi),
@@ -450,7 +450,7 @@ export default function JadwalHariIniLive({
     [jadwalSource, todayName],
   );
 
-  const nextStudyDay = useMemo(() => {
+  const nextStudyDay = (() => {
     const startIndex = HARI_ORDER.indexOf(todayName);
     if (startIndex === -1) return null;
 
@@ -460,7 +460,7 @@ export default function JadwalHariIniLive({
       if (items.length > 0) return { name, items, offset };
     }
     return null;
-  }, [jadwalSource, todayName, activeProdi]);
+  })();
 
   const enrichedClasses = todayClasses.map((item) =>
     resolveClassState(item, wib.secondsOfDay),

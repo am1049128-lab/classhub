@@ -39,7 +39,7 @@ function getActivityTimestamp(item, activityType) {
     if (Number.isFinite(time)) return time;
   }
 
-  return Date.now();
+  return Number.NaN;
 }
 
 function getTimeGreeting(nowMs = Date.now()) {
@@ -318,7 +318,7 @@ function BirthdayWidget({ siswaList = [] }) {
             </div>
             <div className="shrink-0 text-right">
               {isToday ? (
-                <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent-badge-bg)] px-2.5 py-0.5 text-[10px] font-bold text-white">
                   🎂 HARI INI
                 </span>
               ) : (
@@ -345,7 +345,7 @@ function clampPhotoRatio(ratio) {
 function buildAdaptiveGaleriRows(items, ratioMap, containerWidth) {
   if (!Array.isArray(items) || items.length === 0) return [];
 
-  const safeWidth = Math.max(280, containerWidth || 920);
+  const safeWidth = Math.max(220, containerWidth || 920);
   const isMobile = safeWidth < 560;
   const isTablet = safeWidth >= 560 && safeWidth < 900;
   const targetAspect = isMobile ? 1.55 : isTablet ? 2.35 : 3.05;
@@ -535,38 +535,60 @@ export default function Beranda({
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [pengumumanList, setPengumumanList] = useState([]);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const lightboxRef = useRef(null);
+  const lightboxPrevFocusRef = useRef(null);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60000);
     return () => clearInterval(timer);
   }, []);
 
-  const sevenDaysAgoTime = nowMs - SEVEN_DAYS_MS;
-  const sourceTugas = Array.isArray(tugasList) ? tugasList : [];
-
-  useEffect(() => {
-    if (!showPengumumanModal) return undefined;
-    const handleEscape = (event) => {
-      if (event.key === 'Escape' && !selectedPhoto && !selectedStudentDetail) {
-        setShowPengumumanModal(false);
-      }
-    };
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [showPengumumanModal, selectedPhoto, selectedStudentDetail]);
-
   useBodyScrollLock(Boolean(selectedPhoto));
 
   useEffect(() => {
     if (!selectedPhoto) return undefined;
 
-    const handleEscape = (event) => {
-      if (event.key === 'Escape') setSelectedPhoto(null);
+    lightboxPrevFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const rafFocus = requestAnimationFrame(() => {
+      const container = lightboxRef.current;
+      const closeBtn = container?.querySelector('button');
+      if (closeBtn instanceof HTMLElement) {
+        closeBtn.focus({ preventScroll: true });
+      }
+    });
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setSelectedPhoto(null);
+        return;
+      }
+      if (event.key !== 'Tab' || !lightboxRef.current) return;
+      const focusables = Array.from(
+        lightboxRef.current.querySelectorAll(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener('keydown', handleEscape);
+    window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      window.removeEventListener('keydown', handleEscape);
+      cancelAnimationFrame(rafFocus);
+      window.removeEventListener('keydown', handleKeyDown);
+      lightboxPrevFocusRef.current?.focus?.({ preventScroll: true });
     };
   }, [selectedPhoto]);
 
@@ -687,6 +709,9 @@ export default function Beranda({
       window.removeEventListener('classhub:pengumuman-updated', loadPengumuman);
     };
   }, []);
+
+  const sevenDaysAgoTime = nowMs - SEVEN_DAYS_MS;
+  const sourceTugas = Array.isArray(tugasList) ? tugasList : [];
 
   const liveActivities = [
     ...pengumumanList
@@ -977,7 +1002,7 @@ export default function Beranda({
                         {mhs.name}
                       </p>
                       <p className="truncate text-xs text-[var(--muted)]">
-                        {mhs.prodi} · &ldquo;{mhs.nickname || mhs.name.split(' ')[0]}&rdquo;
+                        {mhs.prodi} · &ldquo;{mhs.nickname || String(mhs.name || 'Mahasiswa').split(' ')[0]}&rdquo;
                       </p>
                     </div>
                   </div>
@@ -1169,8 +1194,13 @@ export default function Beranda({
                 className="flex items-center gap-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--muted)]"
               >
                 <img
-                  src={item.photo}
+                  src={
+                    item.photo ||
+                    `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || item.id)}`
+                  }
                   alt={item.name}
+                  loading="lazy"
+                  decoding="async"
                   className="h-14 w-14 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--card)] object-cover"
                   width={56}
                   height={56}
@@ -1255,6 +1285,7 @@ export default function Beranda({
       {/* Lightbox Preview Foto Galeri */}
       {selectedPhoto && typeof document !== 'undefined' && createPortal(
         <div
+          ref={lightboxRef}
           className="fixed inset-0 z-[110] flex items-center justify-center overscroll-none p-4"
           role="dialog"
           aria-modal="true"
@@ -1338,8 +1369,10 @@ export default function Beranda({
                 {selectedStudentDetail.name}
               </h3>
               <p className="mt-0.5 text-xs text-[var(--muted)]">
-                &ldquo;{selectedStudentDetail.nickname || selectedStudentDetail.name.split(' ')[0]}&rdquo;
-                {selectedStudentDetail.nim && ` · NIM: ${selectedStudentDetail.nim}`}
+                &ldquo;{selectedStudentDetail.nickname || String(selectedStudentDetail.name || 'Mahasiswa').split(' ')[0]}&rdquo;
+                {selectedStudentDetail.nim &&
+                  selectedStudentDetail.nim !== '-' &&
+                  ` · NIM: ${selectedStudentDetail.nim}`}
               </p>
             </div>
 

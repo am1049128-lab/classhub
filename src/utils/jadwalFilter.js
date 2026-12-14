@@ -5,17 +5,22 @@ export function matchesJadwalProdi(itemProdi, filterProdi) {
   const item = String(itemProdi || '').trim().toLowerCase();
   if (!item || item === 'semua' || item === 'semua prodi') return true;
 
-  if (target.includes('ilmu komputer') || target.includes('ilkom')) {
-    return item.includes('ilmu komputer') || item.includes('ilkom');
+  const tokenMatchesTarget = (token, needle) => {
+    const clean = token.trim().toLowerCase();
+    return clean === needle || clean.split(/[\s&/]+/).includes(needle);
+  };
+
+  if (target.includes('ilmu komputer') || tokenMatchesTarget(target, 'ilkom')) {
+    return item.includes('ilmu komputer') || tokenMatchesTarget(item, 'ilkom');
   }
 
   if (
     target.includes('sistem teknologi informasi') ||
     target.includes('sistem informasi') ||
-    target.includes('sti')
+    tokenMatchesTarget(target, 'sti')
   ) {
     return (
-      item.includes('sti') ||
+      tokenMatchesTarget(item, 'sti') ||
       item.includes('sistem teknologi informasi') ||
       item.includes('sistem informasi')
     );
@@ -36,7 +41,7 @@ export function getJadwalClassBadge(item) {
     return {
       label: 'GABUNG',
       className:
-        'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+        'border-emerald-500/35 bg-emerald-500/15 text-emerald-800 dark:text-emerald-400',
     };
   }
 
@@ -44,21 +49,21 @@ export function getJadwalClassBadge(item) {
     return {
       label: `PISAH • ${ruangan || '301 Pusat'}`,
       className:
-        'border-amber-500/30 bg-amber-500/15 text-amber-700 dark:text-amber-400',
+        'border-amber-500/35 bg-amber-500/15 text-amber-800 dark:text-amber-400',
     };
   }
 
   if (
     prodi.includes('ilmu komputer') ||
-    prodi.includes('ilkom') ||
-    prodi.includes('sti') ||
+    prodi.split(/[\s&/]+/).includes('ilkom') ||
+    prodi.split(/[\s&/]+/).includes('sti') ||
     prodi.includes('sistem teknologi informasi') ||
     prodi.includes('sistem informasi')
   ) {
     return {
       label: 'KHUSUS ILKOM & STI',
       className:
-        'border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-400',
+        'border-sky-500/35 bg-sky-500/15 text-sky-800 dark:text-sky-400',
     };
   }
 

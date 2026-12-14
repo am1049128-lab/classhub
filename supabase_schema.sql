@@ -9,11 +9,15 @@ CREATE TABLE IF NOT EXISTS public.admin_users (
   created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.admin_users FROM anon, authenticated;
 
--- Daftarkan otomatis akun admin yang saat ini sudah ada di auth.users
+-- Bootstrap 1x saat admin_users masih kosong agar akun admin awal tetap bisa login.
 INSERT INTO public.admin_users (email)
-SELECT email FROM auth.users WHERE email IS NOT NULL
+SELECT email
+FROM auth.users
+WHERE email IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM public.admin_users)
 ON CONFLICT (email) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.is_admin()
@@ -65,6 +69,7 @@ ON public.menfest FOR INSERT WITH CHECK (
   char_length(trim(message)) BETWEEN 1 AND 1000
   AND char_length(trim(to_who)) BETWEEN 1 AND 120
   AND char_length(trim(sender)) BETWEEN 1 AND 80
+  AND COALESCE(likes, 0) = 0
 );
 
 CREATE POLICY "Izinkan admin memoderasi menfest"
@@ -267,6 +272,7 @@ GRANT SELECT, INSERT ON public.anggota TO anon;
 GRANT SELECT ON public.tugas, public.jadwal, public.pengumuman, public.galeri TO anon;
 
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO authenticated;
+REVOKE ALL ON public.admin_users FROM anon, authenticated;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
 
@@ -502,18 +508,34 @@ ON public.site_settings FOR SELECT USING (true);
 CREATE POLICY "Izinkan admin mengelola site_settings"
 ON public.site_settings FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Perketat pendaftaran mandiri anggota setelah site_settings tersedia
+-- Perketat pendaftaran mandiri anggota setelah site_settings tersedia (Admin tetap boleh INSERT).
 DROP POLICY IF EXISTS "Izinkan siapa saja input data anggota mandiri" ON public.anggota;
 CREATE POLICY "Izinkan siapa saja input data anggota mandiri"
 ON public.anggota FOR INSERT WITH CHECK (
-  EXISTS (
-    SELECT 1
-    FROM public.site_settings
-    WHERE id = 'main' AND allow_member_registration = true
+  (
+    public.is_admin()
+    OR EXISTS (
+      SELECT 1
+      FROM public.site_settings
+      WHERE id = 'main' AND allow_member_registration = true
+    )
   )
   AND char_length(trim(name)) BETWEEN 1 AND 120
   AND char_length(trim(prodi)) BETWEEN 1 AND 80
 );
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime'
+      AND schemaname = 'public'
+      AND tablename = 'anggota'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.anggota;
+  END IF;
+END $$;
 
 GRANT SELECT ON public.site_settings TO anon, authenticated;
 GRANT ALL PRIVILEGES ON public.site_settings TO authenticated;

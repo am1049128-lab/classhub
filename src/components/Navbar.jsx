@@ -546,7 +546,7 @@ export default function Navbar({
             title="Buka FTIA Workspace / Admin Portal"
             className={`spring-press flex items-center rounded-full text-xs font-bold transition-all duration-200 ${isDesktopCompact ? 'p-2' : 'gap-1.5 px-3 py-1.5'
               } ${activePage === 'admin'
-                ? 'bg-[var(--accent)] text-white'
+                ? 'bg-[var(--accent-badge-bg)] text-white'
                 : isDark
                   ? 'bg-white text-zinc-950 hover:bg-zinc-200'
                   : 'bg-zinc-900 text-white hover:bg-zinc-800'
@@ -567,7 +567,7 @@ export default function Navbar({
       {/* 2. MOBILE TOP BAR (Layar HP < md)                         */}
       {/* ========================================================= */}
       <header
-        className={`md:hidden fixed top-3 left-4 right-4 z-40 flex items-center justify-between px-4 py-2 rounded-full border liquid-glass-shell ${isDark
+        className={`md:hidden fixed top-3 left-3 right-3 sm:left-4 sm:right-4 z-40 flex items-center justify-between gap-2 px-3 sm:px-4 py-2 rounded-full border liquid-glass-shell ${isDark
           ? 'liquid-glass-dark text-white'
           : 'liquid-glass-light text-zinc-900'
           }`}
@@ -577,7 +577,7 @@ export default function Navbar({
         <button
           type="button"
           onClick={() => handleNavClick('beranda')}
-          className="relative z-10 flex shrink-0 items-center gap-2 text-left"
+          className="relative z-10 flex min-w-0 items-center gap-2 text-left"
           title="Class Hub FTIA"
         >
           <div className="h-7 w-7 aspect-square shrink-0 overflow-hidden rounded-full border border-[var(--border)] ring-1 ring-white/20">
@@ -589,12 +589,12 @@ export default function Navbar({
               height={28}
             />
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm font-extrabold tracking-tight leading-none">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-xs sm:text-sm font-extrabold tracking-tight leading-none">
               CLASSHUB<span className="text-[var(--accent)]">.</span>
             </span>
             <span
-              className={`font-mono-tech rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${isDark
+              className={`font-mono-tech shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold ${isDark
                 ? 'border-white/15 bg-white/10 text-zinc-200'
                 : 'border-zinc-900/10 bg-white/70 text-zinc-700'
                 }`}
@@ -611,7 +611,7 @@ export default function Navbar({
             aria-label={isDark ? 'Ganti ke Light Mode' : 'Ganti ke Dark Mode'}
             className={`spring-press flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${isDark
               ? 'border-white/15 bg-white/10 text-orange-400'
-              : 'border-zinc-900/10 bg-white/65 text-orange-500'
+              : 'border-zinc-900/10 bg-white/65 text-orange-700'
               }`}
           >
             {isDark ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
@@ -621,8 +621,8 @@ export default function Navbar({
             type="button"
             onClick={() => handleNavClick('admin')}
             aria-label="Buka Admin Portal"
-            className={`spring-press flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold transition-opacity ${activePage === 'admin'
-              ? 'bg-[var(--accent)] text-white'
+            className={`spring-press flex items-center gap-1 rounded-full px-2.5 sm:px-3 py-1.5 text-[11px] font-bold transition-opacity ${activePage === 'admin'
+              ? 'bg-[var(--accent-badge-bg)] text-white'
               : isDark
                 ? 'bg-white text-zinc-950'
                 : 'bg-zinc-900 text-white'
@@ -640,8 +640,8 @@ export default function Navbar({
       <nav
         aria-label="Navigasi Mobile"
         aria-hidden={!showMobileDock}
-        inert={!showMobileDock ? '' : undefined}
-        className={`md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1.25rem)] transition-all duration-300 ease-out ${
+        inert={!showMobileDock}
+        className={`md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-1rem)] transition-all duration-300 ease-out ${
           showMobileDock
             ? 'translate-y-0 opacity-100 scale-100'
             : 'translate-y-20 opacity-0 scale-95 pointer-events-none'
@@ -649,7 +649,7 @@ export default function Navbar({
       >
         <div
           ref={mobileDropdownRef}
-          className={`relative flex items-center gap-0.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-full border liquid-glass-shell ${
+          className={`relative flex items-center gap-0.5 sm:gap-2 px-1.5 sm:px-3 py-1.5 rounded-full border liquid-glass-shell ${
             isDark
               ? 'liquid-glass-dark text-white'
               : 'liquid-glass-light text-zinc-900'
@@ -700,7 +700,7 @@ export default function Navbar({
                   }}
                   aria-label={item.label}
                   aria-expanded={mobileProdiOpen}
-                  className={`relative z-10 spring-press flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 pt-2 pb-2.5 transition-colors duration-200 ${
+                  className={`relative z-10 spring-press flex min-w-[48px] sm:min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-full px-2 sm:px-2.5 pt-2 pb-2.5 transition-colors duration-200 ${
                     isActive
                       ? isDark
                         ? 'text-orange-400'
@@ -731,7 +731,7 @@ export default function Navbar({
                 type="button"
                 onClick={() => handleNavClick(item.id)}
                 aria-label={item.label}
-                className={`relative z-10 spring-press flex min-w-[54px] flex-col items-center justify-center gap-0.5 rounded-full px-2.5 pt-2 pb-2.5 transition-colors duration-200 ${
+                className={`relative z-10 spring-press flex min-w-[48px] sm:min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-full px-2 sm:px-2.5 pt-2 pb-2.5 transition-colors duration-200 ${
                   isActive
                     ? isDark
                       ? 'text-orange-400'

@@ -13,6 +13,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
   const [loading, setLoading] = useState(
     () => !(Array.isArray(initialTugas) && initialTugas.length > 0),
   );
+  const [fetchError, setFetchError] = useState('');
   const [isCloud, setIsCloud] = useState(false);
   const [filterStatus, setFilterStatus] = useState('Semua');
   const [filterProdi, setFilterProdi] = useState('Semua');
@@ -29,6 +30,26 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
     const timer = setInterval(() => setNowMs(Date.now()), 60000);
     return () => clearInterval(timer);
   }, []);
+
+  const reloadTugas = () => {
+    setLoading(true);
+    setFetchError('');
+    getTugasList()
+      .then(({ data, isSupabase }) => {
+        if (Array.isArray(data)) {
+          setFetchedTugas(data);
+          onUpdateTugas?.(data);
+        }
+        setIsCloud(isSupabase);
+      })
+      .catch((err) => {
+        console.warn('Gagal fetch tugas:', err);
+        setFetchError(err?.message || 'Gagal memuat daftar tugas dari server.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
 
   // Fetch tugas dari Supabase / localStorage tanpa menutup data terhidrasi dengan spinner
   useEffect(() => {
@@ -47,6 +68,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
       })
       .catch((err) => {
         console.warn('Gagal fetch tugas:', err);
+        if (isMounted) setFetchError(err?.message || 'Gagal memuat daftar tugas dari server.');
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -71,7 +93,9 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
       const matchProdi =
         activeFilterProdi === 'Semua' ||
         itemProdi === activeFilterProdi.trim().toLowerCase() ||
-        itemProdi === 'semua';
+        itemProdi === '' ||
+        itemProdi === 'semua' ||
+        itemProdi === 'semua prodi';
       return matchStatus && matchProdi;
     })
     .sort((a, b) => {
@@ -192,6 +216,20 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
           </div>
         </div>
       </div>
+
+      {/* Error State */}
+      {fetchError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-300">
+          <span>{fetchError}</span>
+          <button
+            type="button"
+            onClick={reloadTugas}
+            className="rounded-lg bg-rose-600 px-3 py-1 font-bold text-white hover:bg-rose-700"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
 
       {/* Loading State */}
       {(loading || tugasLoading) && (

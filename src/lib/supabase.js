@@ -550,6 +550,10 @@ export async function getAnggotaList() {
         const normalized = data.map((item) => ({
           ...item,
           nim: item.nim || "-",
+          photo:
+            sanitizeMediaUrl(item.photo) ||
+            `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || "user")}`,
+          instagram: sanitizeInstagramHandle(item.instagram),
         }));
         safeSet(ANGGOTA_STORAGE_KEY, normalized);
         return { data: normalized, isSupabase: true };
@@ -564,6 +568,10 @@ export async function getAnggotaList() {
     const normalized = saved.map((item) => ({
       ...item,
       nim: item.nim || "-",
+      photo:
+        sanitizeMediaUrl(item.photo) ||
+        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || "user")}`,
+      instagram: sanitizeInstagramHandle(item.instagram),
     }));
     return { data: normalized, isSupabase: false };
   }
@@ -1940,7 +1948,10 @@ export async function getProdiList() {
 }
 
 async function requireAuthenticatedAdminClient() {
-  const client = await requireAuthenticatedAdminClient();
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error("Supabase belum dikonfigurasi.");
+  }
   const { data: sessionData } = await client.auth.getSession();
   if (!sessionData?.session) {
     throw new Error("Sesi admin belum aktif di Supabase. Silakan login ulang.");
@@ -1996,6 +2007,42 @@ export async function addProdiItem(name) {
   return updated;
 }
 
+function replaceProdiSegment(currentProdi, oldName, newName) {
+  const raw = asTrimmedString(currentProdi);
+  const oldClean = asTrimmedString(oldName);
+  const newClean = asTrimmedString(newName);
+  if (!raw || !oldClean || !newClean) return raw;
+
+  const rawLower = raw.toLowerCase();
+  const oldLower = oldClean.toLowerCase();
+
+  if (rawLower === oldLower) return newClean;
+
+  // Tangani nama gabungan dari preset jadwal (mis. "Ilmu Komputer & STI", "Ilmu Aktuaria").
+  if (oldLower === "aktuaria" && rawLower === "ilmu aktuaria") {
+    return newClean;
+  }
+  if (raw.includes("&")) {
+    const parts = raw.split("&").map((part) => part.trim());
+    let changed = false;
+    const nextParts = parts.map((part) => {
+      const pLower = part.toLowerCase();
+      if (
+        pLower === oldLower ||
+        (oldLower === "sistem teknologi informasi" &&
+          (pLower === "sti" || pLower === "sistem informasi"))
+      ) {
+        changed = true;
+        return newClean;
+      }
+      return part;
+    });
+    if (changed) return nextParts.join(" & ");
+  }
+
+  return raw;
+}
+
 async function cascadeRenameProdiInTable(client, tableName, oldName, newName) {
   const { data: rows, error: selectError } = await client
     .from(tableName)
@@ -2007,26 +2054,38 @@ async function cascadeRenameProdiInTable(client, tableName, oldName, newName) {
     );
   }
 
-  const targetLower = oldName.toLowerCase();
-  const matchingIds = rows
-    .filter((row) => asTrimmedString(row?.prodi).toLowerCase() === targetLower)
-    .map((row) => row.id)
-    .filter((id) => id !== undefined && id !== null);
+  const updates = rows
+    .map((row) => {
+      const nextProdi = replaceProdiSegment(row?.prodi, oldName, newName);
+      if (!nextProdi || nextProdi === asTrimmedString(row?.prodi)) return null;
+      return { id: row.id, prodi: nextProdi };
+    })
+    .filter((entry) => entry && entry.id !== undefined && entry.id !== null);
 
-  if (matchingIds.length === 0) return 0;
+  if (updates.length === 0) return 0;
 
-  const { error: updateError } = await client
-    .from(tableName)
-    .update({ prodi: newName })
-    .in("id", matchingIds);
+  // Kelompokkan berdasarkan target `prodi` agar hemat HTTP request.
+  const idsByTarget = new Map();
+  updates.forEach(({ id, prodi }) => {
+    const list = idsByTarget.get(prodi) || [];
+    list.push(id);
+    idsByTarget.set(prodi, list);
+  });
 
-  if (updateError) {
-    throw new Error(
-      `Gagal memperbarui prodi pada tabel ${tableName}: ${updateError.message}`,
-    );
+  for (const [targetProdi, ids] of idsByTarget.entries()) {
+    const { error: updateError } = await client
+      .from(tableName)
+      .update({ prodi: targetProdi })
+      .in("id", ids);
+
+    if (updateError) {
+      throw new Error(
+        `Gagal memperbarui prodi pada tabel ${tableName}: ${updateError.message}`,
+      );
+    }
   }
 
-  return matchingIds.length;
+  return updates.length;
 }
 
 export async function renameProdiItem(oldName, newName) {

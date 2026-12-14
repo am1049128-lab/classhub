@@ -2143,7 +2143,10 @@ export default function Admin({
             )}
             <button
               type="button"
-              onClick={onLogout}
+              onClick={() => {
+                setSidebarOpen(false);
+                onLogout?.();
+              }}
               className="spring-press mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
             >
               <LogoutIcon />
@@ -2418,12 +2421,12 @@ export default function Admin({
           className="min-w-0 flex-1 lg:h-full lg:max-h-full lg:min-h-0 lg:overflow-y-auto overscroll-contain px-4 py-5 transition-all duration-300 sm:px-6 lg:px-10 lg:py-8"
         >
           <header className="mb-6 flex flex-col justify-between gap-3 border-b border-[var(--border)] pb-5 sm:mb-8 sm:flex-row sm:items-center">
-            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:order-2 sm:w-auto sm:justify-end">
+            <div className="flex w-full items-center justify-between gap-3 sm:order-2 sm:w-auto sm:justify-end">
               {!sidebarOpen && (
                 <button
                   type="button"
                   onClick={() => setSidebarOpen(true)}
-                  className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs lg:hidden sm:gap-2 sm:px-3.5"
+                  className="editorial-btn-secondary spring-press inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs lg:hidden sm:gap-2 sm:px-3.5"
                   title="Buka Menu Bar"
                 >
                   <svg
@@ -2442,12 +2445,12 @@ export default function Admin({
                   <span>Menu</span>
                 </button>
               )}
-              <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+              <div className="ml-auto flex items-center justify-end gap-2">
                 {onBackToHome && (
                   <button
                     type="button"
                     onClick={onBackToHome}
-                    className="editorial-btn-secondary spring-press flex shrink-0 items-center gap-1.5 px-2.5 py-2 text-xs sm:px-3"
+                    className="editorial-btn-secondary spring-press hidden md:inline-flex shrink-0 items-center gap-1.5 px-3 py-2 text-xs"
                     title="Buka halaman Beranda tanpa logout"
                   >
                     <span aria-hidden="true">←</span>
@@ -2460,14 +2463,14 @@ export default function Admin({
                   aria-label={
                     isDark ? "Ganti ke Light Mode" : "Ganti ke Dark Mode"
                   }
-                  className="spring-press flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)] sm:px-3"
+                  className="spring-press inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--muted)]"
                 >
                   <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
                   <span className="font-mono-tech">
                     {isDark ? "Dark" : "Paper"}
                   </span>
                 </button>
-                <div className="hidden shrink-0 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 sm:flex">
+                <div className="hidden shrink-0 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-2 md:flex">
                   <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
                   <span className="text-xs font-semibold text-[var(--text)]">
                     Administrator
@@ -2476,7 +2479,7 @@ export default function Admin({
                 <button
                   type="button"
                   onClick={onLogout}
-                  className="spring-press flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)] sm:px-4"
+                  className="spring-press hidden md:inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-2 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)] sm:px-4"
                   title="Keluar dari Admin Portal"
                 >
                   <LogoutIcon />

@@ -51,13 +51,15 @@ import {
   addProdiItem,
   renameProdiItem,
   deleteProdiItem,
+  getClassInfo,
+  saveClassInfo,
 } from "../lib/supabase";
 import {
   JADWAL_UMIBA_S1_FTIA,
   JADWAL_UMIBA_ILKOM_STI,
   JADWAL_UMIBA_AKTUARIA,
 } from "../data/jadwalUmibaPreset";
-import { safeGet, safeSet } from "../utils/storage";
+import { safeGet } from "../utils/storage";
 import {
   classInfo as defaultClassInfo,
   defaultStruktur,
@@ -692,6 +694,7 @@ export default function Admin({
   jadwalList: externalJadwalList,
   onUpdateJadwal,
   classInfo = defaultClassInfo,
+  classInfoMeta = { isSupabase: true, tableMissing: false },
   onUpdateClassInfo,
   visitorCount = 0,
 }) {
@@ -856,6 +859,8 @@ export default function Admin({
     school: classInfo.school || defaultClassInfo.school,
     motto: classInfo.motto || defaultClassInfo.motto,
   });
+  const [classInfoSaving, setClassInfoSaving] = useState(false);
+  const [classInfoMissingTable, setClassInfoMissingTable] = useState(false);
 
   const [pengumumanAdminList, setPengumumanAdminList] = useState([]);
   const [weeklyVisitors, setWeeklyVisitors] = useState([]);
@@ -911,13 +916,11 @@ export default function Admin({
       : null;
 
     const savedGallery = safeGet("classhub_galeri_data");
-    setGaleriList(Array.isArray(savedGallery) ? savedGallery : defaultGaleri);
-    if (!Array.isArray(savedGallery))
-      safeSet("classhub_galeri_data", defaultGaleri);
+    setGaleriList(Array.isArray(savedGallery) ? savedGallery : []);
 
     getGaleriList()
       .then((res) => {
-        if (isMounted && Array.isArray(res?.data) && res.data.length > 0) {
+        if (isMounted && Array.isArray(res?.data)) {
           setGaleriList(res.data);
         }
       })
@@ -1013,6 +1016,16 @@ export default function Admin({
             onUpdateProdi?.(res.data);
           }
           setProdiMissingTable(Boolean(res?.tableMissing));
+        })
+        .catch(() => {});
+    }
+    if (activeSection === "settings") {
+      getClassInfo()
+        .then((res) => {
+          if (res?.data) {
+            onUpdateClassInfo?.(res.data);
+          }
+          setClassInfoMissingTable(Boolean(res?.tableMissing));
         })
         .catch(() => {});
     }
@@ -1357,8 +1370,8 @@ export default function Admin({
   };
 
   const persistGallery = async (nextList) => {
-    setGaleriList(nextList);
     const result = await saveGaleriList(nextList);
+    setGaleriList(result?.data || nextList);
     window.dispatchEvent(new Event("classhub:galeri-updated"));
     return result;
   };
@@ -1427,20 +1440,17 @@ export default function Admin({
           String(item.id) === String(editingGalleryId) ? record : item,
         )
       : [record, ...galeriList];
-    const result = await persistGallery(nextList);
-    setGalleryModalOpen(false);
-    if (result?.error) {
+    try {
+      await persistGallery(nextList);
+      setGalleryModalOpen(false);
       notify(
-        `Tersimpan lokal, tapi gagal sinkron ke Supabase: ${result.error}`,
-        "error",
+        editingGalleryId
+          ? "Foto galeri berhasil diedit & disinkronkan."
+          : "Foto galeri berhasil ditambahkan & disinkronkan.",
       );
-      return;
+    } catch (error) {
+      notify(error?.message || "Gagal menyimpan galeri ke Supabase.", "error");
     }
-    notify(
-      editingGalleryId
-        ? "Foto galeri berhasil diedit & disinkronkan."
-        : "Foto galeri berhasil ditambahkan & disinkronkan.",
-    );
   };
 
   const handleDeleteGallery = async (id) => {
@@ -1448,20 +1458,20 @@ export default function Admin({
     const remaining = galeriList.filter(
       (item) => String(item.id) !== String(id),
     );
-    setGaleriList(remaining);
-    const deleteResult = await deleteGaleriItem(id, remaining);
-    if (remaining.length > 0) {
-      await saveGaleriList(remaining);
-    }
-    window.dispatchEvent(new Event("classhub:galeri-updated"));
-    if (deleteResult?.error) {
+    try {
+      await deleteGaleriItem(id, remaining);
+      if (remaining.length > 0) {
+        await saveGaleriList(remaining);
+      }
+      setGaleriList(remaining);
+      window.dispatchEvent(new Event("classhub:galeri-updated"));
+      notify("Foto galeri berhasil dihapus.");
+    } catch (error) {
       notify(
-        `Terhapus lokal, tapi gagal hapus di Supabase: ${deleteResult.error}`,
+        error?.message || "Gagal menghapus foto galeri dari Supabase.",
         "error",
       );
-      return;
     }
-    notify("Foto galeri berhasil dihapus.");
   };
 
   const handleStrukturChange = (index, field, value) => {
@@ -1730,10 +1740,25 @@ export default function Admin({
     }
   };
 
-  const handleSaveInfo = (event) => {
+  const handleSaveInfo = async (event) => {
     event.preventDefault();
-    onUpdateClassInfo(editInfo);
-    notify("Informasi website berhasil diperbarui.");
+    if (classInfoSaving) return;
+    setClassInfoSaving(true);
+    try {
+      const saved = await saveClassInfo(editInfo);
+      if (saved?.data) {
+        onUpdateClassInfo?.(saved.data);
+      }
+      setClassInfoMissingTable(false);
+      notify("Pengaturan website berhasil disimpan ke Supabase.");
+    } catch (error) {
+      notify(
+        error?.message || "Gagal menyimpan pengaturan website ke Supabase.",
+        "error",
+      );
+    } finally {
+      setClassInfoSaving(false);
+    }
   };
 
   if (!isLoggedIn) {
@@ -3906,13 +3931,39 @@ export default function Admin({
           {activeSection === "settings" && (
             <section className={`${panelClass} max-w-3xl`}>
               <div className="mb-6">
-                <h2 className="font-black">Pengaturan website</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-black">Pengaturan website</h2>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      classInfoMissingTable || classInfoMeta?.tableMissing
+                        ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                        : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                    }`}
+                  >
+                    {classInfoMissingTable || classInfoMeta?.tableMissing
+                      ? "Butuh Setup SQL"
+                      : "☁️ Cloud Sync Aktif"}
+                  </span>
+                </div>
                 <p
                   className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
                 >
-                  Perbarui identitas yang tampil di halaman publik (tersimpan
-                  lokal di browser ini).
+                  Perbarui identitas yang tampil di halaman publik. Perubahan
+                  langsung tersimpan ke Supabase dan sinkron di semua perangkat.
                 </p>
+                {(classInfoMissingTable || classInfoMeta?.tableMissing) && (
+                  <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+                    Tabel{" "}
+                    <code className="font-mono-tech font-bold">
+                      site_settings
+                    </code>{" "}
+                    belum ada di Supabase Anda. Jalankan bagian SQL{" "}
+                    <strong>site_settings</strong> dari{" "}
+                    <code className="font-mono-tech">supabase_schema.sql</code>{" "}
+                    di Supabase SQL Editor agar pengaturan website tersinkron
+                    lintas perangkat.
+                  </div>
+                )}
               </div>
               <form onSubmit={handleSaveInfo} className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -3922,6 +3973,7 @@ export default function Admin({
                       onChange={(event) =>
                         setEditInfo({ ...editInfo, name: event.target.value })
                       }
+                      disabled={classInfoSaving}
                       className={inputClass}
                     />
                   </Field>
@@ -3931,6 +3983,7 @@ export default function Admin({
                       onChange={(event) =>
                         setEditInfo({ ...editInfo, school: event.target.value })
                       }
+                      disabled={classInfoSaving}
                       className={inputClass}
                     />
                   </Field>
@@ -3943,15 +3996,17 @@ export default function Admin({
                       onChange={(event) =>
                         setEditInfo({ ...editInfo, motto: event.target.value })
                       }
+                      disabled={classInfoSaving}
                       className={inputClass}
                     />
                   </Field>
                 </div>
                 <button
                   type="submit"
-                  className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white"
+                  disabled={classInfoSaving}
+                  className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
                 >
-                  Simpan perubahan
+                  {classInfoSaving ? "Menyimpan..." : "Simpan perubahan"}
                 </button>
               </form>
               <div

@@ -6,7 +6,7 @@ import {
   lazy,
   Suspense,
 } from "react";
-import { safeGet, safeSet } from "./utils/storage";
+import { safeGet } from "./utils/storage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Beranda from "./pages/Beranda";
@@ -37,9 +37,11 @@ import { ToastProvider, useToast } from "./context/ToastContext";
 import { initialProdi, classInfo as defaultClassInfo } from "./data/dummy";
 import {
   broadcastVisitorUpdate,
+  clearLegacyClassInfoStorage,
   clearLegacyProdiStorage,
   getAdminSession,
   getAnggotaList,
+  getClassInfo,
   getMenfestList,
   getProdiList,
   getTugasList,
@@ -48,6 +50,7 @@ import {
   onAuthStateChange,
   recordDailyVisit,
   signOutAdmin,
+  subscribeClassInfoUpdates,
   subscribeProdiUpdates,
 } from "./lib/supabase";
 
@@ -111,9 +114,10 @@ function AppContent() {
     tableMissing: false,
   });
 
-  const [classInfo, setClassInfo] = useState(() => {
-    const saved = safeGet("classhub_class_info_v1");
-    return saved && typeof saved === "object" ? saved : defaultClassInfo;
+  const [classInfo, setClassInfo] = useState(defaultClassInfo);
+  const [classInfoMeta, setClassInfoMeta] = useState({
+    isSupabase: false,
+    tableMissing: false,
   });
   const handleUpdateProdi = useCallback((newProdiList) => {
     if (Array.isArray(newProdiList)) {
@@ -121,10 +125,11 @@ function AppContent() {
     }
   }, []);
 
-  const handleUpdateClassInfo = (newInfo) => {
-    setClassInfo(newInfo);
-    safeSet("classhub_class_info_v1", newInfo);
-  };
+  const handleUpdateClassInfo = useCallback((newInfo) => {
+    if (newInfo && typeof newInfo === "object") {
+      setClassInfo(newInfo);
+    }
+  }, []);
 
   // Hydrate from cache immediately so Beranda has data on its first render,
   // then refresh all lists from the active Supabase/storage helpers below.
@@ -155,6 +160,7 @@ function AppContent() {
   useEffect(() => {
     let isMounted = true;
     clearLegacyProdiStorage();
+    clearLegacyClassInfoStorage();
 
     async function hydrateAllData() {
       try {
@@ -164,11 +170,12 @@ function AppContent() {
           getTugasList(),
           getJadwalList(),
           getProdiList(),
+          getClassInfo(),
         ]);
 
         if (!isMounted) return;
 
-        const [angRes, menRes, tugasRes, jadwalRes, prodiRes] = results;
+        const [angRes, menRes, tugasRes, jadwalRes, prodiRes, infoRes] = results;
 
         if (angRes.status === "fulfilled") {
           setAnggotaList(angRes.value?.data || []);
@@ -189,6 +196,15 @@ function AppContent() {
           setProdiMeta({
             isSupabase: Boolean(prodiRes.value.isSupabase),
             tableMissing: Boolean(prodiRes.value.tableMissing),
+          });
+        }
+        if (infoRes.status === "fulfilled" && infoRes.value) {
+          if (infoRes.value.data) {
+            setClassInfo(infoRes.value.data);
+          }
+          setClassInfoMeta({
+            isSupabase: Boolean(infoRes.value.isSupabase),
+            tableMissing: Boolean(infoRes.value.tableMissing),
           });
         }
       } catch (e) {
@@ -279,6 +295,57 @@ function AppContent() {
     };
   }, []);
 
+  // Sinkronisasi pengaturan identitas website (site_settings) lintas perangkat
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncClassInfoFromCloud = async (incomingData = null) => {
+      if (incomingData && typeof incomingData === "object") {
+        if (isMounted) {
+          setClassInfo(incomingData);
+          setClassInfoMeta({ isSupabase: true, tableMissing: false });
+        }
+        return;
+      }
+      try {
+        const res = await getClassInfo();
+        if (!isMounted || !res) return;
+        if (res.data) setClassInfo(res.data);
+        setClassInfoMeta({
+          isSupabase: Boolean(res.isSupabase),
+          tableMissing: Boolean(res.tableMissing),
+        });
+      } catch (err) {
+        console.warn("Gagal sinkronisasi site_settings:", err);
+      }
+    };
+
+    const unsubscribeRealtime = subscribeClassInfoUpdates((data) => {
+      syncClassInfoFromCloud(data);
+    });
+
+    const handleLocalEvent = () => syncClassInfoFromCloud();
+    const handleResumeSync = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        syncClassInfoFromCloud();
+      }
+    };
+
+    window.addEventListener("classhub:class-info-updated", handleLocalEvent);
+    document.addEventListener("visibilitychange", handleResumeSync);
+    window.addEventListener("focus", handleResumeSync);
+    window.addEventListener("online", handleResumeSync);
+
+    return () => {
+      isMounted = false;
+      unsubscribeRealtime();
+      window.removeEventListener("classhub:class-info-updated", handleLocalEvent);
+      document.removeEventListener("visibilitychange", handleResumeSync);
+      window.removeEventListener("focus", handleResumeSync);
+      window.removeEventListener("online", handleResumeSync);
+    };
+  }, []);
+
   const handleUpdateAnggota = useCallback((list) => {
     setAnggotaList(list);
   }, []);
@@ -354,6 +421,7 @@ function AppContent() {
         jadwalList={jadwalList}
         onUpdateJadwal={setJadwalList}
         classInfo={classInfo}
+        classInfoMeta={classInfoMeta}
         onUpdateClassInfo={handleUpdateClassInfo}
       />
     ),

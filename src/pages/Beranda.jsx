@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { classInfo as defaultClassInfo, galeri as defaultGaleri, defaultStruktur, initialProdi } from '../data/dummy';
-import { safeGet, safeSet } from '../utils/storage';
+import { safeGet } from '../utils/storage';
 import {
   getWIBTodayParts,
   getWIBTodayKey,
@@ -12,7 +12,7 @@ import {
 import JadwalHariIniLive from '../components/JadwalHariIniLive';
 import AnimatedCounter from '../components/AnimatedCounter';
 import ResponsiveModal from '../components/ResponsiveModal';
-import { getPengumumanList, getGaleriList, getStrukturList, getSupabaseClient } from '../lib/supabase';
+import { getPengumumanList, getGaleriList, getStrukturList, getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { isTugasAktif } from '../utils/tugasStatus';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
@@ -573,11 +573,12 @@ export default function Beranda({
         return;
       }
 
-      if (!Array.isArray(cached)) {
-        safeSet('classhub_galeri_data', defaultGaleri);
+      if (Array.isArray(cached)) {
+        setGaleri(cached);
+      } else if (!isSupabaseConfigured()) {
         setGaleri(defaultGaleri);
       } else {
-        setGaleri(cached);
+        setGaleri([]);
       }
     };
 

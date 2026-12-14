@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { jadwalPelajaran as dummyJadwal } from '../data/dummy';
 import { safeGet } from '../utils/storage';
+import { isSupabaseConfigured } from '../lib/supabase';
 import { matchesJadwalProdi, getJadwalClassBadge } from '../utils/jadwalFilter';
 
 const WIB_TIMEZONE = 'Asia/Jakarta';
@@ -411,19 +412,20 @@ export default function JadwalHariIniLive({
 
   // Prioritas sumber data:
   // 1. snapshot terbaru dari event admin / tab lain,
-  // 2. localStorage ('classhub_jadwal_v2' lalu 'classhub_jadwal') — selalu
-  //    ditulis ulang oleh helper Supabase, jadi paling mutakhir,
-  // 3. state `jadwalList` dari App,
-  // 4. dummy.js bila semuanya kosong.
-  // Array kosong dari storage tetap dihormati agar penghapusan jadwal oleh
-  // admin langsung tercermin, alih-alih memunculkan dummy lagi.
+  // 2. state `jadwalList` dari App (sumber utama Supabase),
+  // 3. cache localStorage bila `jadwalList` kosong/belum siap,
+  // 4. dummy.js hanya bila Supabase belum dikonfigurasi.
   const jadwalSource = useMemo(() => {
     if (Array.isArray(storageSnapshot)) return storageSnapshot;
+
+    if (Array.isArray(jadwalList) && jadwalList.length > 0) return jadwalList;
 
     const stored = readStoredJadwal();
     if (Array.isArray(stored)) return stored;
 
-    if (Array.isArray(jadwalList) && jadwalList.length > 0) return jadwalList;
+    if (Array.isArray(jadwalList)) {
+      return isSupabaseConfigured() ? jadwalList : flattenDummyJadwal();
+    }
     return flattenDummyJadwal();
   }, [jadwalList, storageSnapshot]);
 

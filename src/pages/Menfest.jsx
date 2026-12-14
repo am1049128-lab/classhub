@@ -126,15 +126,27 @@ export default function Menfest({ onMenfestChange }) {
       return nextList;
     });
 
-    const result = await toggleLikeMenfest(id, currentLikes);
-    if (result && typeof result.likes === "number" && result.likes !== optimisticLikes) {
+    try {
+      const result = await toggleLikeMenfest(id, currentLikes);
+      if (result && typeof result.likes === "number" && result.likes !== optimisticLikes) {
+        setMenfestList((prev) => {
+          const syncedList = prev.map((m) =>
+            String(m.id) === String(id) ? { ...m, likes: result.likes } : m,
+          );
+          onMenfestChange?.(syncedList);
+          return syncedList;
+        });
+      }
+    } catch (error) {
+      // Kembalikan hitungan like jika penyimpanan ke Supabase gagal
       setMenfestList((prev) => {
-        const syncedList = prev.map((m) =>
-          String(m.id) === String(id) ? { ...m, likes: result.likes } : m,
+        const reverted = prev.map((m) =>
+          String(m.id) === String(id) ? { ...m, likes: currentLikes } : m,
         );
-        onMenfestChange?.(syncedList);
-        return syncedList;
+        onMenfestChange?.(reverted);
+        return reverted;
       });
+      toast.error("Gagal menyukai Menfest", error?.message || "Silakan coba lagi.");
     }
   };
 

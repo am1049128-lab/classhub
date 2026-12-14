@@ -177,6 +177,8 @@ export function saveSupabaseConfig(url, key) {
   prodiChannelSubscribed = false;
   classInfoChannel = null;
   classInfoChannelSubscribed = false;
+  anggotaChannel = null;
+  anggotaChannelSubscribed = false;
 }
 
 // ==========================================
@@ -1464,7 +1466,7 @@ function blobToDataUrl(blob) {
   });
 }
 
-export async function uploadStrukturPhoto(file, positionId = "pengurus") {
+async function uploadAvatarPhoto(file, folder = "avatars", prefix = "item") {
   if (!file || !file.type?.startsWith("image/")) {
     throw new Error("File harus berupa gambar (JPG, PNG, atau WebP).");
   }
@@ -1477,7 +1479,8 @@ export async function uploadStrukturPhoto(file, positionId = "pengurus") {
 
   if (client) {
     try {
-      const filePath = `struktur/${String(positionId).replace(/[^a-z0-9_-]/gi, "")}-${Date.now()}.${ext}`;
+      const safePrefix = String(prefix || "item").replace(/[^a-z0-9_-]/gi, "");
+      const filePath = `${folder}/${safePrefix}-${Date.now()}.${ext}`;
       const { error: uploadError } = await client.storage
         .from(STRUKTUR_BUCKET)
         .upload(filePath, blob, {
@@ -1503,6 +1506,14 @@ export async function uploadStrukturPhoto(file, positionId = "pengurus") {
 
   const dataUrl = await blobToDataUrl(blob);
   return { url: dataUrl, mode: "compressed_base64" };
+}
+
+export async function uploadStrukturPhoto(file, positionId = "pengurus") {
+  return uploadAvatarPhoto(file, "struktur", positionId);
+}
+
+export async function uploadAnggotaPhoto(file, memberName = "mahasiswa") {
+  return uploadAvatarPhoto(file, "anggota", memberName || "mahasiswa");
 }
 
 // ==========================================
@@ -2258,6 +2269,12 @@ export function clearLegacyClassInfoStorage() {
 
 function normalizeClassInfo(row) {
   const src = row && typeof row === "object" ? row : {};
+  const allowReg =
+    src.allowMemberRegistration !== undefined
+      ? Boolean(src.allowMemberRegistration)
+      : src.allow_member_registration !== undefined
+        ? Boolean(src.allow_member_registration)
+        : true;
   return {
     name: asTrimmedString(src.name) || defaultClassInfo.name,
     school: asTrimmedString(src.school) || defaultClassInfo.school,
@@ -2265,6 +2282,7 @@ function normalizeClassInfo(row) {
     academicYear:
       asTrimmedString(src.academicYear || src.academic_year) ||
       defaultClassInfo.academicYear,
+    allowMemberRegistration: allowReg,
     heroImage: defaultClassInfo.heroImage,
   };
 }
@@ -2391,6 +2409,18 @@ export function broadcastClassInfoUpdate(info) {
   }
 }
 
+function isMissingColumnError(error, columnName) {
+  if (!error) return false;
+  const code = String(error.code || "").toUpperCase();
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    (msg.includes("column") && msg.includes(String(columnName || "").toLowerCase())) ||
+    (msg.includes("schema cache") && msg.includes(String(columnName || "").toLowerCase()))
+  );
+}
+
 export async function getClassInfo() {
   clearLegacyClassInfoStorage();
   const client = getSupabaseClient();
@@ -2399,13 +2429,14 @@ export async function getClassInfo() {
       data: normalizeClassInfo(defaultClassInfo),
       isSupabase: false,
       tableMissing: false,
+      registrationColumnMissing: false,
     };
   }
 
   try {
     const { data, error } = await client
       .from(SITE_SETTINGS_TABLE)
-      .select("id, name, school, motto, academic_year")
+      .select("id, name, school, motto, academic_year, allow_member_registration")
       .eq("id", "main")
       .maybeSingle();
 
@@ -2414,6 +2445,7 @@ export async function getClassInfo() {
         data: normalizeClassInfo(data),
         isSupabase: true,
         tableMissing: false,
+        registrationColumnMissing: false,
       };
     }
 
@@ -2422,7 +2454,25 @@ export async function getClassInfo() {
         data: normalizeClassInfo(defaultClassInfo),
         isSupabase: true,
         tableMissing: false,
+        registrationColumnMissing: false,
       };
+    }
+
+    if (isMissingColumnError(error, "allow_member_registration")) {
+      const legacyRes = await client
+        .from(SITE_SETTINGS_TABLE)
+        .select("id, name, school, motto, academic_year")
+        .eq("id", "main")
+        .maybeSingle();
+
+      if (!legacyRes.error) {
+        return {
+          data: normalizeClassInfo(legacyRes.data || defaultClassInfo),
+          isSupabase: true,
+          tableMissing: false,
+          registrationColumnMissing: true,
+        };
+      }
     }
 
     if (isMissingTableError(error, SITE_SETTINGS_TABLE)) {
@@ -2430,6 +2480,7 @@ export async function getClassInfo() {
         data: normalizeClassInfo(defaultClassInfo),
         isSupabase: false,
         tableMissing: true,
+        registrationColumnMissing: false,
       };
     }
 
@@ -2442,6 +2493,7 @@ export async function getClassInfo() {
     data: normalizeClassInfo(defaultClassInfo),
     isSupabase: false,
     tableMissing: false,
+    registrationColumnMissing: false,
   };
 }
 
@@ -2459,18 +2511,24 @@ export async function saveClassInfo(info) {
           school: normalized.school,
           motto: normalized.motto,
           academic_year: normalized.academicYear,
+          allow_member_registration: normalized.allowMemberRegistration,
           updated_at: new Date().toISOString(),
         },
       ],
       { onConflict: "id" },
     )
-    .select("id, name, school, motto, academic_year")
+    .select("id, name, school, motto, academic_year, allow_member_registration")
     .single();
 
   if (error) {
     if (isMissingTableError(error, SITE_SETTINGS_TABLE)) {
       throw new Error(
         'Tabel "site_settings" belum ada di Supabase. Jalankan query SQL terbaru di Supabase SQL Editor.',
+      );
+    }
+    if (isMissingColumnError(error, "allow_member_registration")) {
+      throw new Error(
+        'Kolom "allow_member_registration" belum ada di tabel site_settings. Jalankan query ALTER TABLE di Supabase SQL Editor.',
       );
     }
     throw new Error(error.message || "Gagal menyimpan pengaturan website ke Supabase.");
@@ -2483,5 +2541,226 @@ export async function saveClassInfo(info) {
     data: savedData,
     isSupabase: true,
     tableMissing: false,
+    registrationColumnMissing: false,
   };
+}
+
+// ==========================================
+// PENDAFTARAN MANDIRI ANGGOTA (SEMENTARA + REALTIME)
+// ==========================================
+const ANGGOTA_REALTIME_TOPIC = "anggota-live";
+const ANGGOTA_BROADCAST_EVENT = "anggota-updated";
+const anggotaListeners = new Set();
+let anggotaChannel = null;
+let anggotaChannelSubscribed = false;
+let pendingAnggotaBroadcast = null;
+let ephemeralAnggotaTimer = null;
+
+function notifyAnggotaListeners(payload) {
+  anggotaListeners.forEach((cb) => {
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("Anggota listener callback error:", err);
+    }
+  });
+}
+
+function sendAnggotaBroadcast(channel, payload) {
+  if (!channel) return;
+  channel
+    .send({
+      type: "broadcast",
+      event: ANGGOTA_BROADCAST_EVENT,
+      payload: payload || { updatedAt: Date.now() },
+    })
+    .catch((err) => {
+      console.warn("Gagal broadcast anggota update:", err);
+    });
+}
+
+function ensureAnggotaRealtimeChannel() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  if (ephemeralAnggotaTimer) {
+    clearTimeout(ephemeralAnggotaTimer);
+    ephemeralAnggotaTimer = null;
+  }
+
+  if (!anggotaChannel) {
+    anggotaChannelSubscribed = false;
+    anggotaChannel = client
+      .channel(ANGGOTA_REALTIME_TOPIC)
+      .on("broadcast", { event: ANGGOTA_BROADCAST_EVENT }, (msg) => {
+        notifyAnggotaListeners(msg?.payload || { updatedAt: Date.now() });
+      })
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "anggota",
+        },
+        () => {
+          notifyAnggotaListeners({ updatedAt: Date.now() });
+        },
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          anggotaChannelSubscribed = true;
+          if (pendingAnggotaBroadcast) {
+            const payloadToSend = pendingAnggotaBroadcast;
+            pendingAnggotaBroadcast = null;
+            sendAnggotaBroadcast(anggotaChannel, payloadToSend);
+          }
+        } else if (
+          status === "CLOSED" ||
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT"
+        ) {
+          anggotaChannelSubscribed = false;
+        }
+      });
+  }
+
+  return anggotaChannel;
+}
+
+export function subscribeAnggotaUpdates(listener) {
+  if (typeof listener !== "function") return () => {};
+  anggotaListeners.add(listener);
+  ensureAnggotaRealtimeChannel();
+
+  return () => {
+    anggotaListeners.delete(listener);
+    if (anggotaListeners.size === 0 && anggotaChannel) {
+      const client = getSupabaseClient();
+      const ch = anggotaChannel;
+      anggotaChannel = null;
+      anggotaChannelSubscribed = false;
+      if (client && ch) {
+        client.removeChannel(ch);
+      }
+    }
+  };
+}
+
+export function broadcastAnggotaUpdate(payload = { updatedAt: Date.now() }) {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  if (anggotaChannel && anggotaChannelSubscribed) {
+    sendAnggotaBroadcast(anggotaChannel, payload);
+    return;
+  }
+
+  pendingAnggotaBroadcast = payload;
+  ensureAnggotaRealtimeChannel();
+
+  if (anggotaListeners.size === 0) {
+    ephemeralAnggotaTimer = setTimeout(() => {
+      ephemeralAnggotaTimer = null;
+      if (anggotaListeners.size === 0 && anggotaChannel) {
+        const ch = anggotaChannel;
+        anggotaChannel = null;
+        anggotaChannelSubscribed = false;
+        client.removeChannel(ch);
+      }
+    }, 5000);
+  }
+}
+
+export async function registerAnggotaMandiri(item) {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error("Supabase belum dikonfigurasi. Pendaftaran tidak dapat diproses.");
+  }
+
+  const name = asTrimmedString(item?.name);
+  const prodi = asTrimmedString(item?.prodi);
+  const nim = asTrimmedString(item?.nim);
+  const nickname = asTrimmedString(item?.nickname) || name.split(" ")[0];
+  const birthday = asTrimmedString(item?.birthday) || "2006-01-01";
+  const quote = asTrimmedString(item?.quote) || "Semangat menuntut ilmu!";
+  const rawIg = asTrimmedString(item?.instagram);
+  const instagram = rawIg ? (rawIg.startsWith("@") ? rawIg : `@${rawIg}`) : "";
+
+  if (!name || !prodi) {
+    throw new Error("Nama lengkap dan Program Studi wajib diisi.");
+  }
+
+  // Cek status buka/tutup pendaftaran di cloud terlebih dahulu jika tersedia
+  const settingsRes = await getClassInfo();
+  if (settingsRes?.data?.allowMemberRegistration === false) {
+    throw new Error("Pendaftaran mandiri sedang ditutup oleh Admin.");
+  }
+
+  // Cek duplikasi NIM atau Nama + Prodi di Supabase sebelum INSERT
+  const { data: existingRows, error: checkError } = await client
+    .from("anggota")
+    .select("id, name, prodi, nim");
+
+  if (!checkError && Array.isArray(existingRows)) {
+    if (nim && nim !== "-") {
+      const normalizedNim = nim.toLowerCase();
+      if (
+        existingRows.some(
+          (row) => asTrimmedString(row.nim).toLowerCase() === normalizedNim,
+        )
+      ) {
+        throw new Error(`NIM "${nim}" sudah terdaftar di direktori anggota.`);
+      }
+    }
+
+    const nameLower = name.toLowerCase();
+    const prodiLower = prodi.toLowerCase();
+    if (
+      existingRows.some(
+        (row) =>
+          asTrimmedString(row.name).toLowerCase() === nameLower &&
+          asTrimmedString(row.prodi).toLowerCase() === prodiLower,
+      )
+    ) {
+      throw new Error(`Nama "${name}" di prodi ${prodi} sudah terdaftar.`);
+    }
+  }
+
+  const record = {
+    id: `mhs_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name,
+    nickname,
+    prodi,
+    nim: nim || "-",
+    birthday,
+    quote,
+    photo:
+      asTrimmedString(item?.photo) ||
+      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`,
+    instagram,
+    created_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await client
+    .from("anggota")
+    .insert([record])
+    .select()
+    .single();
+
+  if (error || !data) {
+    console.warn("Insert pendaftaran mandiri anggota gagal:", error?.message);
+    throw new Error(error?.message || "Gagal mendaftarkan profil ke server Supabase.");
+  }
+
+  const normalized = { ...data, nim: data.nim || "-" };
+  const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
+  const current = Array.isArray(saved) ? saved : [];
+  safeSet(ANGGOTA_STORAGE_KEY, [
+    normalized,
+    ...current.filter((existing) => !sameId(existing.id, normalized.id)),
+  ]);
+
+  broadcastAnggotaUpdate({ action: "register", record: normalized });
+  emitWindowEvent("classhub:anggota-updated");
+  return normalized;
 }

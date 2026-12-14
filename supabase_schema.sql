@@ -410,16 +410,21 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
   school TEXT NOT NULL,
   motto TEXT NOT NULL,
   academic_year TEXT DEFAULT '2026/2027' NOT NULL,
+  allow_member_registration BOOLEAN DEFAULT true NOT NULL,
   updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
-INSERT INTO public.site_settings (id, name, school, motto, academic_year)
+ALTER TABLE public.site_settings
+ADD COLUMN IF NOT EXISTS allow_member_registration BOOLEAN DEFAULT true NOT NULL;
+
+INSERT INTO public.site_settings (id, name, school, motto, academic_year, allow_member_registration)
 VALUES (
   'main',
   'FAKULTAS TEKNOLOGI INFORMASI DAN AKTUARIA',
   'UNIVERSITAS MITRA BANGSA',
   'Bersatu, Berprestasi, Bersinar ✨',
-  '2026/2027'
+  '2026/2027',
+  true
 )
 ON CONFLICT (id) DO NOTHING;
 

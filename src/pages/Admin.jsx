@@ -861,6 +861,8 @@ export default function Admin({
   });
   const [classInfoSaving, setClassInfoSaving] = useState(false);
   const [classInfoMissingTable, setClassInfoMissingTable] = useState(false);
+  const [registrationToggleSaving, setRegistrationToggleSaving] = useState(false);
+  const [registrationColMissing, setRegistrationColMissing] = useState(false);
 
   const [pengumumanAdminList, setPengumumanAdminList] = useState([]);
   const [weeklyVisitors, setWeeklyVisitors] = useState([]);
@@ -1019,13 +1021,14 @@ export default function Admin({
         })
         .catch(() => {});
     }
-    if (activeSection === "settings") {
+    if (activeSection === "settings" || activeSection === "anggota") {
       getClassInfo()
         .then((res) => {
           if (res?.data) {
             onUpdateClassInfo?.(res.data);
           }
           setClassInfoMissingTable(Boolean(res?.tableMissing));
+          setRegistrationColMissing(Boolean(res?.registrationColumnMissing));
         })
         .catch(() => {});
     }
@@ -1745,11 +1748,15 @@ export default function Admin({
     if (classInfoSaving) return;
     setClassInfoSaving(true);
     try {
-      const saved = await saveClassInfo(editInfo);
+      const saved = await saveClassInfo({
+        ...classInfo,
+        ...editInfo,
+      });
       if (saved?.data) {
         onUpdateClassInfo?.(saved.data);
       }
       setClassInfoMissingTable(false);
+      setRegistrationColMissing(false);
       notify("Pengaturan website berhasil disimpan ke Supabase.");
     } catch (error) {
       notify(
@@ -1758,6 +1765,34 @@ export default function Admin({
       );
     } finally {
       setClassInfoSaving(false);
+    }
+  };
+
+  const handleToggleSelfRegistration = async () => {
+    if (registrationToggleSaving) return;
+    const nextEnabled = !(classInfo?.allowMemberRegistration !== false);
+    setRegistrationToggleSaving(true);
+    try {
+      const saved = await saveClassInfo({
+        ...classInfo,
+        allowMemberRegistration: nextEnabled,
+      });
+      if (saved?.data) {
+        onUpdateClassInfo?.(saved.data);
+      }
+      setRegistrationColMissing(false);
+      notify(
+        nextEnabled
+          ? "Pendaftaran mandiri anggota dibuka untuk mahasiswa."
+          : "Pendaftaran mandiri anggota ditutup di semua perangkat.",
+      );
+    } catch (error) {
+      notify(
+        error?.message || "Gagal mengubah status pendaftaran mandiri.",
+        "error",
+      );
+    } finally {
+      setRegistrationToggleSaving(false);
     }
   };
 
@@ -2516,7 +2551,63 @@ export default function Admin({
           )}
 
           {activeSection === "anggota" && (
-            <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[390px_1fr]">
+            <div className="space-y-6">
+              {/* Toggle Input Mandiri Sementara (Tersinkron ke site_settings Supabase) */}
+              <div className={`${panelClass} flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-black sm:text-base">
+                      Input Mandiri Anggota (Sementara)
+                    </h2>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border ${
+                        classInfo?.allowMemberRegistration !== false
+                          ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
+                          : isDark
+                            ? "border-white/15 bg-white/10 text-zinc-400"
+                            : "border-slate-300 bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {classInfo?.allowMemberRegistration !== false
+                        ? "● Dibuka untuk Mahasiswa"
+                        : "Ditutup"}
+                    </span>
+                  </div>
+                  <p
+                    className={`mt-1 text-xs ${isDark ? "text-slate-400" : "text-slate-500"}`}
+                  >
+                    {classInfo?.allowMemberRegistration !== false
+                      ? 'Mahasiswa bisa mengisi profil sendiri melalui tombol "Daftarkan Profil Saya" di menu Prodi & Anggota.'
+                      : "Form pendaftaran mandiri disembunyikan di semua perangkat. Hanya Admin yang bisa menambah anggota."}
+                  </p>
+                  {(registrationColMissing ||
+                    classInfoMeta?.registrationColumnMissing ||
+                    classInfoMissingTable ||
+                    classInfoMeta?.tableMissing) && (
+                    <p className="mt-1.5 text-[11px] font-medium text-amber-400">
+                      Jalankan SQL <code className="font-mono-tech">ALTER TABLE site_settings</code> terbaru agar status Buka/Tutup ini tersimpan ke cloud.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleSelfRegistration}
+                  disabled={registrationToggleSaving}
+                  className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition-colors disabled:opacity-60 ${
+                    classInfo?.allowMemberRegistration !== false
+                      ? "border border-rose-500/30 bg-rose-500/15 text-rose-400 hover:bg-rose-500/25"
+                      : "bg-emerald-600 text-white hover:bg-emerald-700"
+                  }`}
+                >
+                  {registrationToggleSaving
+                    ? "Menyimpan..."
+                    : classInfo?.allowMemberRegistration !== false
+                      ? "Tutup Pendaftaran"
+                      : "Buka Pendaftaran"}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[390px_1fr]">
               <section className={`${panelClass} h-fit`}>
                 <div className="mb-5 flex items-start justify-between gap-3">
                   <div>
@@ -2791,6 +2882,7 @@ export default function Admin({
                   </table>
                 </div>
               </section>
+            </div>
             </div>
           )}
 

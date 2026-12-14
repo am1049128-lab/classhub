@@ -50,6 +50,7 @@ import {
   onAuthStateChange,
   recordDailyVisit,
   signOutAdmin,
+  subscribeAnggotaUpdates,
   subscribeClassInfoUpdates,
   subscribeProdiUpdates,
 } from "./lib/supabase";
@@ -118,6 +119,7 @@ function AppContent() {
   const [classInfoMeta, setClassInfoMeta] = useState({
     isSupabase: false,
     tableMissing: false,
+    registrationColumnMissing: false,
   });
   const handleUpdateProdi = useCallback((newProdiList) => {
     if (Array.isArray(newProdiList)) {
@@ -205,6 +207,9 @@ function AppContent() {
           setClassInfoMeta({
             isSupabase: Boolean(infoRes.value.isSupabase),
             tableMissing: Boolean(infoRes.value.tableMissing),
+            registrationColumnMissing: Boolean(
+              infoRes.value.registrationColumnMissing,
+            ),
           });
         }
       } catch (e) {
@@ -303,7 +308,11 @@ function AppContent() {
       if (incomingData && typeof incomingData === "object") {
         if (isMounted) {
           setClassInfo(incomingData);
-          setClassInfoMeta({ isSupabase: true, tableMissing: false });
+          setClassInfoMeta((prev) => ({
+            ...prev,
+            isSupabase: true,
+            tableMissing: false,
+          }));
         }
         return;
       }
@@ -314,6 +323,7 @@ function AppContent() {
         setClassInfoMeta({
           isSupabase: Boolean(res.isSupabase),
           tableMissing: Boolean(res.tableMissing),
+          registrationColumnMissing: Boolean(res.registrationColumnMissing),
         });
       } catch (err) {
         console.warn("Gagal sinkronisasi site_settings:", err);
@@ -346,6 +356,66 @@ function AppContent() {
     };
   }, []);
 
+  // Sinkronisasi daftar anggota real-time saat ada pendaftaran mandiri dari perangkat lain
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncAnggotaFromCloud = async (payload = {}) => {
+      if (payload?.record?.id) {
+        if (!isMounted) return;
+        setAnggotaList((prev) => [
+          payload.record,
+          ...prev.filter(
+            (item) => String(item.id) !== String(payload.record.id),
+          ),
+        ]);
+        return;
+      }
+      try {
+        const res = await getAnggotaList();
+        if (!isMounted) return;
+        if (Array.isArray(res?.data)) {
+          setAnggotaList(res.data);
+        }
+      } catch (err) {
+        console.warn("Gagal sinkronisasi anggota lintas perangkat:", err);
+      }
+    };
+
+    const unsubscribeRealtime = subscribeAnggotaUpdates((payload) => {
+      syncAnggotaFromCloud(payload);
+    });
+
+    const handleLocalEvent = () => syncAnggotaFromCloud();
+    const handleResumeSync = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        syncAnggotaFromCloud();
+      }
+    };
+
+    window.addEventListener("classhub:anggota-updated", handleLocalEvent);
+    document.addEventListener("visibilitychange", handleResumeSync);
+    window.addEventListener("focus", handleResumeSync);
+    window.addEventListener("online", handleResumeSync);
+
+    return () => {
+      isMounted = false;
+      unsubscribeRealtime();
+      window.removeEventListener("classhub:anggota-updated", handleLocalEvent);
+      document.removeEventListener("visibilitychange", handleResumeSync);
+      window.removeEventListener("focus", handleResumeSync);
+      window.removeEventListener("online", handleResumeSync);
+    };
+  }, []);
+
+  const handleAnggotaRegistered = useCallback((record) => {
+    if (!record || !record.id) return;
+    setAnggotaList((prev) => [
+      record,
+      ...prev.filter((item) => String(item.id) !== String(record.id)),
+    ]);
+  }, []);
+
   const handleUpdateAnggota = useCallback((list) => {
     setAnggotaList(list);
   }, []);
@@ -375,6 +445,8 @@ function AppContent() {
         prodiList={prodiList}
         selectedProdi={selectedProdi}
         setSelectedProdi={setSelectedProdi}
+        allowSelfRegistration={classInfo?.allowMemberRegistration !== false}
+        onAnggotaRegistered={handleAnggotaRegistered}
       />
     ),
     anggota: (
@@ -383,6 +455,8 @@ function AppContent() {
         prodiList={prodiList}
         selectedProdi={selectedProdi}
         setSelectedProdi={setSelectedProdi}
+        allowSelfRegistration={classInfo?.allowMemberRegistration !== false}
+        onAnggotaRegistered={handleAnggotaRegistered}
       />
     ),
     jadwal: (

@@ -10,7 +10,7 @@ export const classInfo = {
 
 export const initialProdi = [
   "Ilmu Komputer",
-  "Sistem Informasi",
+  "Sistem Teknologi Informasi",
   "Aktuaria",
 ];
 

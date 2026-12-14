@@ -256,8 +256,10 @@ export default function Anggota({
               Semua Prodi ({anggotaList.length})
             </button>
             {prodiList.map(prodi => {
-              const count = anggotaList.filter(item => item.prodi?.toLowerCase() === prodi.toLowerCase()).length;
-              const isActive = activeProdi.toLowerCase() === prodi.toLowerCase();
+              const count = anggotaList.filter(
+                item => String(item.prodi || '').trim().toLowerCase() === prodi.trim().toLowerCase(),
+              ).length;
+              const isActive = activeProdi.toLowerCase() === prodi.trim().toLowerCase();
               return (
                 <button
                   key={prodi}

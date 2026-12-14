@@ -58,8 +58,18 @@ function DefaultProdiIcon() {
 const PRODI_ICON_MAP = {
   'ilmu komputer': ComputerIcon,
   'sistem informasi': InfoSysIcon,
+  'sistem teknologi informasi': InfoSysIcon,
   aktuaria: ActuarialIcon,
 };
+
+function getProdiIcon(name) {
+  const key = String(name || '').trim().toLowerCase();
+  if (PRODI_ICON_MAP[key]) return PRODI_ICON_MAP[key];
+  if (key.includes('komputer') || key.includes('informatika')) return ComputerIcon;
+  if (key.includes('sistem') || key.includes('teknologi informasi')) return InfoSysIcon;
+  if (key.includes('aktuaria')) return ActuarialIcon;
+  return DefaultProdiIcon;
+}
 
 const NAV_ITEMS = [
   { id: 'beranda', label: 'Beranda', shortLabel: 'Beranda', Icon: Home },
@@ -271,7 +281,7 @@ export default function Navbar({
         id: name,
         label: name.toLowerCase().startsWith('prodi ') ? name : `Prodi ${name}`,
         badge: 'Lihat',
-        Icon: PRODI_ICON_MAP[name.toLowerCase()] || DefaultProdiIcon,
+        Icon: getProdiIcon(name),
       })),
   ];
 

@@ -9,8 +9,16 @@ export function matchesJadwalProdi(itemProdi, filterProdi) {
     return item.includes('ilmu komputer') || item.includes('ilkom');
   }
 
-  if (target.includes('sistem informasi') || target.includes('sti')) {
-    return item.includes('sti') || item.includes('sistem informasi');
+  if (
+    target.includes('sistem teknologi informasi') ||
+    target.includes('sistem informasi') ||
+    target.includes('sti')
+  ) {
+    return (
+      item.includes('sti') ||
+      item.includes('sistem teknologi informasi') ||
+      item.includes('sistem informasi')
+    );
   }
 
   if (target.includes('aktuaria')) {
@@ -44,6 +52,7 @@ export function getJadwalClassBadge(item) {
     prodi.includes('ilmu komputer') ||
     prodi.includes('ilkom') ||
     prodi.includes('sti') ||
+    prodi.includes('sistem teknologi informasi') ||
     prodi.includes('sistem informasi')
   ) {
     return {

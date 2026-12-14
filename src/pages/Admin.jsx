@@ -47,6 +47,10 @@ import {
   getSupabaseClient,
   getWeeklyVisitors,
   getTotalVisitors,
+  getProdiList,
+  addProdiItem,
+  renameProdiItem,
+  deleteProdiItem,
 } from "../lib/supabase";
 import {
   JADWAL_UMIBA_S1_FTIA,
@@ -679,6 +683,7 @@ export default function Admin({
   anggotaList = [],
   onUpdateAnggota,
   prodiList = [],
+  prodiMeta = { isSupabase: true, tableMissing: false },
   onUpdateProdi,
   menfestList = [],
   onUpdateMenfest,
@@ -757,6 +762,10 @@ export default function Admin({
   );
   const [editingMemberId, setEditingMemberId] = useState(null);
   const [newProdiName, setNewProdiName] = useState("");
+  const [editingProdiName, setEditingProdiName] = useState(null);
+  const [editingProdiValue, setEditingProdiValue] = useState("");
+  const [prodiSaving, setProdiSaving] = useState(false);
+  const [prodiMissingTable, setProdiMissingTable] = useState(false);
   const [supaUrl, setSupaUrl] = useState("");
   const [supaKey, setSupaKey] = useState("");
   const [supaStatus, setSupaStatus] = useState(null);
@@ -997,6 +1006,16 @@ export default function Admin({
           .catch(() => {});
       }
     }
+    if (activeSection === "prodi") {
+      getProdiList()
+        .then((res) => {
+          if (Array.isArray(res?.data)) {
+            onUpdateProdi?.(res.data);
+          }
+          setProdiMissingTable(Boolean(res?.tableMissing));
+        })
+        .catch(() => {});
+    }
     if (activeSection === "tugas") {
       setTugasLoading(true);
       getTugasList()
@@ -1185,22 +1204,125 @@ export default function Admin({
     }
   };
 
-  const handleAddProdi = () => {
+  const handleAddProdi = async () => {
     const name = newProdiName.trim();
-    if (!name) return;
+    if (!name || prodiSaving) return;
     if (prodiList.some((prodi) => prodi.toLowerCase() === name.toLowerCase())) {
       notify("Program studi tersebut sudah ada.", "error");
       return;
     }
-    onUpdateProdi([...prodiList, name]);
-    setNewProdiName("");
-    notify("Program studi berhasil ditambahkan.");
+
+    setProdiSaving(true);
+    try {
+      const updated = await addProdiItem(name);
+      if (Array.isArray(updated?.data)) {
+        onUpdateProdi?.(updated.data);
+      }
+      setProdiMissingTable(Boolean(updated?.tableMissing));
+      setNewProdiName("");
+      notify("Program studi berhasil disimpan ke Supabase.");
+    } catch (error) {
+      notify(error.message || "Gagal menambah program studi.", "error");
+    } finally {
+      setProdiSaving(false);
+    }
   };
 
-  const handleDeleteProdi = (name) => {
-    if (!window.confirm(`Hapus program studi ${name}?`)) return;
-    onUpdateProdi(prodiList.filter((prodi) => prodi !== name));
-    notify("Program studi berhasil dihapus.");
+  const handleStartEditProdi = (name) => {
+    setEditingProdiName(name);
+    setEditingProdiValue(name);
+  };
+
+  const handleCancelEditProdi = () => {
+    setEditingProdiName(null);
+    setEditingProdiValue("");
+  };
+
+  const handleSaveEditProdi = async (oldName) => {
+    const newName = editingProdiValue.trim();
+    if (!newName || prodiSaving) return;
+    if (newName === oldName) {
+      handleCancelEditProdi();
+      return;
+    }
+
+    setProdiSaving(true);
+    try {
+      const res = await renameProdiItem(oldName, newName);
+      if (res) {
+        if (Array.isArray(res.prodi?.data)) {
+          onUpdateProdi?.(res.prodi.data);
+        }
+        if (Array.isArray(res.anggota)) {
+          onUpdateAnggota?.(res.anggota);
+        }
+        if (Array.isArray(res.jadwal)) {
+          applyJadwalUpdate(res.jadwal);
+        }
+        if (Array.isArray(res.tugas)) {
+          applyTugasUpdate(res.tugas);
+        }
+        setMemberForm((prev) =>
+          prev.prodi?.trim().toLowerCase() === oldName.toLowerCase()
+            ? { ...prev, prodi: newName }
+            : prev,
+        );
+        setTugasForm((prev) =>
+          prev.prodi?.trim().toLowerCase() === oldName.toLowerCase()
+            ? { ...prev, prodi: newName }
+            : prev,
+        );
+        setJadwalForm((prev) =>
+          prev.prodi?.trim().toLowerCase() === oldName.toLowerCase()
+            ? { ...prev, prodi: newName }
+            : prev,
+        );
+
+        const totalSynced =
+          (res.counts?.anggota || 0) +
+          (res.counts?.jadwal || 0) +
+          (res.counts?.tugas || 0);
+        notify(
+          totalSynced > 0
+            ? `Prodi diubah menjadi "${newName}" & ${totalSynced} data terkait ikut tersinkron.`
+            : `Program studi berhasil diubah menjadi "${newName}".`,
+        );
+      }
+      handleCancelEditProdi();
+    } catch (error) {
+      notify(error.message || "Gagal mengubah nama program studi.", "error");
+    } finally {
+      setProdiSaving(false);
+    }
+  };
+
+  const handleDeleteProdi = async (name) => {
+    if (prodiSaving) return;
+    const relatedCount = anggotaList.filter(
+      (member) =>
+        String(member.prodi || "").trim().toLowerCase() === name.toLowerCase(),
+    ).length;
+    const confirmMessage =
+      relatedCount > 0
+        ? `Hapus program studi "${name}"? Masih ada ${relatedCount} anggota terdaftar di prodi ini (disarankan Edit Nama jika hanya ingin mengganti nama).`
+        : `Hapus program studi "${name}"?`;
+    if (!window.confirm(confirmMessage)) return;
+
+    setProdiSaving(true);
+    try {
+      const updated = await deleteProdiItem(name);
+      if (Array.isArray(updated?.data)) {
+        onUpdateProdi?.(updated.data);
+      }
+      if (editingProdiName === name) {
+        handleCancelEditProdi();
+      }
+      notify("Program studi berhasil dihapus dari Supabase.");
+    } catch (error) {
+      notify(error.message || "Gagal menghapus program studi.", "error");
+    } finally {
+      setProdiSaving(false);
+    }
   };
 
   const handleDeleteMenfest = async (id) => {
@@ -2444,14 +2566,15 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
-                      {memberForm.prodi &&
+                      {tugasForm.prodi &&
+                        tugasForm.prodi !== "Semua" &&
                         !prodiList.some(
                           (prodi) =>
                             prodi.toLowerCase() ===
-                            memberForm.prodi.toLowerCase(),
+                            tugasForm.prodi.toLowerCase(),
                         ) && (
-                          <option value={memberForm.prodi}>
-                            {memberForm.prodi}
+                          <option value={tugasForm.prodi}>
+                            {tugasForm.prodi}
                           </option>
                         )}
                       {prodiList.map((prodi) => (
@@ -2657,13 +2780,40 @@ export default function Admin({
           {activeSection === "prodi" && (
             <section className={panelClass}>
               <div className="mb-6">
-                <h2 className="font-black">Program studi</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-black">Program studi</h2>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      prodiMissingTable || prodiMeta?.tableMissing
+                        ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                        : "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                    }`}
+                  >
+                    {prodiMissingTable || prodiMeta?.tableMissing
+                      ? "Butuh Setup SQL"
+                      : "☁️ Cloud Sync Aktif"}
+                  </span>
+                </div>
                 <p
                   className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-400"}`}
                 >
-                  Kelola daftar program studi yang tampil di Class Hub
-                  (tersimpan lokal di browser ini).
+                  Kelola daftar program studi langsung di Supabase. Mengubah nama
+                  prodi otomatis memperbarui data anggota, jadwal, dan tugas
+                  terkait di semua perangkat.
                 </p>
+                {(prodiMissingTable || prodiMeta?.tableMissing) && (
+                  <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
+                    Tabel{" "}
+                    <code className="font-mono-tech font-bold">
+                      program_studi
+                    </code>{" "}
+                    belum ada di Supabase Anda. Jalankan bagian SQL{" "}
+                    <strong>program_studi</strong> dari{" "}
+                    <code className="font-mono-tech">supabase_schema.sql</code>{" "}
+                    di Supabase SQL Editor agar Tambah / Edit / Hapus prodi
+                    tersimpan penuh ke cloud.
+                  </div>
+                )}
               </div>
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <input
@@ -2672,45 +2822,114 @@ export default function Admin({
                   onKeyDown={(event) =>
                     event.key === "Enter" && handleAddProdi()
                   }
+                  disabled={prodiSaving}
                   className={`${inputClass} flex-1`}
                   placeholder="Contoh: Sains Data"
                 />
                 <button
                   type="button"
                   onClick={handleAddProdi}
-                  className="shrink-0 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 transition-colors"
+                  disabled={prodiSaving}
+                  className="shrink-0 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-60 transition-colors"
                 >
-                  ＋ Tambah prodi
+                  {prodiSaving ? "Menyimpan..." : "＋ Tambah prodi"}
                 </button>
               </div>
               <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {prodiList.map((prodi) => (
-                  <div
-                    key={prodi}
-                    className={`flex items-center justify-between rounded-xl border p-3 ${isDark ? "border-white/10 bg-white/[0.03]" : "border-slate-200 bg-slate-50"}`}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold truncate">⌘ {prodi}</p>
-                      <p className="mt-1 text-[11px] text-indigo-400 font-medium">
-                        {
-                          anggotaList.filter(
-                            (member) =>
-                              member.prodi?.toLowerCase() ===
-                              prodi.toLowerCase(),
-                          ).length
-                        }{" "}
-                        anggota
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteProdi(prodi)}
-                      className="shrink-0 ml-2 rounded-lg p-2 text-rose-400 transition hover:bg-rose-500/10 hover:text-rose-300"
+                {prodiList.map((prodi) => {
+                  const isEditingThis = editingProdiName === prodi;
+                  const memberCount = anggotaList.filter(
+                    (member) =>
+                      String(member.prodi || "").trim().toLowerCase() ===
+                      prodi.trim().toLowerCase(),
+                  ).length;
+
+                  return (
+                    <div
+                      key={prodi}
+                      className={`rounded-xl border p-3 ${isDark ? "border-white/10 bg-white/[0.03]" : "border-slate-200 bg-slate-50"}`}
                     >
-                      ×
-                    </button>
-                  </div>
-                ))}
+                      {isEditingThis ? (
+                        <div className="space-y-2">
+                          <input
+                            value={editingProdiValue}
+                            onChange={(event) =>
+                              setEditingProdiValue(event.target.value)
+                            }
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                handleSaveEditProdi(prodi);
+                              } else if (event.key === "Escape") {
+                                handleCancelEditProdi();
+                              }
+                            }}
+                            disabled={prodiSaving}
+                            className={`${inputClass} w-full py-1.5 text-xs`}
+                            autoFocus
+                          />
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={handleCancelEditProdi}
+                              disabled={prodiSaving}
+                              className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                                isDark
+                                  ? "bg-white/10 text-slate-300 hover:bg-white/15"
+                                  : "bg-slate-200 text-slate-700 hover:bg-slate-300"
+                              }`}
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEditProdi(prodi)}
+                              disabled={prodiSaving}
+                              className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-60"
+                            >
+                              {prodiSaving ? "..." : "Simpan"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-bold truncate">
+                              ⌘ {prodi}
+                            </p>
+                            <p className="mt-1 text-[11px] text-indigo-400 font-medium">
+                              {memberCount} anggota
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditProdi(prodi)}
+                              disabled={prodiSaving}
+                              title={`Ubah nama ${prodi}`}
+                              className={`rounded-lg px-2 py-1 text-xs font-semibold transition ${
+                                isDark
+                                  ? "text-indigo-300 hover:bg-indigo-500/15"
+                                  : "text-indigo-600 hover:bg-indigo-50"
+                              }`}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteProdi(prodi)}
+                              disabled={prodiSaving}
+                              title={`Hapus ${prodi}`}
+                              className="rounded-lg p-2 text-rose-400 transition hover:bg-rose-500/10 hover:text-rose-300"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -3118,14 +3337,15 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
-                      {memberForm.prodi &&
+                      {tugasForm.prodi &&
+                        tugasForm.prodi !== "Semua" &&
                         !prodiList.some(
                           (prodi) =>
                             prodi.toLowerCase() ===
-                            memberForm.prodi.toLowerCase(),
+                            tugasForm.prodi.toLowerCase(),
                         ) && (
-                          <option value={memberForm.prodi}>
-                            {memberForm.prodi}
+                          <option value={tugasForm.prodi}>
+                            {tugasForm.prodi}
                           </option>
                         )}
                       {prodiList.map((prodi) => (
@@ -3401,10 +3621,23 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
+                      {jadwalForm.prodi &&
+                        jadwalForm.prodi !== "Semua" &&
+                        !prodiList.some(
+                          (prodi) =>
+                            prodi.toLowerCase() ===
+                            jadwalForm.prodi.toLowerCase(),
+                        ) && (
+                          <option value={jadwalForm.prodi}>
+                            {jadwalForm.prodi}
+                          </option>
+                        )}
                       {prodiList.map((prodi) => (
-                        <option key={prodi}>{prodi}</option>
+                        <option key={prodi} value={prodi}>
+                          {prodi}
+                        </option>
                       ))}
-                      <option>Semua</option>
+                      <option value="Semua">Semua</option>
                     </select>
                   </Field>
                   <Field label="Jam *">

@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import {
+  initialProdi,
   siswa as initialSiswa,
   jadwalPelajaran as dummyJadwal,
   initialTugas as dummyTugas,
@@ -171,6 +172,8 @@ export function saveSupabaseConfig(url, key) {
   supabaseInstance = null;
   visitorChannel = null;
   visitorChannelSubscribed = false;
+  prodiChannel = null;
+  prodiChannelSubscribed = false;
 }
 
 // ==========================================
@@ -1851,4 +1854,460 @@ export async function getWeeklyVisitors() {
     console.warn("Exception getWeeklyVisitors (fallback aman):", err);
     return baseDays;
   }
+}
+
+// ==========================================
+// PROGRAM STUDI API (SINGLE SOURCE OF TRUTH + CASCADE)
+// ==========================================
+const PRODI_TABLE = "program_studi";
+const PRODI_REALTIME_TOPIC = "program-studi-live";
+const PRODI_BROADCAST_EVENT = "prodi-updated";
+const LEGACY_PRODI_KEYS = [
+  "classhub_prodi_list",
+  "classhub_prodi_list_v2",
+  "classhub_prodi_list_v1",
+];
+
+const prodiListeners = new Set();
+let prodiChannel = null;
+let prodiChannelSubscribed = false;
+let pendingProdiBroadcast = null;
+let ephemeralProdiTimer = null;
+
+export function clearLegacyProdiStorage() {
+  LEGACY_PRODI_KEYS.forEach((key) => safeRemove(key));
+}
+
+function isMissingTableError(error, tableName) {
+  if (!error) return false;
+  const code = String(error.code || "").toUpperCase();
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    msg.includes("schema cache") ||
+    (msg.includes("relation") && msg.includes("does not exist")) ||
+    (tableName && msg.includes(tableName.toLowerCase()) && msg.includes("not found"))
+  );
+}
+
+function normalizeProdiNames(list) {
+  const seen = new Set();
+  const result = [];
+  (Array.isArray(list) ? list : []).forEach((item) => {
+    const raw = typeof item === "string" ? item : item?.name;
+    const clean = asTrimmedString(raw);
+    if (!clean || clean.toLowerCase() === "semua") return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(clean);
+  });
+  return result;
+}
+
+function notifyProdiListeners(payload = {}) {
+  prodiListeners.forEach((cb) => {
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("Prodi listener callback error:", err);
+    }
+  });
+}
+
+function sendProdiBroadcastPayload(channel, payload) {
+  if (!channel) return;
+  channel
+    .send({
+      type: "broadcast",
+      event: PRODI_BROADCAST_EVENT,
+      payload: payload || { updatedAt: Date.now() },
+    })
+    .catch((err) => {
+      console.warn("Gagal broadcast prodi update:", err);
+    });
+}
+
+function ensureProdiRealtimeChannel() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  if (ephemeralProdiTimer) {
+    clearTimeout(ephemeralProdiTimer);
+    ephemeralProdiTimer = null;
+  }
+
+  if (!prodiChannel) {
+    prodiChannelSubscribed = false;
+    prodiChannel = client
+      .channel(PRODI_REALTIME_TOPIC)
+      .on("broadcast", { event: PRODI_BROADCAST_EVENT }, (msg) => {
+        notifyProdiListeners(msg?.payload || { cascade: true });
+      })
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: PRODI_TABLE,
+        },
+        () => {
+          notifyProdiListeners({ cascade: true });
+        },
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          prodiChannelSubscribed = true;
+          if (pendingProdiBroadcast !== null) {
+            const payloadToSend = pendingProdiBroadcast;
+            pendingProdiBroadcast = null;
+            sendProdiBroadcastPayload(prodiChannel, payloadToSend);
+          }
+        } else if (
+          status === "CLOSED" ||
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT"
+        ) {
+          prodiChannelSubscribed = false;
+        }
+      });
+  }
+
+  return prodiChannel;
+}
+
+export function subscribeProdiUpdates(listener) {
+  if (typeof listener !== "function") return () => {};
+  prodiListeners.add(listener);
+  ensureProdiRealtimeChannel();
+
+  return () => {
+    prodiListeners.delete(listener);
+    if (prodiListeners.size === 0 && prodiChannel) {
+      const client = getSupabaseClient();
+      const ch = prodiChannel;
+      prodiChannel = null;
+      prodiChannelSubscribed = false;
+      if (client && ch) {
+        client.removeChannel(ch);
+      }
+    }
+  };
+}
+
+export function broadcastProdiUpdate(payload = { cascade: false }) {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  const eventPayload = { ...payload, updatedAt: Date.now() };
+
+  if (prodiChannel && prodiChannelSubscribed) {
+    sendProdiBroadcastPayload(prodiChannel, eventPayload);
+    return;
+  }
+
+  pendingProdiBroadcast = eventPayload;
+  ensureProdiRealtimeChannel();
+
+  if (prodiListeners.size === 0) {
+    ephemeralProdiTimer = setTimeout(() => {
+      ephemeralProdiTimer = null;
+      if (prodiListeners.size === 0 && prodiChannel) {
+        const ch = prodiChannel;
+        prodiChannel = null;
+        prodiChannelSubscribed = false;
+        client.removeChannel(ch);
+      }
+    }, 5000);
+  }
+}
+
+async function deriveProdiFromSupabaseFallback(client) {
+  try {
+    const { data, error } = await client.from("anggota").select("prodi");
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const fromAnggota = normalizeProdiNames(data.map((r) => r?.prodi));
+      const merged = normalizeProdiNames([
+        ...fromAnggota,
+        "Ilmu Komputer",
+        "Aktuaria",
+      ]);
+      if (merged.length > 0) return merged;
+    }
+  } catch (err) {
+    console.warn("Fallback prodi dari anggota gagal:", err);
+  }
+  return initialProdi;
+}
+
+export async function getProdiList() {
+  clearLegacyProdiStorage();
+  const client = getSupabaseClient();
+  if (!client) {
+    return { data: initialProdi, items: [], isSupabase: false, tableMissing: false };
+  }
+
+  try {
+    const { data, error } = await client
+      .from(PRODI_TABLE)
+      .select("id, name, sort_order")
+      .order("sort_order", { ascending: true })
+      .order("id", { ascending: true });
+
+    if (!error && Array.isArray(data)) {
+      const names = normalizeProdiNames(data.map((row) => row?.name));
+      return {
+        data: names,
+        items: data,
+        isSupabase: true,
+        tableMissing: false,
+      };
+    }
+
+    if (isMissingTableError(error, PRODI_TABLE)) {
+      const derived = await deriveProdiFromSupabaseFallback(client);
+      return {
+        data: derived,
+        items: [],
+        isSupabase: false,
+        tableMissing: true,
+      };
+    }
+
+    console.warn("Supabase fetch program_studi error:", error?.message);
+  } catch (err) {
+    console.warn("Supabase fetch program_studi exception:", err);
+  }
+
+  const derived = await deriveProdiFromSupabaseFallback(client);
+  return {
+    data: derived,
+    items: [],
+    isSupabase: false,
+    tableMissing: false,
+  };
+}
+
+async function requireAuthenticatedAdminClient() {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error("Supabase belum dikonfigurasi.");
+  }
+  const { data: sessionData } = await client.auth.getSession();
+  if (!sessionData?.session) {
+    throw new Error("Sesi admin belum aktif di Supabase. Silakan login ulang.");
+  }
+  return client;
+}
+
+export async function addProdiItem(name) {
+  const cleanName = asTrimmedString(name);
+  if (!cleanName) {
+    throw new Error("Nama program studi wajib diisi.");
+  }
+  if (cleanName.toLowerCase() === "semua") {
+    throw new Error('"Semua" adalah kata kunci filter dan tidak dapat dijadikan nama prodi.');
+  }
+
+  const client = await requireAuthenticatedAdminClient();
+
+  const { data: existingRows, error: fetchError } = await client
+    .from(PRODI_TABLE)
+    .select("id, name, sort_order")
+    .order("sort_order", { ascending: true });
+
+  if (fetchError) {
+    if (isMissingTableError(fetchError, PRODI_TABLE)) {
+      throw new Error(
+        'Tabel "program_studi" belum ada di Supabase. Jalankan query SQL terbaru di Supabase SQL Editor.',
+      );
+    }
+    throw new Error(fetchError.message || "Gagal memeriksa daftar prodi.");
+  }
+
+  const rows = Array.isArray(existingRows) ? existingRows : [];
+  if (rows.some((row) => asTrimmedString(row.name).toLowerCase() === cleanName.toLowerCase())) {
+    throw new Error("Program studi tersebut sudah ada.");
+  }
+
+  const maxOrder = rows.reduce((max, row) => Math.max(max, Number(row.sort_order) || 0), 0);
+  const { error: insertError } = await client
+    .from(PRODI_TABLE)
+    .insert([{ name: cleanName, sort_order: maxOrder + 1 }]);
+
+  if (insertError) {
+    throw new Error(insertError.message || "Gagal menambah program studi ke Supabase.");
+  }
+
+  const updated = await getProdiList();
+  broadcastProdiUpdate({ action: "add", name: cleanName, cascade: false });
+  emitWindowEvent("classhub:prodi-updated");
+  return updated;
+}
+
+async function cascadeRenameProdiInTable(client, tableName, oldName, newName) {
+  const { data: rows, error: selectError } = await client
+    .from(tableName)
+    .select("id, prodi");
+
+  if (selectError || !Array.isArray(rows)) {
+    throw new Error(
+      `Gagal membaca tabel ${tableName} untuk sinkronisasi cascade: ${selectError?.message || "Unknown error"}`,
+    );
+  }
+
+  const targetLower = oldName.toLowerCase();
+  const matchingIds = rows
+    .filter((row) => asTrimmedString(row?.prodi).toLowerCase() === targetLower)
+    .map((row) => row.id)
+    .filter((id) => id !== undefined && id !== null);
+
+  if (matchingIds.length === 0) return 0;
+
+  const { error: updateError } = await client
+    .from(tableName)
+    .update({ prodi: newName })
+    .in("id", matchingIds);
+
+  if (updateError) {
+    throw new Error(
+      `Gagal memperbarui prodi pada tabel ${tableName}: ${updateError.message}`,
+    );
+  }
+
+  return matchingIds.length;
+}
+
+export async function renameProdiItem(oldName, newName) {
+  const cleanOld = asTrimmedString(oldName);
+  const cleanNew = asTrimmedString(newName);
+
+  if (!cleanOld || !cleanNew) {
+    throw new Error("Nama program studi lama dan baru wajib diisi.");
+  }
+  if (cleanNew.toLowerCase() === "semua") {
+    throw new Error('"Semua" adalah kata kunci filter dan tidak dapat dijadikan nama prodi.');
+  }
+  if (cleanOld === cleanNew) {
+    return null;
+  }
+
+  const client = await requireAuthenticatedAdminClient();
+
+  const { data: existingRows, error: fetchError } = await client
+    .from(PRODI_TABLE)
+    .select("id, name");
+
+  if (fetchError) {
+    if (isMissingTableError(fetchError, PRODI_TABLE)) {
+      throw new Error(
+        'Tabel "program_studi" belum ada di Supabase. Jalankan query SQL terbaru di Supabase SQL Editor.',
+      );
+    }
+    throw new Error(fetchError.message || "Gagal memuat data program studi.");
+  }
+
+  const rows = Array.isArray(existingRows) ? existingRows : [];
+  const targetRow = rows.find(
+    (row) => asTrimmedString(row.name).toLowerCase() === cleanOld.toLowerCase(),
+  );
+  if (!targetRow) {
+    throw new Error(`Program studi "${cleanOld}" tidak ditemukan di database.`);
+  }
+
+  const duplicateRow = rows.find(
+    (row) =>
+      row.id !== targetRow.id &&
+      asTrimmedString(row.name).toLowerCase() === cleanNew.toLowerCase(),
+  );
+  if (duplicateRow) {
+    throw new Error(`Program studi "${cleanNew}" sudah terdaftar.`);
+  }
+
+  const { error: updateProdiError } = await client
+    .from(PRODI_TABLE)
+    .update({ name: cleanNew })
+    .eq("id", targetRow.id);
+
+  if (updateProdiError) {
+    throw new Error(updateProdiError.message || "Gagal mengubah nama program studi.");
+  }
+
+  // Cascade update pada seluruh tabel terkait di Supabase
+  const [anggotaUpdated, jadwalUpdated, tugasUpdated] = await Promise.all([
+    cascadeRenameProdiInTable(client, "anggota", cleanOld, cleanNew),
+    cascadeRenameProdiInTable(client, "jadwal", cleanOld, cleanNew),
+    cascadeRenameProdiInTable(client, "tugas", cleanOld, cleanNew),
+  ]);
+
+  const [prodiRes, anggotaRes, jadwalRes, tugasRes] = await Promise.all([
+    getProdiList(),
+    getAnggotaList(),
+    getJadwalList(),
+    getTugasList(),
+  ]);
+
+  broadcastProdiUpdate({
+    action: "rename",
+    oldName: cleanOld,
+    newName: cleanNew,
+    cascade: true,
+  });
+  emitWindowEvent("classhub:prodi-updated");
+
+  return {
+    prodi: prodiRes,
+    anggota: anggotaRes?.data || [],
+    jadwal: jadwalRes?.data || [],
+    tugas: tugasRes?.data || [],
+    counts: {
+      anggota: anggotaUpdated,
+      jadwal: jadwalUpdated,
+      tugas: tugasUpdated,
+    },
+  };
+}
+
+export async function deleteProdiItem(name) {
+  const cleanName = asTrimmedString(name);
+  if (!cleanName) {
+    throw new Error("Nama program studi tidak valid.");
+  }
+
+  const client = await requireAuthenticatedAdminClient();
+
+  const { data: existingRows, error: fetchError } = await client
+    .from(PRODI_TABLE)
+    .select("id, name");
+
+  if (fetchError) {
+    if (isMissingTableError(fetchError, PRODI_TABLE)) {
+      throw new Error(
+        'Tabel "program_studi" belum ada di Supabase. Jalankan query SQL terbaru di Supabase SQL Editor.',
+      );
+    }
+    throw new Error(fetchError.message || "Gagal memeriksa program studi.");
+  }
+
+  const targetRow = (Array.isArray(existingRows) ? existingRows : []).find(
+    (row) => asTrimmedString(row.name).toLowerCase() === cleanName.toLowerCase(),
+  );
+  if (!targetRow) {
+    throw new Error(`Program studi "${cleanName}" tidak ditemukan di database.`);
+  }
+
+  const { error: deleteError } = await client
+    .from(PRODI_TABLE)
+    .delete()
+    .eq("id", targetRow.id);
+
+  if (deleteError) {
+    throw new Error(deleteError.message || "Gagal menghapus program studi dari Supabase.");
+  }
+
+  const updated = await getProdiList();
+  broadcastProdiUpdate({ action: "delete", name: cleanName, cascade: false });
+  emitWindowEvent("classhub:prodi-updated");
+  return updated;
 }

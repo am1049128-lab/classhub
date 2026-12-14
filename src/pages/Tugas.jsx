@@ -45,10 +45,20 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
     fetchTugas();
   }, [fetchTugas]);
 
+  const activeFilterProdi =
+    filterProdi === 'Semua' ||
+    prodiList.some(p => String(p).trim().toLowerCase() === filterProdi.trim().toLowerCase())
+      ? filterProdi
+      : 'Semua';
+
   const filteredTugas = tugasList.filter(t => {
     const effectiveStatus = getEffectiveTugasStatus(t);
     const matchStatus = filterStatus === 'Semua' || effectiveStatus === filterStatus;
-    const matchProdi = filterProdi === 'Semua' || t.prodi === filterProdi || t.prodi === 'Semua';
+    const itemProdi = String(t.prodi || '').trim().toLowerCase();
+    const matchProdi =
+      activeFilterProdi === 'Semua' ||
+      itemProdi === activeFilterProdi.trim().toLowerCase() ||
+      itemProdi === 'semua';
     return matchStatus && matchProdi;
   });
 
@@ -144,7 +154,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
           <div className="flex w-full items-center gap-2 text-xs sm:w-auto">
             <span className="font-mono-tech shrink-0 text-[11px] font-semibold text-[var(--muted)]">Filter Prodi:</span>
             <select
-              value={filterProdi}
+              value={activeFilterProdi}
               onChange={e => setFilterProdi(e.target.value)}
               className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] outline-none transition-colors focus:border-[var(--muted)] sm:w-auto"
             >

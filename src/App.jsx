@@ -37,15 +37,18 @@ import { ToastProvider, useToast } from "./context/ToastContext";
 import { initialProdi, classInfo as defaultClassInfo } from "./data/dummy";
 import {
   broadcastVisitorUpdate,
+  clearLegacyProdiStorage,
   getAdminSession,
   getAnggotaList,
   getMenfestList,
+  getProdiList,
   getTugasList,
   getJadwalList,
   getTotalVisitors,
   onAuthStateChange,
   recordDailyVisit,
   signOutAdmin,
+  subscribeProdiUpdates,
 } from "./lib/supabase";
 
 function AppContent() {
@@ -102,26 +105,21 @@ function AppContent() {
     toast.info("Berhasil keluar", "Sesi administrator telah diakhiri.");
   };
 
-  const [prodiList, setProdiList] = useState(() => {
-    const saved = safeGet(
-      "classhub_prodi_list",
-      safeGet("classhub_prodi_list_v2", safeGet("classhub_prodi_list_v1")),
-    );
-    if (Array.isArray(saved))
-      return saved.map((p) =>
-        p === "Teknik Informatika" ? "Ilmu Komputer" : p,
-      );
-    return initialProdi;
+  const [prodiList, setProdiList] = useState(initialProdi);
+  const [prodiMeta, setProdiMeta] = useState({
+    isSupabase: false,
+    tableMissing: false,
   });
 
   const [classInfo, setClassInfo] = useState(() => {
     const saved = safeGet("classhub_class_info_v1");
     return saved && typeof saved === "object" ? saved : defaultClassInfo;
   });
-  const handleUpdateProdi = (newProdiList) => {
-    setProdiList(newProdiList);
-    safeSet("classhub_prodi_list", newProdiList);
-  };
+  const handleUpdateProdi = useCallback((newProdiList) => {
+    if (Array.isArray(newProdiList)) {
+      setProdiList(newProdiList);
+    }
+  }, []);
 
   const handleUpdateClassInfo = (newInfo) => {
     setClassInfo(newInfo);
@@ -156,6 +154,7 @@ function AppContent() {
   // Instant eager parallel data hydration on mount - no refresh needed
   useEffect(() => {
     let isMounted = true;
+    clearLegacyProdiStorage();
 
     async function hydrateAllData() {
       try {
@@ -164,11 +163,12 @@ function AppContent() {
           getMenfestList(),
           getTugasList(),
           getJadwalList(),
+          getProdiList(),
         ]);
 
         if (!isMounted) return;
 
-        const [angRes, menRes, tugasRes, jadwalRes] = results;
+        const [angRes, menRes, tugasRes, jadwalRes, prodiRes] = results;
 
         if (angRes.status === "fulfilled") {
           setAnggotaList(angRes.value?.data || []);
@@ -182,6 +182,15 @@ function AppContent() {
         if (jadwalRes.status === "fulfilled") {
           setJadwalList(jadwalRes.value?.data || []);
         }
+        if (prodiRes.status === "fulfilled" && prodiRes.value) {
+          if (Array.isArray(prodiRes.value.data)) {
+            setProdiList(prodiRes.value.data);
+          }
+          setProdiMeta({
+            isSupabase: Boolean(prodiRes.value.isSupabase),
+            tableMissing: Boolean(prodiRes.value.tableMissing),
+          });
+        }
       } catch (e) {
         console.warn("Data hydration exception:", e);
       } finally {
@@ -193,6 +202,80 @@ function AppContent() {
 
     return () => {
       isMounted = false;
+    };
+  }, []);
+
+  // Sinkronisasi daftar Program Studi (+ tabel terkait saat rename/cascade) lintas perangkat
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncProdiFromCloud = async (payload = {}) => {
+      try {
+        const res = await getProdiList();
+        if (!isMounted || !res) return;
+
+        if (Array.isArray(res.data)) {
+          setProdiList(res.data);
+          setSelectedProdi((prev) => {
+            if (!prev || prev === "Semua") return prev;
+            if (
+              payload?.oldName &&
+              payload?.newName &&
+              prev.toLowerCase() === String(payload.oldName).trim().toLowerCase()
+            ) {
+              return String(payload.newName).trim();
+            }
+            const exists = res.data.some(
+              (p) => p.toLowerCase() === prev.toLowerCase(),
+            );
+            return exists ? prev : "Semua";
+          });
+        }
+
+        setProdiMeta({
+          isSupabase: Boolean(res.isSupabase),
+          tableMissing: Boolean(res.tableMissing),
+        });
+
+        if (payload?.cascade) {
+          const [angRes, tugasRes, jadwalRes] = await Promise.allSettled([
+            getAnggotaList(),
+            getTugasList(),
+            getJadwalList(),
+          ]);
+          if (!isMounted) return;
+          if (angRes.status === "fulfilled") setAnggotaList(angRes.value?.data || []);
+          if (tugasRes.status === "fulfilled") setTugasList(tugasRes.value?.data || []);
+          if (jadwalRes.status === "fulfilled") setJadwalList(jadwalRes.value?.data || []);
+        }
+      } catch (err) {
+        console.warn("Gagal sinkronisasi prodi lintas perangkat:", err);
+      }
+    };
+
+    const unsubscribeRealtime = subscribeProdiUpdates((payload) => {
+      syncProdiFromCloud(payload);
+    });
+
+    const handleLocalEvent = () => syncProdiFromCloud({ cascade: false });
+    const handleResumeSync = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        syncProdiFromCloud({ cascade: true });
+      }
+    };
+
+    window.addEventListener("classhub:prodi-updated", handleLocalEvent);
+    document.addEventListener("visibilitychange", handleResumeSync);
+    window.addEventListener("focus", handleResumeSync);
+    window.addEventListener("online", handleResumeSync);
+
+    return () => {
+      isMounted = false;
+      unsubscribeRealtime();
+      window.removeEventListener("classhub:prodi-updated", handleLocalEvent);
+      document.removeEventListener("visibilitychange", handleResumeSync);
+      window.removeEventListener("focus", handleResumeSync);
+      window.removeEventListener("online", handleResumeSync);
     };
   }, []);
 
@@ -262,6 +345,7 @@ function AppContent() {
         anggotaList={anggotaList}
         onUpdateAnggota={handleUpdateAnggota}
         prodiList={prodiList}
+        prodiMeta={prodiMeta}
         onUpdateProdi={handleUpdateProdi}
         menfestList={menfestList}
         onUpdateMenfest={handleUpdateMenfest}

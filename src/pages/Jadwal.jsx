@@ -100,8 +100,14 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
     fetchJadwal();
   }, [fetchJadwal]);
 
+  const activeFilterProdi =
+    filterProdi === 'Semua' ||
+    prodiList.some(p => String(p).trim().toLowerCase() === filterProdi.trim().toLowerCase())
+      ? filterProdi
+      : 'Semua';
+
   const listJadwal = jadwalFlat
-    .filter(item => item.hari === activeHari && matchesJadwalProdi(item.prodi, filterProdi))
+    .filter(item => item.hari === activeHari && matchesJadwalProdi(item.prodi, activeFilterProdi))
     .sort((a, b) => {
       const aStart = parseJamRange(a.jam)?.start ?? Number.POSITIVE_INFINITY;
       const bStart = parseJamRange(b.jam)?.start ?? Number.POSITIVE_INFINITY;
@@ -169,7 +175,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
           <div className="flex w-full items-center gap-2 text-xs lg:w-auto">
             <span className="font-mono-tech shrink-0 text-[11px] font-semibold text-[var(--muted)]">Filter Prodi:</span>
             <select
-              value={filterProdi}
+              value={activeFilterProdi}
               onChange={e => setFilterProdi(e.target.value)}
               className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] outline-none transition-colors focus:border-[var(--muted)] lg:w-auto"
             >

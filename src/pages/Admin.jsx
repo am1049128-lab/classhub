@@ -2694,7 +2694,7 @@ export default function Admin({
                         className={`border-b text-[10px] uppercase tracking-wider ${isDark ? "border-white/10 text-slate-500" : "border-slate-200 text-slate-400"}`}
                       >
                         <th
-                          className={`sticky left-0 z-20 px-3 py-3 backdrop-blur border-r ${isDark ? "bg-zinc-900/95 border-white/10" : "bg-white/95 border-slate-200"}`}
+                          className={`sticky left-0 z-20 w-[165px] min-w-[165px] max-w-[165px] sm:w-[200px] sm:min-w-[200px] sm:max-w-[200px] md:w-auto md:min-w-0 md:max-w-none px-3 py-3 backdrop-blur border-r shadow-[4px_0_12px_-4px_rgba(0,0,0,0.4)] ${isDark ? "bg-zinc-900/95 border-white/10" : "bg-white/95 border-slate-200"}`}
                         >
                           Profil
                         </th>
@@ -2713,9 +2713,9 @@ export default function Admin({
                           className={`border-b last:border-0 ${isDark ? "border-white/5 hover:bg-white/[0.03]" : "border-slate-100 hover:bg-slate-50"}`}
                         >
                           <td
-                            className={`sticky left-0 z-10 px-3 py-3 border-r ${isDark ? "bg-zinc-900 border-white/10" : "bg-white border-slate-200"}`}
+                            className={`sticky left-0 z-10 w-[165px] min-w-[165px] max-w-[165px] sm:w-[200px] sm:min-w-[200px] sm:max-w-[200px] md:w-auto md:min-w-0 md:max-w-none px-3 py-3 border-r shadow-[4px_0_12px_-4px_rgba(0,0,0,0.4)] ${isDark ? "bg-zinc-900 border-white/10" : "bg-white border-slate-200"}`}
                           >
-                            <div className="flex items-center gap-3">
+                            <div className="flex w-full max-w-[141px] sm:max-w-[176px] md:max-w-none items-center gap-2.5 sm:gap-3">
                               <img
                                 src={member.photo}
                                 alt={member.name}
@@ -2725,11 +2725,14 @@ export default function Admin({
                                   event.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(member.name || "user")}`;
                                 }}
                               />
-                              <div className="min-w-0">
-                                <p className="whitespace-nowrap font-bold">
+                              <div className="min-w-0 flex-1">
+                                <p className="block truncate font-bold" title={member.name}>
                                   {member.name}
                                 </p>
-                                <p className="whitespace-nowrap text-[10px] text-slate-500">
+                                <p
+                                  className="block truncate text-[10px] text-slate-500"
+                                  title={member.instagram || "Tanpa Instagram"}
+                                >
                                   {member.instagram || "Tanpa Instagram"}
                                 </p>
                               </div>

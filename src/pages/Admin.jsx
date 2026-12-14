@@ -19,6 +19,10 @@ import {
 } from "../utils/csv";
 import { useTheme } from "../context/ThemeContext";
 import {
+  filterAndSortActiveMenfest,
+  formatMenfestDateTime,
+} from "../utils/menfestDate";
+import {
   getSupabaseConfig,
   signInAdmin,
   saveAnggota,
@@ -949,7 +953,9 @@ export default function Admin({
         const result = await getMenfestList();
         if (isMounted)
           onUpdateMenfestRef.current?.(
-            Array.isArray(result?.data) ? result.data : [],
+            filterAndSortActiveMenfest(
+              Array.isArray(result?.data) ? result.data : [],
+            ),
           );
       } catch (error) {
         console.warn("Menfest gagal dimuat di Admin:", error);
@@ -3210,15 +3216,10 @@ export default function Admin({
                         </button>
                       </div>
                       <p className="text-[11px] text-slate-400 mb-2">
-                        {item.created_at
-                          ? new Date(item.created_at).toLocaleString("id-ID", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
-                          : "Waktu tidak tersedia"}
+                        {formatMenfestDateTime(
+                          item.created_at,
+                          "Waktu tidak tersedia",
+                        )}
                       </p>
                       <p className="mt-2 break-words rounded-xl border border-[var(--border)] bg-[var(--card)] p-3 text-sm leading-relaxed text-[var(--text)]">
                         {item.message}

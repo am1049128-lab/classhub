@@ -14,6 +14,11 @@ import AnimatedCounter from '../components/AnimatedCounter';
 import ResponsiveModal from '../components/ResponsiveModal';
 import { getPengumumanList, getGaleriList, getStrukturList, getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
 import { isTugasAktif } from '../utils/tugasStatus';
+import {
+  SEVEN_DAYS_MS,
+  formatMenfestDateOnly,
+  parseMenfestTimestamp,
+} from '../utils/menfestDate';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 const TentangPengembang = lazy(() => import('../components/TentangPengembang'));
@@ -21,10 +26,12 @@ const TentangPengembang = lazy(() => import('../components/TentangPengembang'));
 const ANNOUNCEMENT_PAGE_SIZE = 3;
 
 function getActivityTimestamp(item, activityType) {
-  const candidates =
-    activityType === 'menfest'
-      ? [item.created_at]
-      : [item.created_at, item.createdAt, item.updated_at];
+  if (activityType === 'menfest') {
+    const parsed = parseMenfestTimestamp(item?.created_at);
+    return parsed ?? Number.NaN;
+  }
+
+  const candidates = [item.created_at, item.createdAt, item.updated_at];
 
   for (const candidate of candidates) {
     if (!candidate) continue;
@@ -212,7 +219,7 @@ function MenfestOfTheWeekCard({ menfest, onOpen }) {
             👑 Menfest of the Week
           </span>
           <span className="font-mono-tech text-[10px] text-[var(--muted)]">
-            {new Date(menfest.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}
+            {formatMenfestDateOnly(menfest.created_at)}
           </span>
         </div>
 
@@ -522,9 +529,7 @@ export default function Beranda({
   const [selectedPhoto, setSelectedPhoto] = useState(null);
   const [pengumumanList, setPengumumanList] = useState([]);
 
-  const sevenDaysAgo = new Date();
-  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  const sevenDaysAgoTime = sevenDaysAgo.getTime();
+  const sevenDaysAgoTime = Date.now() - SEVEN_DAYS_MS;
   const sourceTugas = Array.isArray(tugasList) ? tugasList : [];
 
   useEffect(() => {

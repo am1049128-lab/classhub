@@ -7,6 +7,11 @@ import {
   initialTugas as dummyTugas,
 } from "../data/dummy";
 import { safeGet, safeSet, safeRemove } from "../utils/storage";
+import {
+  SEVEN_DAYS_MS,
+  filterAndSortActiveMenfest,
+  isMenfestActive,
+} from "../utils/menfestDate";
 
 const asTrimmedString = (value) =>
   typeof value === "string" ? value.trim() : "";
@@ -187,21 +192,19 @@ export function saveSupabaseConfig(url, key) {
 const MENFEST_STORAGE_KEY = "classhub_menfest_live_v2";
 
 export async function getMenfestList() {
-  const sevenDaysAgo = new Date(
-    Date.now() - 7 * 24 * 60 * 60 * 1000,
-  ).toISOString();
-  const isFresh = (item) => item?.created_at && item.created_at >= sevenDaysAgo;
+  const nowMs = Date.now();
+  const sevenDaysAgoISOString = new Date(nowMs - SEVEN_DAYS_MS).toISOString();
   const client = getSupabaseClient();
   if (client) {
     try {
       const { data, error } = await client
         .from("menfest")
         .select("*")
-        .gte("created_at", sevenDaysAgo)
+        .gte("created_at", sevenDaysAgoISOString)
         .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        const freshItems = data.filter(isFresh);
+        const freshItems = filterAndSortActiveMenfest(data, nowMs);
         const freshIds = freshItems
           .map((item) => Number(item.id))
           .filter((num) => Number.isInteger(num) && num > 0);
@@ -270,7 +273,7 @@ export async function getMenfestList() {
           const { error: cleanupError } = await client
             .from("menfest")
             .delete()
-            .lt("created_at", sevenDaysAgo);
+            .lt("created_at", sevenDaysAgoISOString);
           if (cleanupError)
             console.warn("Menfest cleanup dilewati:", cleanupError.message);
         } catch (cleanupException) {
@@ -291,7 +294,10 @@ export async function getMenfestList() {
   }
 
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
-  const fresh = Array.isArray(saved) ? saved.filter(isFresh) : [];
+  const fresh = filterAndSortActiveMenfest(
+    Array.isArray(saved) ? saved.filter((item) => isMenfestActive(item, nowMs)) : [],
+    nowMs,
+  );
   safeSet(MENFEST_STORAGE_KEY, fresh);
   return { data: fresh, isSupabase: false };
 }

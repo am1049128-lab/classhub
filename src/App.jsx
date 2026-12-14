@@ -35,6 +35,7 @@ function PageFallback() {
 import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider, useToast } from "./context/ToastContext";
 import { initialProdi, classInfo as defaultClassInfo } from "./data/dummy";
+import { filterAndSortActiveMenfest } from "./utils/menfestDate";
 import {
   broadcastVisitorUpdate,
   clearLegacyClassInfoStorage,
@@ -141,7 +142,7 @@ function AppContent() {
   });
   const [menfestList, setMenfestList] = useState(() => {
     const saved = safeGet("classhub_menfest_live_v2", []);
-    return Array.isArray(saved) ? saved : [];
+    return filterAndSortActiveMenfest(saved);
   });
   const [tugasList, setTugasList] = useState(() => {
     const saved = safeGet(
@@ -183,7 +184,7 @@ function AppContent() {
           setAnggotaList(angRes.value?.data || []);
         }
         if (menRes.status === "fulfilled") {
-          setMenfestList(menRes.value?.data || []);
+          setMenfestList(filterAndSortActiveMenfest(menRes.value?.data || []));
         }
         if (tugasRes.status === "fulfilled") {
           setTugasList(tugasRes.value?.data || []);
@@ -421,7 +422,7 @@ function AppContent() {
   }, []);
 
   const handleUpdateMenfest = useCallback((list) => {
-    setMenfestList(list);
+    setMenfestList(filterAndSortActiveMenfest(list));
   }, []);
 
   const pages = {

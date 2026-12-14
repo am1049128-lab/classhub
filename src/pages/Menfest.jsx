@@ -1,6 +1,10 @@
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "../context/ToastContext";
 import {
+  filterAndSortActiveMenfest,
+  formatMenfestDateTime,
+} from "../utils/menfestDate";
+import {
   getMenfestList,
   addMenfest,
   addMenfestReply,
@@ -212,7 +216,7 @@ export default function Menfest({ onMenfestChange }) {
     }
   };
 
-  const filtered = menfestList.filter(
+  const filtered = filterAndSortActiveMenfest(menfestList).filter(
     (item) =>
       item.message?.toLowerCase().includes(search.toLowerCase()) ||
       item.to_who?.toLowerCase().includes(search.toLowerCase()) ||
@@ -253,7 +257,10 @@ export default function Menfest({ onMenfestChange }) {
           <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--text)]">
             <span className="shrink-0 text-base">⏳</span>
             <p className="font-medium text-[var(--muted)]">
-              Feed Menfest otomatis di-reset setiap <strong className="text-[var(--text)]">7 hari</strong> agar selalu segar & relevan bagi civitas akademika FTIA.
+              Setiap pesan Menfest aktif selama{" "}
+              <strong className="text-[var(--text)]">7 hari</strong> sejak
+              dikirim agar feed selalu segar &amp; relevan bagi civitas
+              akademika FTIA.
             </p>
           </div>
         </div>
@@ -456,13 +463,14 @@ export default function Menfest({ onMenfestChange }) {
                           Dari: {item.sender}
                         </span>
                       </div>
-                      <time className="font-mono-tech shrink-0 text-[11px] font-medium text-[var(--muted)]">
-                        {item.created_at
-                          ? new Date(item.created_at).toLocaleString("id-ID", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })
-                          : "Baru saja"}
+                      <time
+                        dateTime={item.created_at || undefined}
+                        className="font-mono-tech shrink-0 text-[11px] font-medium text-[var(--muted)]"
+                      >
+                        {formatMenfestDateTime(
+                          item.created_at,
+                          "Waktu tidak tersedia",
+                        )}
                       </time>
                     </div>
 
@@ -493,10 +501,14 @@ export default function Menfest({ onMenfestChange }) {
                                 <span className="truncate text-xs font-bold text-[var(--text)]">
                                   {reply.sender || "Anonim 🎭"}
                                 </span>
-                                <time className="font-mono-tech shrink-0 text-[10px] text-[var(--muted)]">
-                                  {reply.created_at
-                                    ? new Date(reply.created_at).toLocaleDateString("id-ID")
-                                    : "Baru"}
+                                <time
+                                  dateTime={reply.created_at || undefined}
+                                  className="font-mono-tech shrink-0 text-[10px] text-[var(--muted)]"
+                                >
+                                  {formatMenfestDateTime(
+                                    reply.created_at,
+                                    "Waktu tidak tersedia",
+                                  )}
                                 </time>
                               </div>
                               <p className="mt-1 break-words text-xs leading-relaxed text-[var(--text)]">

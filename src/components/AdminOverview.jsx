@@ -31,6 +31,36 @@ function getWibTodayMeta() {
   };
 }
 
+function parseDateOnlyMs(value) {
+  if (!value) return null;
+  const str = String(value).trim().slice(0, 10);
+  const parts = str.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+  return Date.UTC(parts[0], parts[1] - 1, parts[2]);
+}
+
+function buildSmoothPath(points) {
+  if (!points || points.length === 0) return '';
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  let d = `M ${points[0].x} ${points[0].y}`;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const p0 = points[i];
+    const p1 = points[i + 1];
+    const cx = (p0.x + p1.x) / 2;
+    d += ` C ${cx} ${p0.y}, ${cx} ${p1.y}, ${p1.x} ${p1.y}`;
+  }
+  return d;
+}
+
+const PRODI_GAUGE_PALETTE = [
+  { color: '#38BDF8', dot: 'bg-sky-400' },
+  { color: '#F97316', dot: 'bg-orange-500' },
+  { color: '#10B981', dot: 'bg-emerald-500' },
+  { color: '#A855F7', dot: 'bg-purple-500' },
+  { color: '#EC4899', dot: 'bg-pink-500' },
+  { color: '#EAB308', dot: 'bg-yellow-500' },
+];
+
 function SemiCircularProdiGauge({ breakdown = [], total }) {
   const safeTotal = Math.max(1, total);
   const radius = 82;

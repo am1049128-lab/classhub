@@ -1,4 +1,5 @@
 import {
+  Component,
   useState,
   useEffect,
   useCallback,
@@ -31,6 +32,63 @@ function PageFallback() {
       </div>
     </div>
   );
+}
+
+class PageErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: "" };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || "Terjadi kesalahan saat memuat halaman.",
+    };
+  }
+
+  componentDidCatch(error) {
+    console.error("PageErrorBoundary:", error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[60vh] flex items-center justify-center px-4 py-12">
+          <div className="editorial-card max-w-md w-full p-6 text-center space-y-4">
+            <h2 className="text-lg font-extrabold text-[var(--text)]">
+              Halaman gagal dimuat
+            </h2>
+            <p className="text-xs leading-relaxed text-[var(--muted)]">
+              {this.state.errorMessage}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="editorial-btn-primary px-4 py-2 text-xs"
+              >
+                Muat Ulang Halaman
+              </button>
+              {this.props.onBackToHome && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    this.setState({ hasError: false, errorMessage: "" });
+                    this.props.onBackToHome();
+                  }}
+                  className="editorial-btn-secondary px-4 py-2 text-xs"
+                >
+                  Kembali ke Beranda
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider, useToast } from "./context/ToastContext";
@@ -573,14 +631,19 @@ function AppContent() {
         id="main-content"
         className={`flex-1 ${isPublicPage ? "pb-16" : ""}`}
       >
-        <Suspense fallback={<PageFallback />}>
-          <div
-            key={activePage === "anggota" ? "prodi" : activePage}
-            className="animate-page-enter"
-          >
-            {pages[activePage] || pages.beranda}
-          </div>
-        </Suspense>
+        <PageErrorBoundary
+          key={activePage === "anggota" ? "prodi" : activePage}
+          onBackToHome={() => setActivePage("beranda")}
+        >
+          <Suspense fallback={<PageFallback />}>
+            <div
+              key={activePage === "anggota" ? "prodi" : activePage}
+              className="animate-page-enter"
+            >
+              {pages[activePage] || pages.beranda}
+            </div>
+          </Suspense>
+        </PageErrorBoundary>
       </main>
 
       {/* Footer hanya dirender di halaman publik mahasiswa. */}

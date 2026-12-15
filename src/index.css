@@ -4,34 +4,38 @@
 
 @layer base {
   :root {
-    --bg: #FAF9F6;
-    --card: #FFFFFF;
-    --surface: #F1F0EA;
-    --border: #E5E5E0;
+    --bg: #faf9f6;
+    --card: #ffffff;
+    --surface: #f1f0ea;
+    --border: #e5e5e0;
     --text: #141413;
-    --muted: #5C5C57;
-    --accent: #B83B18;
-    --accent-badge-bg: #B83B18;
+    --muted: #5c5c57;
+    --accent: #b83b18;
+    --accent-badge-bg: #b83b18;
     --btn-bg: #141413;
-    --btn-text: #FFFFFF;
+    --btn-text: #ffffff;
   }
 
   html.dark,
   .dark {
     --bg: #111110;
-    --card: #1A1A18;
-    --surface: #22221F;
-    --border: #2A2A27;
-    --text: #F4F4F0;
-    --muted: #9C9C95;
-    --accent: #E85D35;
-    --accent-badge-bg: #C23E1A;
-    --btn-bg: #F4F4F0;
+    --card: #1a1a18;
+    --surface: #22221f;
+    --border: #2a2a27;
+    --text: #f4f4f0;
+    --muted: #9c9c95;
+    --accent: #e85d35;
+    --accent-badge-bg: #c23e1a;
+    --btn-bg: #f4f4f0;
     --btn-text: #111110;
   }
 
   * {
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family:
+      "Plus Jakarta Sans",
+      system-ui,
+      -apple-system,
+      sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     box-sizing: border-box;
@@ -74,11 +78,12 @@
   }
 
   .font-mono-tech {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family:
+      "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   }
 
   .sticker-note {
-    font-family: 'Caveat', cursive;
+    font-family: "Caveat", cursive;
     color: var(--accent);
     font-weight: 700;
     transform: rotate(-3deg);
@@ -90,7 +95,9 @@
     background-color: var(--card);
     border: 1px solid var(--border);
     border-radius: 16px;
-    transition: border-color 180ms ease, background-color 180ms ease;
+    transition:
+      border-color 180ms ease,
+      background-color 180ms ease;
   }
 
   .editorial-card-hover:hover {
@@ -108,7 +115,9 @@
     color: var(--btn-text);
     border-radius: 9999px;
     font-weight: 700;
-    transition: opacity 150ms ease, transform 150ms ease;
+    transition:
+      opacity 150ms ease,
+      transform 150ms ease;
   }
 
   .editorial-btn-primary:hover {
@@ -125,7 +134,9 @@
     border: 1px solid var(--border);
     border-radius: 9999px;
     font-weight: 600;
-    transition: border-color 150ms ease, background-color 150ms ease;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
   }
 
   .editorial-btn-secondary:hover {
@@ -134,7 +145,9 @@
   }
 
   .spring-press {
-    transition: opacity 150ms ease, transform 150ms ease;
+    transition:
+      opacity 150ms ease,
+      transform 150ms ease;
   }
 
   .spring-press:active {
@@ -225,7 +238,12 @@
 
     100% {
       opacity: 0;
-      transform: translate3d(var(--confetti-x, 0px), var(--confetti-y, 140px), 0) rotate(var(--confetti-rotate, 320deg)) scale(0.7);
+      transform: translate3d(
+          var(--confetti-x, 0px),
+          var(--confetti-y, 140px),
+          0
+        )
+        rotate(var(--confetti-rotate, 320deg)) scale(0.7);
     }
   }
 
@@ -320,7 +338,6 @@
   }
 
   @keyframes eqBar1 {
-
     0%,
     100% {
       transform: scaleY(0.35);
@@ -332,7 +349,6 @@
   }
 
   @keyframes eqBar2 {
-
     0%,
     100% {
       transform: scaleY(0.85);
@@ -348,7 +364,6 @@
   }
 
   @keyframes eqBar3 {
-
     0%,
     100% {
       transform: scaleY(0.5);
@@ -398,22 +413,23 @@
   }
 
   .badge-shimmer::after {
-    content: '';
+    content: "";
     position: absolute;
     top: 0;
     left: 0;
     width: 60%;
     height: 100%;
-    background: linear-gradient(90deg,
-        transparent,
-        rgba(255, 255, 255, 0.4),
-        transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.4),
+      transparent
+    );
     animation: shimmer-sweep 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     pointer-events: none;
   }
 
   @keyframes shake {
-
     0%,
     100% {
       transform: translateX(0);
@@ -486,7 +502,7 @@
     animation: toast-icon-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s both;
   }
 
-/* ===== Liquid Glass Menu Bar Surfaces & Fluid Motion ===== */
+  /* ===== Liquid Glass Menu Bar Surfaces & Fluid Motion ===== */
   .liquid-glass-shell {
     --lg-mx: 50%;
     --lg-my: 50%;
@@ -502,10 +518,12 @@
   }
 
   .liquid-glass-dark {
-    background: linear-gradient(135deg,
-        rgba(26, 26, 30, 0.82) 0%,
-        rgba(15, 15, 18, 0.78) 52%,
-        rgba(24, 24, 28, 0.84) 100%);
+    background: linear-gradient(
+      135deg,
+      rgba(26, 26, 30, 0.82) 0%,
+      rgba(15, 15, 18, 0.78) 52%,
+      rgba(24, 24, 28, 0.84) 100%
+    );
     border-color: rgba(255, 255, 255, 0.18);
     box-shadow:
       0 14px 36px -8px rgba(0, 0, 0, 0.65),
@@ -516,10 +534,12 @@
   }
 
   .liquid-glass-light {
-    background: linear-gradient(135deg,
-        rgba(255, 255, 255, 0.86) 0%,
-        rgba(248, 247, 243, 0.78) 52%,
-        rgba(255, 255, 255, 0.88) 100%);
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.86) 0%,
+      rgba(248, 247, 243, 0.78) 52%,
+      rgba(255, 255, 255, 0.88) 100%
+    );
     border-color: rgba(255, 255, 255, 0.82);
     box-shadow:
       0 14px 34px -10px rgba(20, 20, 19, 0.18),
@@ -538,22 +558,26 @@
   }
 
   .liquid-glass-sheen::before {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0;
-    background: radial-gradient(160px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
-        rgba(255, 255, 255, 0.22),
-        rgba(232, 93, 53, 0.07) 42%,
-        transparent 72%);
+    background: radial-gradient(
+      160px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
+      rgba(255, 255, 255, 0.22),
+      rgba(232, 93, 53, 0.07) 42%,
+      transparent 72%
+    );
     opacity: 0.75;
     transition: opacity 240ms ease;
   }
 
   .liquid-glass-light .liquid-glass-sheen::before {
-    background: radial-gradient(160px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
-        rgba(255, 255, 255, 0.75),
-        rgba(217, 78, 40, 0.07) 45%,
-        transparent 72%);
+    background: radial-gradient(
+      160px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
+      rgba(255, 255, 255, 0.75),
+      rgba(217, 78, 40, 0.07) 45%,
+      transparent 72%
+    );
   }
 
   @keyframes liquidSheenDrift {
@@ -579,27 +603,31 @@
   }
 
   .liquid-glass-sheen::after {
-    content: '';
+    content: "";
     position: absolute;
     top: -10%;
     left: 0;
     width: 38%;
     height: 120%;
-    background: linear-gradient(90deg,
-        transparent,
-        rgba(255, 255, 255, 0.22) 48%,
-        rgba(255, 255, 255, 0.05) 65%,
-        transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.22) 48%,
+      rgba(255, 255, 255, 0.05) 65%,
+      transparent
+    );
     animation: liquidSheenDrift 8.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     will-change: transform, opacity;
   }
 
   .liquid-glass-light .liquid-glass-sheen::after {
-    background: linear-gradient(90deg,
-        transparent,
-        rgba(255, 255, 255, 0.65) 48%,
-        rgba(255, 255, 255, 0.15) 65%,
-        transparent);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.65) 48%,
+      rgba(255, 255, 255, 0.15) 65%,
+      transparent
+    );
   }
 
   .liquid-glass-pill {
@@ -615,9 +643,11 @@
   }
 
   .liquid-glass-pill-dark {
-    background: linear-gradient(180deg,
-        rgba(255, 255, 255, 0.22) 0%,
-        rgba(255, 255, 255, 0.1) 100%);
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.1) 100%
+    );
     border: 1px solid rgba(255, 255, 255, 0.28);
     box-shadow:
       0 4px 14px -2px rgba(0, 0, 0, 0.4),
@@ -626,9 +656,11 @@
   }
 
   .liquid-glass-pill-light {
-    background: linear-gradient(180deg,
-        rgba(255, 255, 255, 0.92) 0%,
-        rgba(241, 240, 234, 0.78) 100%);
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(241, 240, 234, 0.78) 100%
+    );
     border: 1px solid rgba(20, 20, 19, 0.1);
     box-shadow:
       0 4px 14px -2px rgba(20, 20, 19, 0.14),
@@ -673,20 +705,24 @@
   .liquid-glass-dropdown {
     backdrop-filter: blur(28px) saturate(190%);
     -webkit-backdrop-filter: blur(28px) saturate(190%);
-    animation: liquidDropdownPop 240ms cubic-bezier(0.22, 1.18, 0.36, 1) backwards;
+    animation: liquidDropdownPop 240ms cubic-bezier(0.22, 1.18, 0.36, 1)
+      backwards;
   }
 
   .liquid-glass-dropdown-up {
     backdrop-filter: blur(28px) saturate(190%);
     -webkit-backdrop-filter: blur(28px) saturate(190%);
     transform-origin: bottom center;
-    animation: liquidDropdownPopUp 240ms cubic-bezier(0.22, 1.18, 0.36, 1) backwards;
+    animation: liquidDropdownPopUp 240ms cubic-bezier(0.22, 1.18, 0.36, 1)
+      backwards;
   }
 
   .liquid-glass-dropdown-dark {
-    background: linear-gradient(145deg,
-        rgba(24, 24, 28, 0.92) 0%,
-        rgba(15, 15, 18, 0.9) 100%);
+    background: linear-gradient(
+      145deg,
+      rgba(24, 24, 28, 0.92) 0%,
+      rgba(15, 15, 18, 0.9) 100%
+    );
     border-color: rgba(255, 255, 255, 0.18);
     box-shadow:
       0 18px 44px -8px rgba(0, 0, 0, 0.72),
@@ -694,16 +730,20 @@
   }
 
   .liquid-glass-dropdown-light {
-    background: linear-gradient(145deg,
-        rgba(255, 255, 255, 0.94) 0%,
-        rgba(248, 247, 243, 0.9) 100%);
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(248, 247, 243, 0.9) 100%
+    );
     border-color: rgba(255, 255, 255, 0.85);
     box-shadow:
       0 18px 40px -10px rgba(20, 20, 19, 0.2),
       inset 0 1.5px 0.5px rgba(255, 255, 255, 0.96);
   }
 
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @supports not (
+    (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+  ) {
     .liquid-glass-dark,
     .liquid-glass-dropdown-dark {
       background: rgba(17, 17, 16, 0.96);
@@ -737,7 +777,7 @@
   }
 
   .skeleton-shimmer::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
@@ -796,5 +836,26 @@
     .birthday-spark {
       opacity: 0.6;
     }
+  }
+}
+/* ===== TAHAP 2: STAGGERED CASCADE ENTRANCE ===== */
+@keyframes cascade-up {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-cascade {
+  animation: cascade-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cascade {
+    animation: none;
   }
 }

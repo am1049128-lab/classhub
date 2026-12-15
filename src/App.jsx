@@ -7,6 +7,7 @@ import {
   lazy,
   Suspense,
 } from "react";
+import { flushSync } from "react-dom";
 import { safeGet } from "./utils/storage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -117,6 +118,22 @@ import {
 function AppContent() {
   const toast = useToast();
   const [activePage, setActivePage] = useState("beranda");
+  const navigateWithTransition = useCallback((nextPage) => {
+    if (
+      typeof document === "undefined" ||
+      typeof document.startViewTransition !== "function" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setActivePage(nextPage);
+      return;
+    }
+
+    document.startViewTransition(() => {
+      flushSync(() => {
+        setActivePage(nextPage);
+      });
+    });
+  }, []);
   const [selectedProdi, setSelectedProdi] = useState("Semua");
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [visitorCount, setVisitorCount] = useState(null);
@@ -178,7 +195,7 @@ function AppContent() {
   const handleAdminLogout = async () => {
     await signOutAdmin();
     setIsAdminLoggedIn(false);
-    setActivePage("beranda");
+    navigateWithTransition("beranda");
     toast.info("Berhasil keluar", "Sesi administrator telah diakhiri.");
   };
 
@@ -250,7 +267,8 @@ function AppContent() {
 
         if (!isMounted) return;
 
-        const [angRes, menRes, tugasRes, jadwalRes, prodiRes, infoRes] = results;
+        const [angRes, menRes, tugasRes, jadwalRes, prodiRes, infoRes] =
+          results;
 
         if (angRes.status === "fulfilled") {
           setAnggotaList(angRes.value?.data || []);
@@ -315,7 +333,8 @@ function AppContent() {
             if (
               payload?.oldName &&
               payload?.newName &&
-              prev.toLowerCase() === String(payload.oldName).trim().toLowerCase()
+              prev.toLowerCase() ===
+                String(payload.oldName).trim().toLowerCase()
             ) {
               return String(payload.newName).trim();
             }
@@ -338,9 +357,12 @@ function AppContent() {
             getJadwalList(),
           ]);
           if (!isMounted) return;
-          if (angRes.status === "fulfilled") setAnggotaList(angRes.value?.data || []);
-          if (tugasRes.status === "fulfilled") setTugasList(tugasRes.value?.data || []);
-          if (jadwalRes.status === "fulfilled") setJadwalList(jadwalRes.value?.data || []);
+          if (angRes.status === "fulfilled")
+            setAnggotaList(angRes.value?.data || []);
+          if (tugasRes.status === "fulfilled")
+            setTugasList(tugasRes.value?.data || []);
+          if (jadwalRes.status === "fulfilled")
+            setJadwalList(jadwalRes.value?.data || []);
         }
       } catch (err) {
         console.warn("Gagal sinkronisasi prodi lintas perangkat:", err);
@@ -354,7 +376,10 @@ function AppContent() {
     const handleLocalEvent = () => syncProdiFromCloud({ cascade: false });
     let lastFocusSyncAt = 0;
     const handleResumeSync = () => {
-      if (typeof document === "undefined" || document.visibilityState === "visible") {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState === "visible"
+      ) {
         const now = Date.now();
         if (now - lastFocusSyncAt < 10000) return;
         lastFocusSyncAt = now;
@@ -414,7 +439,10 @@ function AppContent() {
     const handleLocalEvent = () => syncClassInfoFromCloud();
     let lastFocusSyncAt = 0;
     const handleResumeSync = () => {
-      if (typeof document === "undefined" || document.visibilityState === "visible") {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState === "visible"
+      ) {
         const now = Date.now();
         if (now - lastFocusSyncAt < 10000) return;
         lastFocusSyncAt = now;
@@ -430,7 +458,10 @@ function AppContent() {
     return () => {
       isMounted = false;
       unsubscribeRealtime();
-      window.removeEventListener("classhub:class-info-updated", handleLocalEvent);
+      window.removeEventListener(
+        "classhub:class-info-updated",
+        handleLocalEvent,
+      );
       document.removeEventListener("visibilitychange", handleResumeSync);
       window.removeEventListener("focus", handleResumeSync);
       window.removeEventListener("online", handleResumeSync);
@@ -470,7 +501,10 @@ function AppContent() {
     const handleLocalEvent = () => syncAnggotaFromCloud();
     let lastFocusSyncAt = 0;
     const handleResumeSync = () => {
-      if (typeof document === "undefined" || document.visibilityState === "visible") {
+      if (
+        typeof document === "undefined" ||
+        document.visibilityState === "visible"
+      ) {
         const now = Date.now();
         if (now - lastFocusSyncAt < 10000) return;
         lastFocusSyncAt = now;
@@ -520,7 +554,7 @@ function AppContent() {
   const pages = {
     beranda: (
       <Beranda
-        setActivePage={setActivePage}
+        setActivePage={navigateWithTransition}
         selectedProdi={selectedProdi}
         setSelectedProdi={setSelectedProdi}
         anggotaList={anggotaList}
@@ -575,7 +609,7 @@ function AppContent() {
         isLoggedIn={isAdminLoggedIn}
         onLogin={handleAdminLogin}
         onLogout={handleAdminLogout}
-        onBackToHome={() => setActivePage("beranda")}
+        onBackToHome={() => navigateWithTransition("beranda")}
         anggotaList={anggotaList}
         onUpdateAnggota={handleUpdateAnggota}
         prodiList={prodiList}
@@ -620,7 +654,7 @@ function AppContent() {
       {isPublicPage && (
         <Navbar
           activePage={activePage}
-          setActivePage={setActivePage}
+          setActivePage={navigateWithTransition}
           selectedProdi={selectedProdi}
           setSelectedProdi={setSelectedProdi}
           prodiList={prodiList}
@@ -629,11 +663,12 @@ function AppContent() {
 
       <main
         id="main-content"
+        style={{ viewTransitionName: "page-content" }}
         className={`flex-1 ${isPublicPage ? "pb-16" : ""}`}
       >
         <PageErrorBoundary
           key={activePage === "anggota" ? "prodi" : activePage}
-          onBackToHome={() => setActivePage("beranda")}
+          onBackToHome={() => navigateWithTransition("beranda")}
         >
           <Suspense fallback={<PageFallback />}>
             <div
@@ -649,7 +684,7 @@ function AppContent() {
       {/* Footer hanya dirender di halaman publik mahasiswa. */}
       {isPublicPage && (
         <Footer
-          setActivePage={setActivePage}
+          setActivePage={navigateWithTransition}
           visitorCount={visitorCount}
           visitorLoaded={visitorLoaded}
           onVisitorCountChange={setVisitorCount}

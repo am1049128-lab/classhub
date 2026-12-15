@@ -1,7 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export default function ResponsiveModal({
   isOpen,
@@ -12,16 +15,29 @@ export default function ResponsiveModal({
   mobileLayout = 'bottom',
 }) {
   const isCenteredMobile = mobileLayout === 'center';
-  const [dragY, setDragY] = useState(0);
+  const sheetRef = useRef(null);
+  const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
   const dragYRef = useRef(0);
   const startY = useRef(0);
   const isDraggingRef = useRef(false);
 
-  const handleClose = () => {
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const resetSheetTransform = () => {
     dragYRef.current = 0;
-    setDragY(0);
     isDraggingRef.current = false;
-    onClose?.();
+    if (sheetRef.current) {
+      sheetRef.current.style.transition = '';
+      sheetRef.current.style.transform = '';
+    }
+  };
+
+  const handleClose = () => {
+    resetSheetTransform();
+    onCloseRef.current?.();
   };
 
   useBodyScrollLock(isOpen);
@@ -29,20 +45,55 @@ export default function ResponsiveModal({
   useEffect(() => {
     if (!isOpen) return undefined;
 
-    const handleEscape = (event) => {
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const rafFocus = requestAnimationFrame(() => {
+      const container = sheetRef.current;
+      if (!container) return;
+      const focusables = container.querySelectorAll(FOCUSABLE_SELECTOR);
+      const target =
+        focusables[0] instanceof HTMLElement ? focusables[0] : container;
+      target.focus?.({ preventScroll: true });
+    });
+
+    const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        dragYRef.current = 0;
-        setDragY(0);
-        isDraggingRef.current = false;
-        onClose?.();
+        resetSheetTransform();
+        onCloseRef.current?.();
+        return;
+      }
+
+      if (event.key !== 'Tab' || !sheetRef.current) return;
+      const focusables = Array.from(
+        sheetRef.current.querySelectorAll(FOCUSABLE_SELECTOR),
+      ).filter((el) => el instanceof HTMLElement && el.offsetParent !== null);
+
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
-    window.addEventListener('keydown', handleEscape);
 
+    window.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.removeEventListener('keydown', handleEscape);
+      cancelAnimationFrame(rafFocus);
+      window.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen || typeof document === 'undefined') return null;
 
@@ -51,26 +102,27 @@ export default function ResponsiveModal({
       startY.current = e.touches[0].clientY;
       dragYRef.current = 0;
       isDraggingRef.current = true;
+      if (sheetRef.current) {
+        sheetRef.current.style.transition = 'none';
+      }
     }
   };
 
   const handleTouchMove = (e) => {
     if (!isDraggingRef.current || !e.touches || e.touches.length === 0) return;
     const currentY = e.touches[0].clientY;
-    const delta = currentY - startY.current;
-    if (delta > 0) {
-      dragYRef.current = delta;
-      setDragY(delta);
+    const delta = Math.max(0, currentY - startY.current);
+    dragYRef.current = delta;
+    if (sheetRef.current) {
+      sheetRef.current.style.transform = delta > 0 ? `translateY(${delta}px)` : '';
     }
   };
 
   const handleTouchEnd = () => {
-    isDraggingRef.current = false;
     const shouldClose = dragYRef.current > 100;
-    dragYRef.current = 0;
-    setDragY(0);
+    resetSheetTransform();
     if (shouldClose) {
-      onClose?.();
+      onCloseRef.current?.();
     }
   };
 
@@ -91,14 +143,13 @@ export default function ResponsiveModal({
         aria-hidden="true"
       />
       <div
-        className={`relative z-10 animate-modal-enter flex w-full flex-col overflow-hidden bg-white text-[var(--text)] shadow-2xl transition-transform duration-200 dark:border-white/15 dark:bg-zinc-950 ${
+        ref={sheetRef}
+        tabIndex={-1}
+        className={`relative z-10 animate-modal-enter flex w-full flex-col overflow-hidden bg-white text-[var(--text)] shadow-2xl transition-transform duration-200 dark:border-white/15 dark:bg-zinc-950 outline-none ${
           isCenteredMobile
             ? 'max-h-[85dvh] rounded-2xl border border-zinc-200'
             : 'max-h-[90dvh] rounded-t-3xl rounded-b-none border-t border-zinc-200 md:max-h-[85dvh] md:rounded-2xl md:border'
         } ${maxWidth}`}
-        style={{
-          transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
-        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag Handle Bar (khusus mode Bottom Sheet Mobile) */}
@@ -108,6 +159,7 @@ export default function ResponsiveModal({
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
+            onTouchCancel={handleTouchEnd}
           >
             <div className="w-12 h-1.5 rounded-full bg-zinc-400/50 dark:bg-zinc-700 mx-auto" />
           </div>
@@ -122,6 +174,7 @@ export default function ResponsiveModal({
             onTouchStart={isCenteredMobile ? undefined : handleTouchStart}
             onTouchMove={isCenteredMobile ? undefined : handleTouchMove}
             onTouchEnd={isCenteredMobile ? undefined : handleTouchEnd}
+            onTouchCancel={isCenteredMobile ? undefined : handleTouchEnd}
           >
             <h2 className="text-base font-extrabold tracking-tight text-[var(--text)] sm:text-lg truncate">
               {title}
@@ -140,14 +193,18 @@ export default function ResponsiveModal({
             type="button"
             onClick={handleClose}
             aria-label="Tutup modal"
-            className="absolute right-4 top-4 z-20 grid h-8 w-8 place-items-center rounded-full bg-[var(--surface)] text-[var(--muted)] transition-colors hover:text-[var(--text)]"
+            className="absolute right-3.5 top-3.5 z-20 grid h-8 w-8 place-items-center rounded-full bg-[var(--surface)] text-[var(--muted)] transition-colors hover:text-[var(--text)]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
 
         {/* Konten Scrollable */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-5 sm:p-6">
+        <div
+          className={`min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y p-5 sm:p-6 ${
+            title ? '' : 'pt-12 sm:pt-12'
+          }`}
+        >
           {children}
         </div>
       </div>

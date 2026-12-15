@@ -22,7 +22,7 @@ export default function AnimatedCounter({
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && !hasAnimatedRef.current) {
+        if (entry.isIntersecting && !hasAnimatedRef.current && target > 0) {
           hasAnimatedRef.current = true;
           const startTime = performance.now();
 

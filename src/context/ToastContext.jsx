@@ -1,40 +1,58 @@
 import { createContext, useContext, useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { CheckCircle2, Info, XCircle, AlertTriangle, X } from 'lucide-react';
+import { useTheme } from './ThemeContext';
 
 const ToastContext = createContext(null);
 
 const TOAST_VARIANTS = {
   success: {
     Icon: CheckCircle2,
-    border: 'border-emerald-500/30',
-    glow: 'bg-emerald-500/20',
-    iconColor: 'text-emerald-400',
-    progress: 'bg-emerald-400',
+    darkBorder: 'border-emerald-500/35',
+    lightBorder: 'border-emerald-500/35',
+    glowDark: 'bg-emerald-500/20',
+    glowLight: 'bg-emerald-500/15',
+    iconDark: 'text-emerald-400',
+    iconLight: 'text-emerald-600',
+    progressDark: 'bg-emerald-400',
+    progressLight: 'bg-emerald-600',
   },
   info: {
     Icon: Info,
-    border: 'border-orange-500/30',
-    glow: 'bg-orange-500/20',
-    iconColor: 'text-orange-400',
-    progress: 'bg-orange-400',
+    darkBorder: 'border-orange-500/35',
+    lightBorder: 'border-orange-500/35',
+    glowDark: 'bg-orange-500/20',
+    glowLight: 'bg-orange-500/15',
+    iconDark: 'text-orange-400',
+    iconLight: 'text-orange-600',
+    progressDark: 'bg-orange-400',
+    progressLight: 'bg-orange-600',
   },
   error: {
     Icon: XCircle,
-    border: 'border-rose-500/30',
-    glow: 'bg-rose-500/20',
-    iconColor: 'text-rose-400',
-    progress: 'bg-rose-400',
+    darkBorder: 'border-rose-500/35',
+    lightBorder: 'border-rose-500/35',
+    glowDark: 'bg-rose-500/20',
+    glowLight: 'bg-rose-500/15',
+    iconDark: 'text-rose-400',
+    iconLight: 'text-rose-600',
+    progressDark: 'bg-rose-400',
+    progressLight: 'bg-rose-600',
   },
   warning: {
     Icon: AlertTriangle,
-    border: 'border-amber-500/30',
-    glow: 'bg-amber-500/20',
-    iconColor: 'text-amber-400',
-    progress: 'bg-amber-400',
+    darkBorder: 'border-amber-500/35',
+    lightBorder: 'border-amber-500/35',
+    glowDark: 'bg-amber-500/20',
+    glowLight: 'bg-amber-500/15',
+    iconDark: 'text-amber-400',
+    iconLight: 'text-amber-600',
+    progressDark: 'bg-amber-400',
+    progressLight: 'bg-amber-600',
   },
 };
 
 function ToastItem({ item, onDismiss }) {
+  const { isDark } = useTheme();
   const { id, type = 'success', title, description, duration = 3500 } = item;
   const variant = TOAST_VARIANTS[type] || TOAST_VARIANTS.success;
   const { Icon } = variant;
@@ -77,27 +95,43 @@ function ToastItem({ item, onDismiss }) {
       aria-live="polite"
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
-      className={`group pointer-events-auto relative overflow-hidden w-full sm:w-auto sm:min-w-[320px] rounded-2xl sm:rounded-full px-4 py-3 backdrop-blur-2xl bg-zinc-950/92 border shadow-[0_14px_40px_rgba(0,0,0,0.65)] flex items-center gap-3 animate-toast-in ${variant.border}`}
+      className={`group pointer-events-auto relative overflow-hidden w-full sm:w-auto sm:min-w-[320px] rounded-2xl sm:rounded-full px-4 py-3 backdrop-blur-2xl border flex items-center gap-3 animate-toast-in ${
+        isDark
+          ? `bg-zinc-900/95 shadow-2xl ${variant.darkBorder}`
+          : 'bg-white/95 border-zinc-200/90 shadow-xl'
+      }`}
     >
       {/* Animated Icon + Radial Ambient Glow */}
       <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
         <span
           aria-hidden="true"
-          className={`absolute inset-0 rounded-full blur-md ${variant.glow}`}
+          className={`absolute inset-0 rounded-full blur-md ${
+            isDark ? variant.glowDark : variant.glowLight
+          }`}
         />
         <Icon
-          className={`relative h-5 w-5 animate-toast-icon ${variant.iconColor}`}
+          className={`relative h-5 w-5 animate-toast-icon ${
+            isDark ? variant.iconDark : variant.iconLight
+          }`}
           aria-hidden="true"
         />
       </div>
 
       {/* Text Content */}
       <div className="min-w-0 flex-1 pr-1">
-        <p className="text-xs font-bold leading-snug text-white sm:text-sm">
+        <p
+          className={`text-xs font-bold leading-snug sm:text-sm ${
+            isDark ? 'text-white' : 'text-zinc-900'
+          }`}
+        >
           {title}
         </p>
         {description && (
-          <p className="mt-0.5 text-[11px] leading-snug text-zinc-400">
+          <p
+            className={`mt-0.5 text-[11px] leading-snug ${
+              isDark ? 'text-zinc-400' : 'text-zinc-600'
+            }`}
+          >
             {description}
           </p>
         )}
@@ -108,7 +142,11 @@ function ToastItem({ item, onDismiss }) {
         type="button"
         onClick={() => onDismiss(id)}
         aria-label="Tutup notifikasi"
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+        className={`grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors ${
+          isDark
+            ? 'text-zinc-400 hover:bg-white/10 hover:text-white'
+            : 'text-zinc-500 hover:bg-zinc-900/5 hover:text-zinc-900'
+        }`}
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
@@ -116,10 +154,14 @@ function ToastItem({ item, onDismiss }) {
       {/* Shrinking Progress Bar */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-0 right-0 h-[2.5px] bg-white/5"
+        className={`pointer-events-none absolute bottom-0 left-0 right-0 h-[3px] ${
+          isDark ? 'bg-white/10' : 'bg-zinc-200/80'
+        }`}
       >
         <div
-          className={`h-full ${variant.progress} group-hover:[animation-play-state:paused]`}
+          className={`h-full ${
+            isDark ? variant.progressDark : variant.progressLight
+          } group-hover:[animation-play-state:paused]`}
           style={{
             animation: `toast-progress ${duration}ms linear forwards`,
             animationPlayState: isPaused ? 'paused' : 'running',

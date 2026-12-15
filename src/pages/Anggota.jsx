@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
+import { UserPlus, Upload } from 'lucide-react';
 import { defaultStruktur, initialProdi } from '../data/dummy';
 import ResponsiveModal from '../components/ResponsiveModal';
-import { getStrukturList, getSupabaseClient } from '../lib/supabase';
+import { useToast } from '../context/ToastContext';
+import {
+  getStrukturList,
+  getSupabaseClient,
+  registerAnggotaMandiri,
+  uploadAnggotaPhoto,
+} from '../lib/supabase';
 import {
   isBirthdayToday,
   formatBirthdayIndo,
@@ -85,7 +92,10 @@ function OrgNode({ item }) {
     <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-center transition-colors hover:border-[var(--muted)]">
       <div className="mx-auto mb-3 h-14 w-14 sm:h-16 sm:w-16 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--card)]">
         <img
-          src={item.photo}
+          src={
+            item.photo ||
+            `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || item.id)}`
+          }
           alt={item.name}
           width={64}
           height={64}
@@ -118,12 +128,12 @@ function StructureTree({ struktur }) {
       {executors.length > 0 && (
         <>
           <div className="relative mx-auto my-4 hidden h-8 max-w-lg sm:block" aria-hidden="true">
-            <div className="absolute left-1/4 right-1/4 top-0 h-px bg-gradient-to-r from-white/10 via-white/40 to-white/10" />
-            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-white/30" />
-            <div className="absolute left-1/4 top-0 h-8 w-px bg-white/20" />
-            <div className="absolute right-1/4 top-0 h-8 w-px bg-white/20" />
+            <div className="absolute left-1/4 right-1/4 top-0 h-px bg-[var(--border)]" />
+            <div className="absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-[var(--border)]" />
+            <div className="absolute left-1/4 top-0 h-8 w-px bg-[var(--border)]" />
+            <div className="absolute right-1/4 top-0 h-8 w-px bg-[var(--border)]" />
           </div>
-          <div className="mx-auto my-4 h-5 w-px bg-gradient-to-b from-white/40 to-white/10 sm:hidden" aria-hidden="true" />
+          <div className="mx-auto my-4 h-5 w-px bg-[var(--border)] sm:hidden" aria-hidden="true" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-4 sm:gap-4">
             {executors.map(item => <OrgNode key={item.id} item={item} />)}
           </div>
@@ -138,10 +148,26 @@ export default function Anggota({
   prodiList = initialProdi,
   selectedProdi = 'Semua',
   setSelectedProdi,
+  allowSelfRegistration = true,
+  onAnggotaRegistered,
 }) {
+  const toast = useToast();
   const [search, setSearch] = useState('');
   const [selectedAnggota, setSelectedAnggota] = useState(null);
   const [struktur, setStruktur] = useState(defaultStruktur);
+  const [registerModalOpen, setRegisterModalOpen] = useState(false);
+  const [registerSaving, setRegisterSaving] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [registerForm, setRegisterForm] = useState({
+    name: '',
+    nickname: '',
+    prodi: prodiList[0] || initialProdi[0] || '',
+    nim: '',
+    birthday: '2006-01-01',
+    instagram: '',
+    quote: '',
+    photo: '',
+  });
 
   useEffect(() => {
     let isMounted = true;
@@ -197,15 +223,16 @@ export default function Anggota({
     };
   }, []);
 
+  const query = search.trim().toLowerCase();
   const activeProdi = selectedProdi || 'Semua';
   const filtered = anggotaList
     .filter(item => {
       const matchProdi = activeProdi === 'Semua' || (item.prodi && item.prodi.toLowerCase() === activeProdi.toLowerCase());
-      const query = search.toLowerCase();
       return matchProdi && (
-        item.name.toLowerCase().includes(query) ||
-        (item.nickname && item.nickname.toLowerCase().includes(query)) ||
-        (item.quote && item.quote.toLowerCase().includes(query))
+        String(item.name || '').toLowerCase().includes(query) ||
+        String(item.nickname || '').toLowerCase().includes(query) ||
+        String(item.nim || '').toLowerCase().includes(query) ||
+        String(item.quote || '').toLowerCase().includes(query)
       );
     })
     // Prioritaskan anggota yang berulang tahun hari ini (WIB) di urutan atas.
@@ -215,10 +242,74 @@ export default function Anggota({
 
   const formatTanggalIndo = value => formatBirthdayIndo(value);
 
+  const openRegisterModal = () => {
+    const defaultProdi =
+      activeProdi !== 'Semua'
+        ? activeProdi
+        : prodiList[0] || initialProdi[0] || '';
+    setRegisterForm({
+      name: '',
+      nickname: '',
+      prodi: defaultProdi,
+      nim: '',
+      birthday: '',
+      instagram: '',
+      quote: '',
+      photo: '',
+    });
+    setRegisterModalOpen(true);
+  };
+
+  const handleRegisterPhotoChange = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setPhotoUploading(true);
+    try {
+      const { url } = await uploadAnggotaPhoto(
+        file,
+        registerForm.name || registerForm.nickname || 'mahasiswa',
+      );
+      setRegisterForm((prev) => ({ ...prev, photo: url }));
+      toast.success('Foto siap disimpan', 'Ukuran foto otomatis dikompresi.');
+    } catch (error) {
+      toast.error('Gagal memproses foto', error?.message || 'Coba pilih foto lain.');
+    } finally {
+      setPhotoUploading(false);
+      event.target.value = '';
+    }
+  };
+
+  const handleRegisterSubmit = async (event) => {
+    event.preventDefault();
+    if (registerSaving || photoUploading) return;
+    if (!registerForm.name.trim() || !registerForm.prodi) {
+      toast.error('Data belum lengkap', 'Nama lengkap dan Program Studi wajib diisi.');
+      return;
+    }
+
+    setRegisterSaving(true);
+    try {
+      const record = await registerAnggotaMandiri(registerForm);
+      onAnggotaRegistered?.(record);
+      setRegisterModalOpen(false);
+      toast.success(
+        'Profil berhasil didaftarkan!',
+        `${record.name} sudah masuk ke direktori ${record.prodi}.`,
+      );
+    } catch (error) {
+      toast.error(
+        'Pendaftaran gagal',
+        error?.message || 'Terjadi kesalahan saat menyimpan data.',
+      );
+    } finally {
+      setRegisterSaving(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-10 px-4 py-8 sm:px-6 sm:py-10">
       {/* Header Direktori */}
-      <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <span className="font-mono-tech inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
@@ -237,6 +328,17 @@ export default function Anggota({
             Temukan dan kenali seluruh mahasiswa di setiap Program Studi Fakultas Teknologi Informasi dan Aktuaria.
           </p>
         </div>
+
+        {allowSelfRegistration && (
+          <button
+            type="button"
+            onClick={openRegisterModal}
+            className="editorial-btn-primary spring-press inline-flex shrink-0 items-center justify-center gap-2 px-5 py-2.5 text-xs shadow-sm sm:text-sm"
+          >
+            <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Daftarkan Profil Saya</span>
+          </button>
+        )}
       </div>
 
       {/* Filter Mood Chips & Search Capsule */}
@@ -256,8 +358,10 @@ export default function Anggota({
               Semua Prodi ({anggotaList.length})
             </button>
             {prodiList.map(prodi => {
-              const count = anggotaList.filter(item => item.prodi?.toLowerCase() === prodi.toLowerCase()).length;
-              const isActive = activeProdi.toLowerCase() === prodi.toLowerCase();
+              const count = anggotaList.filter(
+                item => String(item.prodi || '').trim().toLowerCase() === prodi.trim().toLowerCase(),
+              ).length;
+              const isActive = activeProdi.toLowerCase() === prodi.trim().toLowerCase();
               return (
                 <button
                   key={prodi}
@@ -286,6 +390,7 @@ export default function Anggota({
           <div className="flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs transition-colors focus-within:border-[var(--muted)]">
             <span className="text-sm text-[var(--muted)]">🔍</span>
             <input
+              aria-label="Cari anggota berdasarkan nama, NIM, panggilan, atau quote"
               value={search}
               onChange={event => setSearch(event.target.value)}
               placeholder="Cari anggota, NIM, panggilan..."
@@ -294,6 +399,7 @@ export default function Anggota({
             {search && (
               <button
                 type="button"
+                aria-label="Hapus pencarian anggota"
                 onClick={() => setSearch('')}
                 className="text-xs text-[var(--muted)] hover:text-[var(--text)]"
               >
@@ -371,7 +477,7 @@ export default function Anggota({
                           {member.prodi || 'FTIA'}
                         </span>
                         {birthdayToday && (
-                          <span className="font-mono-tech inline-block rounded-full bg-[var(--accent)] px-2 py-0.5 text-[9px] font-bold text-white">
+                          <span className="font-mono-tech inline-block rounded-full bg-[var(--accent-badge-bg)] px-2 py-0.5 text-[9px] font-bold text-white">
                             🎂 ULTAH
                           </span>
                         )}
@@ -380,7 +486,7 @@ export default function Anggota({
                         {member.name}
                       </h3>
                       <p className="text-[11px] font-medium text-[var(--muted)]">
-                        &quot;{member.nickname || member.name.split(' ')[0]}&quot;
+                        &quot;{member.nickname || String(member.name || 'Mahasiswa').split(' ')[0]}&quot;
                       </p>
                       {member.nim && member.nim !== '-' && (
                         <p className="font-mono-tech mt-0.5 text-[10px] text-[var(--muted)]">
@@ -508,6 +614,198 @@ export default function Anggota({
             </div>
           );
         })()}
+      </ResponsiveModal>
+
+      {/* Modal Input Mandiri Data Mahasiswa (Sementara, dikontrol Admin) */}
+      <ResponsiveModal
+        isOpen={registerModalOpen && allowSelfRegistration}
+        onClose={() => {
+          if (!registerSaving) setRegisterModalOpen(false);
+        }}
+        maxWidth="max-w-lg"
+        mobileLayout="center"
+      >
+        <div className="space-y-4">
+          <div>
+            <span className="font-mono-tech inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Pendataan Mandiri Dibuka
+            </span>
+            <h3 className="mt-2 text-lg font-extrabold text-[var(--text)]">
+              Daftarkan Profil Anggota
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[var(--muted)]">
+              Isi data dirimu sekali agar otomatis masuk ke direktori kelas. Untuk perubahan/hapus setelah dikirim, hubungi Admin.
+            </p>
+          </div>
+
+          <form onSubmit={handleRegisterSubmit} className="space-y-3">
+            {/* Upload Foto + Preview */}
+            <div className="flex items-center gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
+              <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)]">
+                <img
+                  src={
+                    registerForm.photo ||
+                    `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(registerForm.name || 'classhub')}`
+                  }
+                  alt="Preview foto profil"
+                  width={56}
+                  height={56}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-xs font-bold text-[var(--text)] transition-colors hover:border-[var(--muted)]">
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{photoUploading ? 'Mengompres foto...' : 'Pilih Foto Profil'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={photoUploading || registerSaving}
+                    onChange={handleRegisterPhotoChange}
+                    className="sr-only"
+                  />
+                </label>
+                <p className="mt-1 text-[10px] text-[var(--muted)]">
+                  Opsional (maks 5 MB, otomatis dikompresi). Kosong = avatar otomatis.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-[var(--text)]">
+                  Nama Lengkap *
+                </span>
+                <input
+                  required
+                  value={registerForm.name}
+                  onChange={(e) =>
+                    setRegisterForm({ ...registerForm, name: e.target.value })
+                  }
+                  disabled={registerSaving}
+                  placeholder="Contoh: Ahmad Syauqi"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-[var(--text)]">
+                  Nama Panggilan
+                </span>
+                <input
+                  value={registerForm.nickname}
+                  onChange={(e) =>
+                    setRegisterForm({ ...registerForm, nickname: e.target.value })
+                  }
+                  disabled={registerSaving}
+                  placeholder="Contoh: Syauqi"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-[var(--text)]">
+                  Program Studi *
+                </span>
+                <select
+                  required
+                  value={registerForm.prodi}
+                  onChange={(e) =>
+                    setRegisterForm({ ...registerForm, prodi: e.target.value })
+                  }
+                  disabled={registerSaving}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                >
+                  {(prodiList.length > 0 ? prodiList : initialProdi).map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-[var(--text)]">
+                  NIM
+                </span>
+                <input
+                  value={registerForm.nim}
+                  onChange={(e) =>
+                    setRegisterForm({ ...registerForm, nim: e.target.value })
+                  }
+                  disabled={registerSaving}
+                  placeholder="Contoh: 2610..."
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-[var(--text)]">
+                  Tanggal Lahir
+                </span>
+                <input
+                  type="date"
+                  value={registerForm.birthday}
+                  onChange={(e) =>
+                    setRegisterForm({ ...registerForm, birthday: e.target.value })
+                  }
+                  disabled={registerSaving}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-[11px] font-bold text-[var(--text)]">
+                  Instagram
+                </span>
+                <input
+                  value={registerForm.instagram}
+                  onChange={(e) =>
+                    setRegisterForm({ ...registerForm, instagram: e.target.value })
+                  }
+                  disabled={registerSaving}
+                  placeholder="@username"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+                />
+              </label>
+            </div>
+
+            <label className="block space-y-1">
+              <span className="text-[11px] font-bold text-[var(--text)]">
+                Quote / Motto Pribadi
+              </span>
+              <textarea
+                rows={2}
+                value={registerForm.quote}
+                onChange={(e) =>
+                  setRegisterForm({ ...registerForm, quote: e.target.value })
+                }
+                disabled={registerSaving}
+                placeholder="Contoh: Tetap tenang, terus berkembang!"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--text)] outline-none focus:border-[var(--accent)]"
+              />
+            </label>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setRegisterModalOpen(false)}
+                disabled={registerSaving}
+                className="editorial-btn-secondary px-4 py-2 text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={registerSaving || photoUploading}
+                className="editorial-btn-primary px-5 py-2 text-xs disabled:opacity-60"
+              >
+                {registerSaving ? 'Menyimpan...' : 'Kirim & Simpan Profil'}
+              </button>
+            </div>
+          </form>
+        </div>
       </ResponsiveModal>
     </div>
   );

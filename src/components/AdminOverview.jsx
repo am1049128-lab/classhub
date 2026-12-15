@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   TrendingUp,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import AnimatedCounter from './AnimatedCounter';
 import { isTugasAktif } from '../utils/tugasStatus';
+import { isSupabaseConfigured } from '../lib/supabase';
 
 const DAYS_SHORT = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const DAYS_FULL = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -28,21 +29,6 @@ function getWibTodayMeta() {
     dayName: dayNames[wibDate.getUTCDay()] || 'Senin',
     todayMs: Date.UTC(year, wibDate.getUTCMonth(), wibDate.getUTCDate()),
   };
-}
-
-function classifyProdi(prodi) {
-  const val = String(prodi || '').toLowerCase();
-  if (val.includes('ilmu komputer') || val.includes('ilkom')) return 'ilkom';
-  if (
-    val.includes('sistem teknologi informasi') ||
-    val.includes('sistem informasi') ||
-    val.includes('sti') ||
-    val.includes('sisfo')
-  ) {
-    return 'sti';
-  }
-  if (val.includes('aktuaria')) return 'aktuaria';
-  return 'other';
 }
 
 function parseDateOnlyMs(value) {
@@ -66,29 +52,44 @@ function buildSmoothPath(points) {
   return d;
 }
 
-function SemiCircularProdiGauge({ ilkomCount, stiCount, aktuariaCount, total }) {
-  const safeTotal = Math.max(1, ilkomCount + stiCount + aktuariaCount);
+const PRODI_GAUGE_PALETTE = [
+  { color: '#38BDF8', dot: 'bg-sky-400' },
+  { color: '#F97316', dot: 'bg-orange-500' },
+  { color: '#10B981', dot: 'bg-emerald-500' },
+  { color: '#A855F7', dot: 'bg-purple-500' },
+  { color: '#EC4899', dot: 'bg-pink-500' },
+  { color: '#EAB308', dot: 'bg-yellow-500' },
+];
+
+function SemiCircularProdiGauge({ breakdown = [], total }) {
+  const safeTotal = Math.max(1, total);
   const radius = 82;
   const cx = 110;
   const cy = 104;
   const semiCircumference = Math.PI * radius;
 
-  const segments = [
-    { key: 'ilkom', label: 'Ilmu Komputer', count: ilkomCount, color: '#38BDF8', dot: 'bg-sky-400' },
-    { key: 'sti', label: 'STI / Sisfo', count: stiCount, color: '#F97316', dot: 'bg-orange-500' },
-    { key: 'aktuaria', label: 'Ilmu Aktuaria', count: aktuariaCount, color: '#10B981', dot: 'bg-emerald-500' },
-  ];
+  const segments = breakdown.map((item, idx) => ({
+    ...item,
+    ...PRODI_GAUGE_PALETTE[idx % PRODI_GAUGE_PALETTE.length],
+  }));
 
-  let offsetAcc = 0;
-  const arcs = segments.map((seg) => {
+  const arcs = segments.reduce((acc, seg) => {
+    const prevOffset =
+      acc.length > 0 ? acc[acc.length - 1].nextOffset : 0;
     const length = (seg.count / safeTotal) * semiCircumference;
     const dashArray = `${length} ${semiCircumference * 2}`;
-    const dashOffset = -offsetAcc;
-    offsetAcc += length;
-    return { ...seg, dashArray, dashOffset, pct: total > 0 ? Math.round((seg.count / safeTotal) * 100) : 0 };
-  });
+    const dashOffset = -prevOffset;
+    acc.push({
+      ...seg,
+      dashArray,
+      dashOffset,
+      nextOffset: prevOffset + length,
+      pct: total > 0 ? Math.round((seg.count / total) * 100) : 0,
+    });
+    return acc;
+  }, []);
 
-  const hasData = ilkomCount + stiCount + aktuariaCount > 0;
+  const hasData = total > 0;
 
   return (
     <div className="editorial-card flex flex-col justify-between p-5">
@@ -162,6 +163,7 @@ function SemiCircularProdiGauge({ ilkomCount, stiCount, aktuariaCount, total }) 
 
 export default function AdminOverview({
   anggotaList = [],
+  prodiList = [],
   tugasList = [],
   jadwalList = [],
   menfestList = [],
@@ -170,21 +172,58 @@ export default function AdminOverview({
   weeklyVisitors = [],
   onNavigate,
 }) {
-  const [todayMeta] = useState(() => getWibTodayMeta());
+  const [todayMeta, setTodayMeta] = useState(() => getWibTodayMeta());
   const [chartTab, setChartTab] = useState('visitors');
   const [hoveredIdx, setHoveredIdx] = useState(null);
+  const cloudActive = isSupabaseConfigured();
 
-  const prodiCounts = useMemo(() => {
-    let ilkom = 0;
-    let sti = 0;
-    let aktuaria = 0;
-    anggotaList.forEach((m) => {
-      const cat = classifyProdi(m?.prodi);
-      if (cat === 'ilkom') ilkom += 1;
-      else if (cat === 'sti') sti += 1;
-      else if (cat === 'aktuaria') aktuaria += 1;
+  useEffect(() => {
+    const timer = setInterval(() => setTodayMeta(getWibTodayMeta()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const prodiBreakdown = useMemo(() => {
+    const countsByKey = new Map();
+    const labelsByKey = new Map();
+
+    (Array.isArray(prodiList) ? prodiList : []).forEach((name) => {
+      const clean = String(name || '').trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      labelsByKey.set(key, clean);
+      countsByKey.set(key, 0);
     });
-    return { ilkom, sti, aktuaria };
+
+    anggotaList.forEach((m) => {
+      const raw = String(m?.prodi || '').trim() || 'Lainnya';
+      const key = raw.toLowerCase();
+      if (!labelsByKey.has(key)) labelsByKey.set(key, raw);
+      countsByKey.set(key, (countsByKey.get(key) || 0) + 1);
+    });
+
+    if (labelsByKey.size === 0) {
+      return [
+        { key: 'ilkom', label: 'Ilmu Komputer', count: 0 },
+        { key: 'sti', label: 'Sistem Teknologi Informasi', count: 0 },
+        { key: 'aktuaria', label: 'Aktuaria', count: 0 },
+      ];
+    }
+
+    return Array.from(labelsByKey.entries()).map(([key, label]) => ({
+      key,
+      label,
+      count: countsByKey.get(key) || 0,
+    }));
+  }, [anggotaList, prodiList]);
+
+  const newestMembers = useMemo(() => {
+    return [...anggotaList]
+      .sort((a, b) => {
+        const aMs = a?.created_at ? new Date(a.created_at).getTime() : 0;
+        const bMs = b?.created_at ? new Date(b.created_at).getTime() : 0;
+        return (Number.isFinite(bMs) ? bMs : 0) - (Number.isFinite(aMs) ? aMs : 0);
+      })
+      .slice(0, 5);
   }, [anggotaList]);
 
   const tugasAktifList = useMemo(() => tugasList.filter(isTugasAktif), [tugasList]);
@@ -315,15 +354,14 @@ export default function AdminOverview({
 
           <div className="relative z-10 mt-4 space-y-3">
             <div className="flex flex-wrap gap-1.5">
-              <span className="font-mono-tech rounded-full border border-sky-400/25 bg-sky-500/10 px-2.5 py-1 text-[10px] font-bold text-sky-300">
-                ILKOM: {prodiCounts.ilkom}
-              </span>
-              <span className="font-mono-tech rounded-full border border-orange-400/25 bg-orange-500/10 px-2.5 py-1 text-[10px] font-bold text-orange-300">
-                STI: {prodiCounts.sti}
-              </span>
-              <span className="font-mono-tech rounded-full border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
-                Aktuaria: {prodiCounts.aktuaria}
-              </span>
+              {prodiBreakdown.slice(0, 4).map((item) => (
+                <span
+                  key={item.key}
+                  className="font-mono-tech rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold text-zinc-200"
+                >
+                  {item.label}: {item.count}
+                </span>
+              ))}
             </div>
 
             <button
@@ -387,7 +425,7 @@ export default function AdminOverview({
                 <AnimatedCounter value={menfestList.length} />
               </p>
               <p className="mt-0.5 text-[11px] font-semibold text-[var(--muted)]">
-                Menfest Pending
+                Menfest Aktif (7 Hari)
               </p>
             </div>
           </button>
@@ -440,9 +478,7 @@ export default function AdminOverview({
         {/* 3. Sebaran Prodi Gauge */}
         <div className="lg:col-span-4">
           <SemiCircularProdiGauge
-            ilkomCount={prodiCounts.ilkom}
-            stiCount={prodiCounts.sti}
-            aktuariaCount={prodiCounts.aktuaria}
+            breakdown={prodiBreakdown}
             total={anggotaList.length}
           />
         </div>
@@ -623,22 +659,26 @@ export default function AdminOverview({
                           fill={isActive ? 'rgba(249,115,22,0.08)' : 'transparent'}
                           rx="8"
                         />
-                        <rect
-                          x={centerX - barW - 2}
-                          y={baseline - kuliahH}
-                          width={barW}
-                          height={Math.max(2, kuliahH)}
-                          rx="4"
-                          fill="#F97316"
-                        />
-                        <rect
-                          x={centerX + 2}
-                          y={baseline - tugasH}
-                          width={barW}
-                          height={Math.max(2, tugasH)}
-                          rx="4"
-                          fill="#38BDF8"
-                        />
+                        {d.kuliah > 0 && (
+                          <rect
+                            x={centerX - barW - 2}
+                            y={baseline - Math.max(4, kuliahH)}
+                            width={barW}
+                            height={Math.max(4, kuliahH)}
+                            rx="4"
+                            fill="#F97316"
+                          />
+                        )}
+                        {d.tugas > 0 && (
+                          <rect
+                            x={centerX + 2}
+                            y={baseline - Math.max(4, tugasH)}
+                            width={barW}
+                            height={Math.max(4, tugasH)}
+                            rx="4"
+                            fill="#38BDF8"
+                          />
+                        )}
                         <text
                           x={centerX}
                           y={chartH - 10}
@@ -687,7 +727,7 @@ export default function AdminOverview({
         {/* 2. Pusat Komando / Aksi Cepat */}
         <section className="editorial-card flex flex-col justify-between p-5 lg:col-span-5">
           <div>
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-extrabold text-[var(--text)] sm:text-base">
                   Pusat Komando
@@ -696,9 +736,19 @@ export default function AdminOverview({
                   Akses cepat manajemen konten kelas
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Realtime Aktif
+              <span
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold ${
+                  cloudActive
+                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                    : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    cloudActive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                  }`}
+                />
+                {cloudActive ? 'Realtime Aktif' : 'Mode Lokal'}
               </span>
             </div>
 
@@ -804,7 +854,7 @@ export default function AdminOverview({
             </p>
           ) : (
             <div className="divide-y divide-[var(--border)]">
-              {anggotaList.slice(0, 5).map((member) => (
+              {newestMembers.map((member) => (
                 <div
                   key={member.id}
                   className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-0"
@@ -831,7 +881,7 @@ export default function AdminOverview({
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono-tech shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
+                  <span className="font-mono-tech max-w-[130px] truncate shrink-0 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
                     {member.prodi}
                   </span>
                 </div>
@@ -880,7 +930,7 @@ export default function AdminOverview({
                       <span
                         className={`font-mono-tech shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
                           isUrgent
-                            ? 'badge-shimmer border-orange-500/40 bg-orange-500/15 text-orange-500 dark:text-orange-300'
+                            ? 'badge-shimmer border-orange-500/40 bg-orange-500/15 text-orange-700 dark:text-orange-300'
                             : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted)]'
                         }`}
                       >

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { jadwalPelajaran as dummyJadwal } from '../data/dummy';
 import { safeGet } from '../utils/storage';
+import { isSupabaseConfigured } from '../lib/supabase';
 import { matchesJadwalProdi, getJadwalClassBadge } from '../utils/jadwalFilter';
 
 const WIB_TIMEZONE = 'Asia/Jakarta';
@@ -267,7 +268,7 @@ function ClassRow({ item, isNext }) {
   return (
     <li
       className={`relative flex gap-3.5 rounded-2xl border p-4 transition-colors ${style.card} ${
-        item.state === 'done' ? 'opacity-65' : ''
+        item.state === 'done' ? 'border-dashed' : ''
       }`}
     >
       {/* Blok waktu */}
@@ -295,7 +296,7 @@ function ClassRow({ item, isNext }) {
                 {badge.label}
               </span>
             </div>
-            <h3 className="truncate text-sm font-bold text-[var(--text)] leading-snug">
+            <h3 className="line-clamp-2 text-sm font-bold text-[var(--text)] leading-snug">
               {item.mapel || 'Mata kuliah'}
             </h3>
             <p className="mt-0.5 truncate text-xs font-medium text-[var(--muted)]">
@@ -380,22 +381,24 @@ export default function JadwalHariIniLive({
   setSelectedProdi,
   setActivePage,
 }) {
-  const [now, setNow] = useState(() => new Date());
+  const [nowMs, setNowMs] = useState(() => Date.now());
   // `null` = belum ada event sinkron; objek = hasil pembacaan storage terakhir.
   // Data kosong tetap dihormati agar penghapusan jadwal oleh admin tercermin.
   const [storageSnapshot, setStorageSnapshot] = useState(null);
 
   // Perbarui status kelas tiap 30 detik (jam detik dirender terpisah di WibClock).
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 30000);
+    const timer = setInterval(() => setNowMs(Date.now()), 30000);
     return () => clearInterval(timer);
   }, []);
 
-  // Sinkronisasi dengan perubahan jadwal dari Admin / tab lain.
+  // Sinkronisasi dengan perubahan jadwal dari Admin / tab lain;
+  // snapshot hanya berlaku untuk referensi `jadwalList` saat event diterima.
   useEffect(() => {
-    const syncFromStorage = () => setStorageSnapshot(readStoredJadwal());
+    const syncFromStorage = () =>
+      setStorageSnapshot({ data: readStoredJadwal(), forProp: jadwalList });
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') setNow(new Date());
+      if (document.visibilityState === 'visible') setNowMs(Date.now());
     };
 
     window.addEventListener('storage', syncFromStorage);
@@ -407,23 +410,26 @@ export default function JadwalHariIniLive({
       window.removeEventListener('classhub:jadwal-updated', syncFromStorage);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, []);
+  }, [jadwalList]);
 
   // Prioritas sumber data:
-  // 1. snapshot terbaru dari event admin / tab lain,
-  // 2. localStorage ('classhub_jadwal_v2' lalu 'classhub_jadwal') — selalu
-  //    ditulis ulang oleh helper Supabase, jadi paling mutakhir,
-  // 3. state `jadwalList` dari App,
-  // 4. dummy.js bila semuanya kosong.
-  // Array kosong dari storage tetap dihormati agar penghapusan jadwal oleh
-  // admin langsung tercermin, alih-alih memunculkan dummy lagi.
+  // 1. snapshot terbaru untuk prop saat ini dari event admin / tab lain,
+  // 2. state `jadwalList` dari App (sumber utama Supabase),
+  // 3. cache localStorage bila `jadwalList` kosong/belum siap,
+  // 4. dummy.js hanya bila Supabase belum dikonfigurasi.
   const jadwalSource = useMemo(() => {
-    if (Array.isArray(storageSnapshot)) return storageSnapshot;
+    if (storageSnapshot && storageSnapshot.forProp === jadwalList && Array.isArray(storageSnapshot.data)) {
+      return storageSnapshot.data;
+    }
+
+    if (Array.isArray(jadwalList) && jadwalList.length > 0) return jadwalList;
 
     const stored = readStoredJadwal();
     if (Array.isArray(stored)) return stored;
 
-    if (Array.isArray(jadwalList) && jadwalList.length > 0) return jadwalList;
+    if (Array.isArray(jadwalList)) {
+      return isSupabaseConfigured() ? jadwalList : flattenDummyJadwal();
+    }
     return flattenDummyJadwal();
   }, [jadwalList, storageSnapshot]);
 
@@ -431,8 +437,8 @@ export default function JadwalHariIniLive({
     typeof selectedProdi === 'string' && selectedProdi.trim() ? selectedProdi.trim() : 'Semua';
   const filterActive = activeProdi !== 'Semua';
 
-  const wib = getWibNow(now);
-  const todayName = wib.dayName || HARI_ORDER[(now.getDay() + 6) % 7];
+  const wib = useMemo(() => getWibNow(new Date(nowMs)), [nowMs]);
+  const todayName = wib.dayName;
 
   const todayClasses = useMemo(
     () => buildDayClasses(jadwalSource, todayName, activeProdi),
@@ -444,7 +450,7 @@ export default function JadwalHariIniLive({
     [jadwalSource, todayName],
   );
 
-  const nextStudyDay = useMemo(() => {
+  const nextStudyDay = (() => {
     const startIndex = HARI_ORDER.indexOf(todayName);
     if (startIndex === -1) return null;
 
@@ -454,7 +460,7 @@ export default function JadwalHariIniLive({
       if (items.length > 0) return { name, items, offset };
     }
     return null;
-  }, [jadwalSource, todayName, activeProdi]);
+  })();
 
   const enrichedClasses = todayClasses.map((item) =>
     resolveClassState(item, wib.secondsOfDay),

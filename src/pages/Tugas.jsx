@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { initialProdi } from '../data/dummy';
 import { getTugasList } from '../lib/supabase';
 import {
@@ -10,51 +10,106 @@ import {
 import { SkeletonTugasGrid } from '../components/SkeletonLoader';
 
 export default function Tugas({ prodiList = initialProdi, tugasList: initialTugas, tugasLoading, onUpdateTugas }) {
-  const [tugasList, setTugasList] = useState(Array.isArray(initialTugas) && initialTugas.length > 0 ? initialTugas : []);
-  const [loading, setLoading] = useState(false);
+  const [fetchedTugas, setFetchedTugas] = useState(null);
+  const [loading, setLoading] = useState(
+    () => !(Array.isArray(initialTugas) && initialTugas.length > 0),
+  );
+  const [fetchError, setFetchError] = useState('');
   const [isCloud, setIsCloud] = useState(false);
   const [filterStatus, setFilterStatus] = useState('Semua');
   const [filterProdi, setFilterProdi] = useState('Semua');
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const hasFetchedRef = useRef(false);
 
-  // Fetch tugas dari Supabase / localStorage
-  const fetchTugas = useCallback(async () => {
+  const tugasList = Array.isArray(fetchedTugas)
+    ? fetchedTugas
+    : Array.isArray(initialTugas)
+      ? initialTugas
+      : [];
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const reloadTugas = () => {
     setLoading(true);
-    try {
-      const { data, isSupabase } = await getTugasList();
-      if (Array.isArray(data)) {
-        setTugasList(data);
-        onUpdateTugas?.(data);
-      }
-      setIsCloud(isSupabase);
-    } catch (err) {
-      console.warn('Gagal fetch tugas:', err);
-    } finally {
-      setLoading(false);
-    }
+    setFetchError('');
+    getTugasList()
+      .then(({ data, isSupabase }) => {
+        if (Array.isArray(data)) {
+          setFetchedTugas(data);
+          onUpdateTugas?.(data);
+        }
+        setIsCloud(isSupabase);
+      })
+      .catch((err) => {
+        console.warn('Gagal fetch tugas:', err);
+        setFetchError(err?.message || 'Gagal memuat daftar tugas dari server.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  // Fetch tugas dari Supabase / localStorage tanpa menutup data terhidrasi dengan spinner
+  useEffect(() => {
+    if (hasFetchedRef.current) return undefined;
+    hasFetchedRef.current = true;
+    let isMounted = true;
+
+    getTugasList()
+      .then(({ data, isSupabase }) => {
+        if (!isMounted) return;
+        if (Array.isArray(data)) {
+          setFetchedTugas(data);
+          onUpdateTugas?.(data);
+        }
+        setIsCloud(isSupabase);
+      })
+      .catch((err) => {
+        console.warn('Gagal fetch tugas:', err);
+        if (isMounted) setFetchError(err?.message || 'Gagal memuat daftar tugas dari server.');
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, [onUpdateTugas]);
 
-  useEffect(() => {
-    if (Array.isArray(initialTugas)) {
-      setTugasList(initialTugas);
-    }
-  }, [initialTugas]);
+  const activeFilterProdi =
+    filterProdi === 'Semua' ||
+    prodiList.some(p => String(p).trim().toLowerCase() === filterProdi.trim().toLowerCase())
+      ? filterProdi
+      : 'Semua';
 
-  useEffect(() => {
-    if (hasFetchedRef.current) return;
-    hasFetchedRef.current = true;
-    fetchTugas();
-  }, [fetchTugas]);
+  const filteredTugas = tugasList
+    .filter(t => {
+      const effectiveStatus = getEffectiveTugasStatus(t, nowMs);
+      const matchStatus = filterStatus === 'Semua' || effectiveStatus === filterStatus;
+      const itemProdi = String(t.prodi || '').trim().toLowerCase();
+      const matchProdi =
+        activeFilterProdi === 'Semua' ||
+        itemProdi === activeFilterProdi.trim().toLowerCase() ||
+        itemProdi === '' ||
+        itemProdi === 'semua' ||
+        itemProdi === 'semua prodi';
+      return matchStatus && matchProdi;
+    })
+    .sort((a, b) => {
+      const aActive = getEffectiveTugasStatus(a, nowMs) === TUGAS_STATUS_AKTIF;
+      const bActive = getEffectiveTugasStatus(b, nowMs) === TUGAS_STATUS_AKTIF;
+      if (aActive !== bActive) return aActive ? -1 : 1;
+      const aTime = parseTugasDeadline(a.deadline, nowMs).timestamp ?? Number.MAX_SAFE_INTEGER;
+      const bTime = parseTugasDeadline(b.deadline, nowMs).timestamp ?? Number.MAX_SAFE_INTEGER;
+      return aTime - bTime;
+    });
 
-  const filteredTugas = tugasList.filter(t => {
-    const effectiveStatus = getEffectiveTugasStatus(t);
-    const matchStatus = filterStatus === 'Semua' || effectiveStatus === filterStatus;
-    const matchProdi = filterProdi === 'Semua' || t.prodi === filterProdi || t.prodi === 'Semua';
-    return matchStatus && matchProdi;
-  });
-
-  const countAdaTugas = tugasList.filter(t => getEffectiveTugasStatus(t) === TUGAS_STATUS_AKTIF).length;
-  const countTugasSelesai = tugasList.filter(t => getEffectiveTugasStatus(t) === TUGAS_STATUS_SELESAI).length;
+  const countAdaTugas = tugasList.filter(t => getEffectiveTugasStatus(t, nowMs) === TUGAS_STATUS_AKTIF).length;
+  const countTugasSelesai = tugasList.filter(t => getEffectiveTugasStatus(t, nowMs) === TUGAS_STATUS_SELESAI).length;
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
@@ -143,9 +198,12 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
 
           {/* Prodi Select */}
           <div className="flex w-full items-center gap-2 text-xs sm:w-auto">
-            <span className="font-mono-tech shrink-0 text-[11px] font-semibold text-[var(--muted)]">Filter Prodi:</span>
+            <label htmlFor="tugas-prodi-filter" className="font-mono-tech shrink-0 text-[11px] font-semibold text-[var(--muted)]">
+              Filter Prodi:
+            </label>
             <select
-              value={filterProdi}
+              id="tugas-prodi-filter"
+              value={activeFilterProdi}
               onChange={e => setFilterProdi(e.target.value)}
               className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] outline-none transition-colors focus:border-[var(--muted)] sm:w-auto"
             >
@@ -159,6 +217,20 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
           </div>
         </div>
       </div>
+
+      {/* Error State */}
+      {fetchError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-300">
+          <span>{fetchError}</span>
+          <button
+            type="button"
+            onClick={reloadTugas}
+            className="rounded-lg bg-rose-600 px-3 py-1 font-bold text-white hover:bg-rose-700"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
 
       {/* Loading State */}
       {(loading || tugasLoading) && <SkeletonTugasGrid count={6} />}
@@ -183,8 +255,8 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
               isValid: isValidDate,
               isExpired,
               diffDays,
-            } = parseTugasDeadline(t.deadline);
-            const effectiveStatus = getEffectiveTugasStatus(t);
+            } = parseTugasDeadline(t.deadline, nowMs);
+            const effectiveStatus = getEffectiveTugasStatus(t, nowMs);
             const isSelesai = effectiveStatus === TUGAS_STATUS_SELESAI;
             const isUrgent = !isSelesai && isValidDate && diffDays <= 1;
 
@@ -248,6 +320,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
                             day: 'numeric',
                             month: 'short',
                             year: 'numeric',
+                            timeZone: 'Asia/Jakarta',
                           })
                         : 'Format tanggal tidak valid'}
                       {isValidDate && (
@@ -256,9 +329,11 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
                             ? ' (Deadline lewat)'
                             : isSelesai
                               ? ' (Selesai)'
-                              : diffDays <= 1
-                                ? ' (Besok!)'
-                                : ` (${Math.max(0, diffDays)} hari lagi)`}
+                              : diffDays <= 0
+                                ? ' (Hari ini!)'
+                                : diffDays === 1
+                                  ? ' (Besok!)'
+                                  : ` (${diffDays} hari lagi)`}
                         </span>
                       )}
                     </span>

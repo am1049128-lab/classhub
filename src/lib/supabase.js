@@ -1,10 +1,17 @@
 import { createClient } from "@supabase/supabase-js";
 import {
+  classInfo as defaultClassInfo,
+  initialProdi,
   siswa as initialSiswa,
   jadwalPelajaran as dummyJadwal,
   initialTugas as dummyTugas,
 } from "../data/dummy";
 import { safeGet, safeSet, safeRemove } from "../utils/storage";
+import {
+  SEVEN_DAYS_MS,
+  filterAndSortActiveMenfest,
+  isMenfestActive,
+} from "../utils/menfestDate";
 
 const asTrimmedString = (value) =>
   typeof value === "string" ? value.trim() : "";
@@ -12,6 +19,29 @@ const sameId = (a, b) => String(a) === String(b);
 const emitWindowEvent = (name) => {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(name));
 };
+const RASTER_DATA_URL_RE =
+  /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=\s]+$/i;
+
+export function sanitizeMediaUrl(value) {
+  const raw = asTrimmedString(value);
+  if (!raw) return "";
+  if (RASTER_DATA_URL_RE.test(raw)) return raw;
+  if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return raw;
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+export function sanitizeInstagramHandle(value) {
+  const cleaned = asTrimmedString(value).replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
+  return cleaned ? `@${cleaned}` : "";
+}
 
 // Mendapatkan konfigurasi Supabase (mendukung .env dan input lewat UI Super Admin)
 export function getSupabaseConfig() {
@@ -125,10 +155,16 @@ export function onAuthStateChange(callback) {
 // Uji koneksi Supabase
 export async function testSupabaseConnection(customUrl, customKey) {
   try {
-    const url = customUrl || getSupabaseConfig().url;
-    const key = customKey || getSupabaseConfig().key;
+    const url = asTrimmedString(customUrl || getSupabaseConfig().url);
+    const key = asTrimmedString(customKey || getSupabaseConfig().key);
     if (!url || !key)
       return { success: false, error: "URL dan Anon Key wajib diisi" };
+    if (!/^https?:\/\//i.test(url)) {
+      return {
+        success: false,
+        error: "URL Supabase harus diawali https:// atau http://.",
+      };
+    }
 
     const client = createClient(url, key, { auth: { persistSession: false } });
     const { error } = await client.from("menfest").select("id").limit(1);
@@ -162,15 +198,56 @@ export function saveSupabaseConfig(url, key) {
   const cleanUrl = asTrimmedString(url);
   const cleanKey = asTrimmedString(key);
 
+  if (cleanUrl && !/^https?:\/\//i.test(cleanUrl)) {
+    throw new Error("URL Supabase harus diawali https:// atau http://.");
+  }
+
   if (cleanUrl) safeSet("classhub_supabase_url", cleanUrl);
   else safeRemove("classhub_supabase_url");
 
   if (cleanKey) safeSet("classhub_supabase_key", cleanKey);
   else safeRemove("classhub_supabase_key");
 
+  if (ephemeralVisitorTimer) {
+    clearTimeout(ephemeralVisitorTimer);
+    ephemeralVisitorTimer = null;
+  }
+  if (ephemeralProdiTimer) {
+    clearTimeout(ephemeralProdiTimer);
+    ephemeralProdiTimer = null;
+  }
+  if (ephemeralClassInfoTimer) {
+    clearTimeout(ephemeralClassInfoTimer);
+    ephemeralClassInfoTimer = null;
+  }
+  if (ephemeralAnggotaTimer) {
+    clearTimeout(ephemeralAnggotaTimer);
+    ephemeralAnggotaTimer = null;
+  }
+
+  pendingVisitorBroadcast = null;
+  pendingProdiBroadcast = null;
+  pendingClassInfoBroadcast = null;
+  pendingAnggotaBroadcast = null;
+
+  try {
+    supabaseInstance?.removeAllChannels?.();
+  } catch (err) {
+    console.warn("Gagal menutup channel Supabase lama:", err);
+  }
+
   supabaseInstance = null;
+  lastUrl = "";
+  lastKey = "";
   visitorChannel = null;
   visitorChannelSubscribed = false;
+  prodiChannel = null;
+  prodiChannelSubscribed = false;
+  classInfoChannel = null;
+  classInfoChannelSubscribed = false;
+  anggotaChannel = null;
+  anggotaChannelSubscribed = false;
+  emitWindowEvent("classhub:supabase-config-updated");
 }
 
 // ==========================================
@@ -179,21 +256,19 @@ export function saveSupabaseConfig(url, key) {
 const MENFEST_STORAGE_KEY = "classhub_menfest_live_v2";
 
 export async function getMenfestList() {
-  const sevenDaysAgo = new Date(
-    Date.now() - 7 * 24 * 60 * 60 * 1000,
-  ).toISOString();
-  const isFresh = (item) => item?.created_at && item.created_at >= sevenDaysAgo;
+  const nowMs = Date.now();
+  const sevenDaysAgoISOString = new Date(nowMs - SEVEN_DAYS_MS).toISOString();
   const client = getSupabaseClient();
   if (client) {
     try {
       const { data, error } = await client
         .from("menfest")
         .select("*")
-        .gte("created_at", sevenDaysAgo)
+        .gte("created_at", sevenDaysAgoISOString)
         .order("created_at", { ascending: false });
 
       if (!error && Array.isArray(data)) {
-        const freshItems = data.filter(isFresh);
+        const freshItems = filterAndSortActiveMenfest(data, nowMs);
         const freshIds = freshItems
           .map((item) => Number(item.id))
           .filter((num) => Number.isInteger(num) && num > 0);
@@ -256,15 +331,18 @@ export async function getMenfestList() {
         });
         safeSet(MENFEST_STORAGE_KEY, merged);
 
-        // Cleanup cloud lama bersifat best-effort; RLS atau kegagalan jaringan
-        // tidak boleh menghalangi feed yang sudah berhasil dimuat.
+        // Cleanup cloud lama hanya dijalankan jika ada sesi admin terautentikasi
+        // agar browser pengunjung publik (anon) tidak mengirim DELETE yang ditolak RLS.
         try {
-          const { error: cleanupError } = await client
-            .from("menfest")
-            .delete()
-            .lt("created_at", sevenDaysAgo);
-          if (cleanupError)
-            console.warn("Menfest cleanup dilewati:", cleanupError.message);
+          const { data: sessionData } = await client.auth.getSession();
+          if (sessionData?.session) {
+            const { error: cleanupError } = await client
+              .from("menfest")
+              .delete()
+              .lt("created_at", sevenDaysAgoISOString);
+            if (cleanupError)
+              console.warn("Menfest cleanup dilewati:", cleanupError.message);
+          }
         } catch (cleanupException) {
           console.warn(
             "Menfest cleanup exception, feed tetap digunakan:",
@@ -283,7 +361,10 @@ export async function getMenfestList() {
   }
 
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
-  const fresh = Array.isArray(saved) ? saved.filter(isFresh) : [];
+  const fresh = filterAndSortActiveMenfest(
+    Array.isArray(saved) ? saved.filter((item) => isMenfestActive(item, nowMs)) : [],
+    nowMs,
+  );
   safeSet(MENFEST_STORAGE_KEY, fresh);
   return { data: fresh, isSupabase: false };
 }
@@ -300,32 +381,26 @@ export async function addMenfest(item) {
   };
 
   const client = getSupabaseClient();
-  let inserted = null;
+  if (!client) {
+    throw new Error("Supabase belum dikonfigurasi. Pesan tidak dapat dikirim ke server.");
+  }
 
-  if (client) {
-    try {
-      const { data, error } = await client
-        .from("menfest")
-        .insert([payload])
-        .select()
-        .single();
+  const { data, error } = await client
+    .from("menfest")
+    .insert([payload])
+    .select()
+    .single();
 
-      if (!error && data) {
-        inserted = data;
-      } else {
-        console.warn("Insert Supabase gagal, simpan lokal:", error?.message);
-      }
-    } catch (err) {
-      console.warn("Insert Supabase exception:", err);
-    }
+  if (error || !data) {
+    console.warn("Insert menfest Supabase gagal:", error?.message);
+    throw new Error(error?.message || "Gagal mengirim menfest ke server Supabase.");
   }
 
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const record = inserted || { ...payload, id: Date.now() };
-  safeSet(MENFEST_STORAGE_KEY, [record, ...current]);
+  safeSet(MENFEST_STORAGE_KEY, [data, ...current]);
 
-  return record;
+  return data;
 }
 
 export async function addMenfestReply(id, reply) {
@@ -403,50 +478,31 @@ export async function toggleLikeMenfest(id, currentLikes = 0) {
   let synced = false;
   const client = getSupabaseClient();
 
-  if (client) {
-    try {
-      const numericId = Number(id);
-      if (Number.isInteger(numericId) && numericId > 0) {
-        const { data: rpcLikes, error: rpcError } = await client.rpc(
-          "increment_menfest_likes",
-          { row_id: numericId },
-        );
-
-        if (!rpcError && typeof rpcLikes === "number") {
-          finalLikes = rpcLikes;
-          synced = true;
-        } else {
-          if (rpcError) {
-            console.warn(
-              "RPC increment_menfest_likes belum tersedia/gagal, mencoba update langsung:",
-              rpcError.message,
-            );
-          }
-          const { data: updatedRow, error: updateError } = await client
-            .from("menfest")
-            .update({ likes: optimisticLikes })
-            .eq("id", id)
-            .select("likes")
-            .maybeSingle();
-
-          if (
-            !updateError &&
-            updatedRow &&
-            typeof updatedRow.likes === "number"
-          ) {
-            finalLikes = updatedRow.likes;
-            synced = true;
-          } else if (updateError) {
-            console.warn("Gagal update like di Supabase:", updateError.message);
-          }
-        }
-      }
-    } catch (err) {
-      console.warn("Gagal update like di Supabase:", err);
-    }
+  if (!client) {
+    throw new Error("Supabase belum dikonfigurasi.");
   }
 
-  // Update local storage
+  const numericId = Number(id);
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw new Error("ID menfest tidak valid untuk disinkronkan ke server.");
+  }
+
+  const { data: rpcLikes, error: rpcError } = await client.rpc(
+    "increment_menfest_likes",
+    { row_id: numericId },
+  );
+
+  if (!rpcError && typeof rpcLikes === "number") {
+    finalLikes = rpcLikes;
+    synced = true;
+  } else {
+    throw new Error(
+      rpcError?.message ||
+        "Gagal menyimpan like menfest ke server. Pastikan fungsi RPC increment_menfest_likes aktif.",
+    );
+  }
+
+  // Update cache lokal setelah server sukses
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
   const updated = current.map((m) =>
@@ -457,15 +513,13 @@ export async function toggleLikeMenfest(id, currentLikes = 0) {
 }
 
 export async function deleteMenfestItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client.from("menfest").delete().eq("id", id);
-    if (error) {
-      console.warn("Gagal delete menfest di Supabase:", error.message);
-      throw new Error(
-        error.message || "Gagal menghapus pesan Menfest di server.",
-      );
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client.from("menfest").delete().eq("id", id);
+  if (error) {
+    console.warn("Gagal delete menfest di Supabase:", error.message);
+    throw new Error(
+      error.message || "Gagal menghapus pesan Menfest di server.",
+    );
   }
 
   const saved = safeGet(MENFEST_STORAGE_KEY, []);
@@ -496,6 +550,10 @@ export async function getAnggotaList() {
         const normalized = data.map((item) => ({
           ...item,
           nim: item.nim || "-",
+          photo:
+            sanitizeMediaUrl(item.photo) ||
+            `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || "user")}`,
+          instagram: sanitizeInstagramHandle(item.instagram),
         }));
         safeSet(ANGGOTA_STORAGE_KEY, normalized);
         return { data: normalized, isSupabase: true };
@@ -510,45 +568,51 @@ export async function getAnggotaList() {
     const normalized = saved.map((item) => ({
       ...item,
       nim: item.nim || "-",
+      photo:
+        sanitizeMediaUrl(item.photo) ||
+        `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name || "user")}`,
+      instagram: sanitizeInstagramHandle(item.instagram),
     }));
     return { data: normalized, isSupabase: false };
   }
-  const seeded = Array.isArray(initialSiswa)
-    ? initialSiswa.map((item) => ({
-        ...item,
-        nim: item.nim || "-",
-      }))
-    : [];
-  safeSet(ANGGOTA_STORAGE_KEY, seeded);
-  return { data: seeded, isSupabase: false };
+  if (!client) {
+    const seeded = Array.isArray(initialSiswa)
+      ? initialSiswa.map((item) => ({
+          ...item,
+          nim: item.nim || "-",
+        }))
+      : [];
+    return { data: seeded, isSupabase: false };
+  }
+  return { data: [], isSupabase: false };
 }
 
 export async function saveAnggota(item) {
-  const client = getSupabaseClient();
+  const client = await requireAuthenticatedAdminClient();
   const id = item.id || `mhs_${Date.now()}`;
+  const cleanName = asTrimmedString(item.name);
+  const safePhoto = sanitizeMediaUrl(item.photo);
   const record = {
     id: String(id),
-    name: item.name,
-    nickname: item.nickname || item.name.split(" ")[0],
-    prodi: item.prodi || "Ilmu Komputer",
-    nim: item.nim || "-",
-    birthday: item.birthday || "2005-01-01",
-    quote: item.quote || "Semangat menuntut ilmu!",
+    name: cleanName,
+    nickname: asTrimmedString(item.nickname) || cleanName.split(" ")[0],
+    prodi: asTrimmedString(item.prodi) || "Ilmu Komputer",
+    nim: asTrimmedString(item.nim) || "-",
+    birthday: asTrimmedString(item.birthday) || "",
+    quote: asTrimmedString(item.quote) || "Semangat menuntut ilmu!",
     photo:
-      item.photo ||
-      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(item.name)}`,
-    instagram: item.instagram || "",
+      safePhoto ||
+      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(cleanName)}`,
+    instagram: sanitizeInstagramHandle(item.instagram),
     created_at: item.created_at || new Date().toISOString(),
   };
 
-  if (client) {
-    const { error } = await client.from("anggota").upsert([record]);
-    if (error) {
-      console.warn("Supabase save anggota error:", error.message);
-      throw new Error(
-        error.message || "Gagal menyimpan data anggota ke server.",
-      );
-    }
+  const { error } = await client.from("anggota").upsert([record]);
+  if (error) {
+    console.warn("Supabase save anggota error:", error.message);
+    throw new Error(
+      error.message || "Gagal menyimpan data anggota ke server.",
+    );
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
@@ -558,29 +622,31 @@ export async function saveAnggota(item) {
     ...current.filter((existing) => !sameId(existing.id, record.id)),
   ];
   safeSet(ANGGOTA_STORAGE_KEY, updated);
+  broadcastAnggotaUpdate({ action: "save", id: record.id });
+  emitWindowEvent("classhub:anggota-updated");
 
   return record;
 }
 
 export async function deleteAnggotaItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client
-      .from("anggota")
-      .delete()
-      .eq("id", String(id));
-    if (error) {
-      console.warn("Supabase delete anggota error:", error.message);
-      throw new Error(
-        error.message || "Gagal menghapus data anggota dari server.",
-      );
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client
+    .from("anggota")
+    .delete()
+    .eq("id", String(id));
+  if (error) {
+    console.warn("Supabase delete anggota error:", error.message);
+    throw new Error(
+      error.message || "Gagal menghapus data anggota dari server.",
+    );
   }
 
   const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
   const updated = current.filter((item) => !sameId(item.id, id));
   safeSet(ANGGOTA_STORAGE_KEY, updated);
+  broadcastAnggotaUpdate({ action: "delete", id: String(id) });
+  emitWindowEvent("classhub:anggota-updated");
   return true;
 }
 
@@ -647,15 +713,17 @@ export async function getJadwalList() {
     }
   }
 
-  // Seed dari dummy: konversi format objek per-hari ke flat array
-  const seeded = [];
-  for (const [hari, list] of Object.entries(dummyJadwal)) {
-    for (const item of list) {
-      seeded.push({ ...item, hari, id: seeded.length + 1 });
+  // Seed dari dummy hanya jika Supabase belum dikonfigurasi sama sekali (tanpa menyimpan ke localStorage)
+  if (!client) {
+    const seeded = [];
+    for (const [hari, list] of Object.entries(dummyJadwal)) {
+      for (const item of list) {
+        seeded.push({ ...item, hari, id: seeded.length + 1 });
+      }
     }
+    return { data: seeded, isSupabase: false };
   }
-  safeSet(JADWAL_STORAGE_KEY, seeded);
-  return { data: seeded, isSupabase: false };
+  return { data: [], isSupabase: false };
 }
 
 /**
@@ -672,38 +740,26 @@ export async function addJadwal(item) {
     created_at: new Date().toISOString(),
   };
 
-  const client = getSupabaseClient();
-  let inserted = null;
+  const client = await requireAuthenticatedAdminClient();
 
-  if (client) {
-    try {
-      const { data, error } = await client
-        .from("jadwal")
-        .insert([payload])
-        .select()
-        .single();
+  const { data, error } = await client
+    .from("jadwal")
+    .insert([payload])
+    .select()
+    .single();
 
-      if (!error && data) {
-        inserted = data;
-      } else {
-        console.warn(
-          "Insert jadwal Supabase gagal, simpan lokal:",
-          error?.message,
-        );
-      }
-    } catch (err) {
-      console.warn("Insert jadwal Supabase exception:", err);
-    }
+  if (error || !data) {
+    console.warn("Insert jadwal Supabase gagal:", error?.message);
+    throw new Error(error?.message || "Gagal menambah jadwal ke server Supabase.");
   }
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const record = inserted || { ...payload, id: Date.now() };
-  const updated = [record, ...current];
+  const updated = [data, ...current];
   safeSet(JADWAL_STORAGE_KEY, updated);
-  window.dispatchEvent(new Event("classhub:jadwal-updated"));
+  emitWindowEvent("classhub:jadwal-updated");
 
-  return record;
+  return data;
 }
 
 /**
@@ -719,104 +775,34 @@ export async function addJadwalBatch(items) {
     ruangan: item.ruangan || null,
     created_at: new Date().toISOString(),
   }));
-  const client = getSupabaseClient();
-  let inserted = null;
+  const client = await requireAuthenticatedAdminClient();
 
-  if (client) {
-    try {
-      const { data, error } = await client
-        .from("jadwal")
-        .insert(payloads)
-        .select();
-      if (!error && Array.isArray(data)) {
-        inserted = data;
-      } else {
-        console.warn(
-          "Insert batch jadwal Supabase gagal, simpan lokal:",
-          error?.message,
-        );
-      }
-    } catch (err) {
-      console.warn("Insert batch jadwal Supabase exception:", err);
-    }
+  const { data, error } = await client
+    .from("jadwal")
+    .insert(payloads)
+    .select();
+
+  if (error || !Array.isArray(data)) {
+    console.warn("Insert batch jadwal Supabase gagal:", error?.message);
+    throw new Error(error?.message || "Gagal memuat batch jadwal ke server Supabase.");
   }
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const records =
-    inserted ||
-    payloads.map((payload, index) => ({
-      ...payload,
-      id: Date.now() + index,
-    }));
-  safeSet(JADWAL_STORAGE_KEY, [...records, ...current]);
-  window.dispatchEvent(new Event("classhub:jadwal-updated"));
-  return records;
-}
-
-/**
- * Update data jadwal kuliah berdasarkan id.
- */
-export async function updateJadwal(id, updates) {
-  const payload = {
-    ...(updates.hari !== undefined && { hari: updates.hari }),
-    ...(updates.prodi !== undefined && { prodi: updates.prodi || "Semua" }),
-    ...(updates.jam !== undefined && { jam: updates.jam }),
-    ...(updates.mapel !== undefined && { mapel: updates.mapel }),
-    ...(updates.guru !== undefined && { guru: updates.guru || null }),
-    ...(updates.ruangan !== undefined && { ruangan: updates.ruangan || null }),
-  };
-
-  const client = getSupabaseClient();
-  let updatedRecord = null;
-
-  if (client) {
-    try {
-      const { data, error } = await client
-        .from("jadwal")
-        .update(payload)
-        .eq("id", id)
-        .select()
-        .single();
-
-      if (!error && data) {
-        updatedRecord = data;
-      } else {
-        console.warn(
-          "Update jadwal Supabase gagal, simpan lokal:",
-          error?.message,
-        );
-      }
-    } catch (err) {
-      console.warn("Update jadwal Supabase exception:", err);
-    }
-  }
-
-  const saved = safeGet(JADWAL_STORAGE_KEY, []);
-  const current = Array.isArray(saved) ? saved : [];
-  const existing = current.find((j) => sameId(j.id, id));
-  const record =
-    updatedRecord || (existing ? { ...existing, ...payload } : null);
-  const updated = record
-    ? current.map((j) => (sameId(j.id, id) ? record : j))
-    : current;
-  safeSet(JADWAL_STORAGE_KEY, updated);
+  safeSet(JADWAL_STORAGE_KEY, [...data, ...current]);
   emitWindowEvent("classhub:jadwal-updated");
-
-  return record;
+  return data;
 }
 
 /**
  * Hapus satu jadwal kuliah berdasarkan id.
  */
 export async function deleteJadwalItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client.from("jadwal").delete().eq("id", id);
-    if (error) {
-      console.warn("Gagal delete jadwal di Supabase:", error.message);
-      throw new Error(error.message || "Gagal menghapus jadwal di server.");
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client.from("jadwal").delete().eq("id", id);
+  if (error) {
+    console.warn("Gagal delete jadwal di Supabase:", error.message);
+    throw new Error(error.message || "Gagal menghapus jadwal di server.");
   }
 
   const saved = safeGet(JADWAL_STORAGE_KEY, []);
@@ -871,9 +857,11 @@ export async function getTugasList() {
     );
     return { data: normalized, isSupabase: false };
   }
-  const seeded = Array.isArray(dummyTugas) ? dummyTugas : [];
-  safeSet(TUGAS_STORAGE_KEY, seeded);
-  return { data: seeded, isSupabase: false };
+  if (!client) {
+    const seeded = Array.isArray(dummyTugas) ? dummyTugas : [];
+    return { data: seeded, isSupabase: false };
+  }
+  return { data: [], isSupabase: false };
 }
 
 /**
@@ -891,114 +879,43 @@ export async function addTugas(item) {
     created_at: new Date().toISOString(),
   };
 
-  const client = getSupabaseClient();
-  let inserted = null;
+  const client = await requireAuthenticatedAdminClient();
 
-  if (client) {
-    try {
-      const { data, error } = await client
-        .from("tugas")
-        .insert([payload])
-        .select()
-        .single();
+  const { data, error } = await client
+    .from("tugas")
+    .insert([payload])
+    .select()
+    .single();
 
-      if (!error && data) {
-        inserted = data;
-      } else {
-        console.warn(
-          "Insert tugas Supabase gagal, simpan lokal:",
-          error?.message,
-        );
-      }
-    } catch (err) {
-      console.warn("Insert tugas Supabase exception:", err);
-    }
+  if (error || !data) {
+    console.warn("Insert tugas Supabase gagal:", error?.message);
+    throw new Error(error?.message || "Gagal menambahkan tugas ke server Supabase.");
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const record = inserted || { ...payload, id: Date.now() };
-  const updated = [record, ...current];
+  const updated = [data, ...current];
   safeSet(TUGAS_STORAGE_KEY, updated);
   emitWindowEvent("classhub:tugas-updated");
 
-  return record;
-}
-
-/**
- * Update data tugas berdasarkan id.
- */
-export async function updateTugas(id, updates) {
-  const payload = {
-    ...(updates.prodi !== undefined && { prodi: updates.prodi || "Semua" }),
-    ...(updates.mapel !== undefined && { mapel: updates.mapel }),
-    ...(updates.judul !== undefined && { judul: updates.judul }),
-    ...(updates.deskripsi !== undefined && {
-      deskripsi: updates.deskripsi || null,
-    }),
-    ...(updates.deadline !== undefined && { deadline: updates.deadline }),
-    ...(updates.status !== undefined && {
-      status: updates.status || "Ada Tugas",
-    }),
-    ...(updates.guru !== undefined && { guru: updates.guru || null }),
-  };
-
-  const client = getSupabaseClient();
-  let updatedRecord = null;
-
-  if (client) {
-    try {
-      const { data, error } = await client
-        .from("tugas")
-        .update(payload)
-        .eq("id", id)
-        .select()
-        .single();
-
-      if (!error && data) {
-        updatedRecord = data;
-      } else {
-        console.warn(
-          "Update tugas Supabase gagal, simpan lokal:",
-          error?.message,
-        );
-      }
-    } catch (err) {
-      console.warn("Update tugas Supabase exception:", err);
-    }
-  }
-
-  const saved = safeGet(TUGAS_STORAGE_KEY, []);
-  const current = Array.isArray(saved) ? saved : [];
-  const existing = current.find((t) => sameId(t.id, id));
-  const record =
-    updatedRecord || (existing ? { ...existing, ...payload } : null);
-  const updated = record
-    ? current.map((t) => (sameId(t.id, id) ? record : t))
-    : current;
-  safeSet(TUGAS_STORAGE_KEY, updated);
-  emitWindowEvent("classhub:tugas-updated");
-
-  return record;
+  return data;
 }
 
 /**
  * Update status tugas ('Ada Tugas' <-> 'Tugas Selesai').
  */
 export async function updateTugasStatus(id, newStatus) {
-  const client = getSupabaseClient();
+  const client = await requireAuthenticatedAdminClient();
 
-  if (client) {
-    const { error } = await client
-      .from("tugas")
-      .update({ status: newStatus })
-      .eq("id", id);
-    if (error) {
-      console.warn("Gagal update status tugas di Supabase:", error.message);
-      throw new Error(
-        error.message || "Gagal memperbarui status tugas di server.",
-      );
-    }
+  const { error } = await client
+    .from("tugas")
+    .update({ status: newStatus })
+    .eq("id", id);
+  if (error) {
+    console.warn("Gagal update status tugas di Supabase:", error.message);
+    throw new Error(
+      error.message || "Gagal memperbarui status tugas di server.",
+    );
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
@@ -1015,13 +932,11 @@ export async function updateTugasStatus(id, newStatus) {
  * Hapus tugas berdasarkan id.
  */
 export async function deleteTugasItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client.from("tugas").delete().eq("id", id);
-    if (error) {
-      console.warn("Gagal delete tugas di Supabase:", error.message);
-      throw new Error(error.message || "Gagal menghapus tugas di server.");
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client.from("tugas").delete().eq("id", id);
+  if (error) {
+    console.warn("Gagal delete tugas di Supabase:", error.message);
+    throw new Error(error.message || "Gagal menghapus tugas di server.");
   }
 
   const saved = safeGet(TUGAS_STORAGE_KEY, []);
@@ -1113,36 +1028,25 @@ export async function addPengumuman(item) {
     throw new Error("Judul pengumuman wajib diisi.");
   }
 
-  const client = getSupabaseClient();
-  let inserted = null;
+  const client = await requireAuthenticatedAdminClient();
 
-  if (client) {
-    try {
-      const { data, error } = await client
-        .from(PENGUMUMAN_TABLE)
-        .insert([payload])
-        .select()
-        .single();
+  const { data, error } = await client
+    .from(PENGUMUMAN_TABLE)
+    .insert([payload])
+    .select()
+    .single();
 
-      if (!error && data) {
-        inserted = data;
-      } else {
-        console.warn(
-          "Insert pengumuman Supabase gagal, simpan lokal:",
-          error?.message,
-        );
-      }
-    } catch (err) {
-      console.warn("Insert pengumuman Supabase exception:", err);
-    }
+  if (error || !data) {
+    console.warn("Insert pengumuman Supabase gagal:", error?.message);
+    throw new Error(error?.message || "Gagal menerbitkan pengumuman ke server Supabase.");
   }
 
   const saved = safeGet(PENGUMUMAN_STORAGE_KEY, []);
   const current = Array.isArray(saved) ? saved : [];
-  const record = normalizePengumuman(
-    inserted || { ...payload, id: Date.now() },
-  );
-  safeSet(PENGUMUMAN_STORAGE_KEY, [record, ...current]);
+  const record = normalizePengumuman(data);
+  if (record) {
+    safeSet(PENGUMUMAN_STORAGE_KEY, [record, ...current]);
+  }
   return record;
 }
 
@@ -1150,13 +1054,11 @@ export async function addPengumuman(item) {
  * Hapus pengumuman berdasarkan id.
  */
 export async function deletePengumumanItem(id) {
-  const client = getSupabaseClient();
-  if (client) {
-    const { error } = await client.from(PENGUMUMAN_TABLE).delete().eq("id", id);
-    if (error) {
-      console.warn("Gagal delete pengumuman di Supabase:", error.message);
-      throw new Error(error.message || "Gagal menghapus pengumuman di server.");
-    }
+  const client = await requireAuthenticatedAdminClient();
+  const { error } = await client.from(PENGUMUMAN_TABLE).delete().eq("id", id);
+  if (error) {
+    console.warn("Gagal delete pengumuman di Supabase:", error.message);
+    throw new Error(error.message || "Gagal menghapus pengumuman di server.");
   }
 
   const saved = safeGet(PENGUMUMAN_STORAGE_KEY, []);
@@ -1176,7 +1078,7 @@ const GALERI_TABLE = "galeri";
 
 function normalizeGaleriItem(item) {
   if (!item || typeof item !== "object") return null;
-  const url = String(item.url || "").trim();
+  const url = sanitizeMediaUrl(item.url);
   const caption = String(item.caption || "").trim();
   if (!url || !caption) return null;
   return {
@@ -1240,48 +1142,35 @@ export async function saveGaleriList(items) {
     .map(normalizeGaleriItem)
     .filter(Boolean);
 
-  safeSet(GALERI_STORAGE_KEY, normalizedList);
+  const client = await requireAuthenticatedAdminClient();
 
-  const client = getSupabaseClient();
-  let synced = false;
-  let syncError = null;
+  const payload = normalizedList.map((item, index) => ({
+    id: String(item.id),
+    url: item.url,
+    file_name: item.fileName || "",
+    caption: item.caption,
+    date: item.date || "",
+    created_at:
+      item.created_at || new Date(Date.now() - index * 1000).toISOString(),
+  }));
 
-  if (client) {
-    try {
-      const payload = normalizedList.map((item, index) => ({
-        id: String(item.id),
-        url: item.url,
-        file_name: item.fileName || "",
-        caption: item.caption,
-        date: item.date || "",
-        created_at:
-          item.created_at || new Date(Date.now() - index * 1000).toISOString(),
-      }));
-
-      if (payload.length > 0) {
-        const { error } = await client
-          .from(GALERI_TABLE)
-          .upsert(payload, { onConflict: "id" });
-        if (error) {
-          syncError = error.message;
-          console.warn("Gagal sync galeri ke Supabase:", error.message);
-        } else {
-          synced = true;
-        }
-      } else {
-        synced = true;
-      }
-    } catch (err) {
-      syncError = err.message || "Gagal menghubungi Supabase";
-      console.warn("Exception sync galeri ke Supabase:", err);
+  if (payload.length > 0) {
+    const { error } = await client
+      .from(GALERI_TABLE)
+      .upsert(payload, { onConflict: "id" });
+    if (error) {
+      console.warn("Gagal sync galeri ke Supabase:", error.message);
+      throw new Error(error.message || "Gagal menyimpan galeri ke server Supabase.");
     }
   }
 
-  return { data: normalizedList, synced, error: syncError };
+  safeSet(GALERI_STORAGE_KEY, normalizedList);
+  emitWindowEvent("classhub:galeri-updated");
+  return { data: normalizedList, synced: true, error: null };
 }
 
 /**
- * Menghapus 1 foto galeri dari Supabase dan localStorage.
+ * Menghapus 1 foto galeri dari Supabase lalu memperbarui cache lokal.
  */
 export async function deleteGaleriItem(id, remainingItems = []) {
   const normalizedRemaining = (
@@ -1289,73 +1178,22 @@ export async function deleteGaleriItem(id, remainingItems = []) {
   )
     .map(normalizeGaleriItem)
     .filter(Boolean);
+
+  const client = await requireAuthenticatedAdminClient();
+
+  const { error } = await client
+    .from(GALERI_TABLE)
+    .delete()
+    .eq("id", String(id));
+
+  if (error) {
+    console.warn("Gagal menghapus galeri di Supabase:", error.message);
+    throw new Error(error.message || "Gagal menghapus foto galeri di server Supabase.");
+  }
+
   safeSet(GALERI_STORAGE_KEY, normalizedRemaining);
-
-  const client = getSupabaseClient();
-  let synced = false;
-  let syncError = null;
-
-  if (client) {
-    try {
-      const { error } = await client
-        .from(GALERI_TABLE)
-        .delete()
-        .eq("id", String(id));
-      if (error) {
-        syncError = error.message;
-        console.warn("Gagal menghapus galeri di Supabase:", error.message);
-      } else {
-        synced = true;
-      }
-    } catch (err) {
-      syncError = err.message || "Gagal menghapus galeri di Supabase";
-      console.warn("Exception delete galeri di Supabase:", err);
-    }
-  }
-
-  return { data: normalizedRemaining, synced, error: syncError };
-}
-
-// ==========================================
-// SITE VISITOR COUNTER API (REALTIME)
-// ==========================================
-export async function recordSiteVisit() {
-  const client = getSupabaseClient();
-  if (!client) return null;
-
-  try {
-    const { data, error } = await client.rpc("increment_visitors");
-    if (error) {
-      console.warn("Gagal mencatat kunjungan situs:", error.message);
-      return null;
-    }
-    return typeof data === "number" ? data : (data ?? null);
-  } catch (err) {
-    console.warn("Exception recordSiteVisit:", err);
-    return null;
-  }
-}
-
-export async function getSiteVisitorCount() {
-  const client = getSupabaseClient();
-  if (!client) return null;
-
-  try {
-    const { data, error } = await client
-      .from("site_stats")
-      .select("total_visits")
-      .eq("id", "main")
-      .single();
-
-    if (error) {
-      console.warn("Gagal mengambil jumlah pengunjung:", error.message);
-      return null;
-    }
-    return data?.total_visits ?? null;
-  } catch (err) {
-    console.warn("Exception getSiteVisitorCount:", err);
-    return null;
-  }
+  emitWindowEvent("classhub:galeri-updated");
+  return { data: normalizedRemaining, synced: true, error: null };
 }
 
 // ==========================================
@@ -1376,7 +1214,7 @@ function normalizeStrukturItem(item) {
     name,
     role,
     level: Number(item.level) || 1,
-    photo: item.photo ? String(item.photo).trim() : "",
+    photo: sanitizeMediaUrl(item.photo),
   };
 }
 
@@ -1419,12 +1257,7 @@ export async function getStrukturList() {
 }
 
 export async function saveStrukturList(items) {
-  const client = getSupabaseClient();
-  if (!client) {
-    throw new Error(
-      "Supabase belum dikonfigurasi. Data tidak dapat disimpan ke cloud.",
-    );
-  }
+  const client = await requireAuthenticatedAdminClient();
 
   const now = new Date().toISOString();
   const payloads = (Array.isArray(items) ? items : [])
@@ -1535,9 +1368,13 @@ function blobToDataUrl(blob) {
   });
 }
 
-export async function uploadStrukturPhoto(file, positionId = "pengurus") {
-  if (!file || !file.type?.startsWith("image/")) {
-    throw new Error("File harus berupa gambar (JPG, PNG, atau WebP).");
+async function uploadAvatarPhoto(file, folder = "avatars", prefix = "item") {
+  if (
+    !file ||
+    !file.type?.startsWith("image/") ||
+    file.type === "image/svg+xml"
+  ) {
+    throw new Error("File harus berupa gambar JPG, PNG, atau WebP.");
   }
   if (file.size > 5 * 1024 * 1024) {
     throw new Error("Ukuran file gambar maksimal 5 MB.");
@@ -1548,7 +1385,8 @@ export async function uploadStrukturPhoto(file, positionId = "pengurus") {
 
   if (client) {
     try {
-      const filePath = `struktur/${String(positionId).replace(/[^a-z0-9_-]/gi, "")}-${Date.now()}.${ext}`;
+      const safePrefix = String(prefix || "item").replace(/[^a-z0-9_-]/gi, "");
+      const filePath = `${folder}/${safePrefix}-${Date.now()}.${ext}`;
       const { error: uploadError } = await client.storage
         .from(STRUKTUR_BUCKET)
         .upload(filePath, blob, {
@@ -1574,6 +1412,14 @@ export async function uploadStrukturPhoto(file, positionId = "pengurus") {
 
   const dataUrl = await blobToDataUrl(blob);
   return { url: dataUrl, mode: "compressed_base64" };
+}
+
+export async function uploadStrukturPhoto(file, positionId = "pengurus") {
+  return uploadAvatarPhoto(file, "struktur", positionId);
+}
+
+export async function uploadAnggotaPhoto(file, memberName = "mahasiswa") {
+  return uploadAvatarPhoto(file, "anggota", memberName || "mahasiswa");
 }
 
 // ==========================================
@@ -1633,11 +1479,24 @@ export async function recordDailyVisit() {
   if (!client) return null;
 
   try {
-    const { data: existing } = await client
+    const { data: rpcCount, error: rpcError } = await client.rpc(
+      "increment_daily_visitor",
+    );
+    if (!rpcError && typeof rpcCount === "number") {
+      return rpcCount;
+    }
+
+    // Fallback aman jika RPC SQL belum dijalankan: cek readError agar tidak mereset hitungan menjadi 1.
+    const { data: existing, error: selectError } = await client
       .from(DAILY_VISITORS_TABLE)
       .select("count")
       .eq("visit_date", todayKey)
       .maybeSingle();
+
+    if (selectError) {
+      console.warn("Gagal membaca daily_visitors:", selectError.message);
+      return null;
+    }
 
     const nextCount = (Number(existing?.count) || 0) + 1;
     const { data, error } = await client
@@ -1809,6 +1668,7 @@ export function broadcastVisitorUpdate(total) {
   if (visitorListeners.size === 0) {
     ephemeralVisitorTimer = setTimeout(() => {
       ephemeralVisitorTimer = null;
+      pendingVisitorBroadcast = null;
       if (visitorListeners.size === 0 && visitorChannel) {
         const ch = visitorChannel;
         visitorChannel = null;
@@ -1851,4 +1711,1035 @@ export async function getWeeklyVisitors() {
     console.warn("Exception getWeeklyVisitors (fallback aman):", err);
     return baseDays;
   }
+}
+
+// ==========================================
+// PROGRAM STUDI API (SINGLE SOURCE OF TRUTH + CASCADE)
+// ==========================================
+const PRODI_TABLE = "program_studi";
+const PRODI_REALTIME_TOPIC = "program-studi-live";
+const PRODI_BROADCAST_EVENT = "prodi-updated";
+const LEGACY_PRODI_KEYS = [
+  "classhub_prodi_list",
+  "classhub_prodi_list_v2",
+  "classhub_prodi_list_v1",
+];
+
+const prodiListeners = new Set();
+let prodiChannel = null;
+let prodiChannelSubscribed = false;
+let pendingProdiBroadcast = null;
+let ephemeralProdiTimer = null;
+
+export function clearLegacyProdiStorage() {
+  LEGACY_PRODI_KEYS.forEach((key) => safeRemove(key));
+}
+
+function isMissingTableError(error, tableName) {
+  if (!error) return false;
+  const code = String(error.code || "").toUpperCase();
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    msg.includes("schema cache") ||
+    (msg.includes("relation") && msg.includes("does not exist")) ||
+    (tableName && msg.includes(tableName.toLowerCase()) && msg.includes("not found"))
+  );
+}
+
+function normalizeProdiNames(list) {
+  const seen = new Set();
+  const result = [];
+  (Array.isArray(list) ? list : []).forEach((item) => {
+    const raw = typeof item === "string" ? item : item?.name;
+    const clean = asTrimmedString(raw);
+    if (!clean || clean.toLowerCase() === "semua") return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(clean);
+  });
+  return result;
+}
+
+function notifyProdiListeners(payload = {}) {
+  prodiListeners.forEach((cb) => {
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("Prodi listener callback error:", err);
+    }
+  });
+}
+
+function sendProdiBroadcastPayload(channel, payload) {
+  if (!channel) return;
+  channel
+    .send({
+      type: "broadcast",
+      event: PRODI_BROADCAST_EVENT,
+      payload: payload || { updatedAt: Date.now() },
+    })
+    .catch((err) => {
+      console.warn("Gagal broadcast prodi update:", err);
+    });
+}
+
+function ensureProdiRealtimeChannel() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  if (ephemeralProdiTimer) {
+    clearTimeout(ephemeralProdiTimer);
+    ephemeralProdiTimer = null;
+  }
+
+  if (!prodiChannel) {
+    prodiChannelSubscribed = false;
+    prodiChannel = client
+      .channel(PRODI_REALTIME_TOPIC)
+      .on("broadcast", { event: PRODI_BROADCAST_EVENT }, (msg) => {
+        notifyProdiListeners(msg?.payload || { cascade: true });
+      })
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: PRODI_TABLE,
+        },
+        () => {
+          notifyProdiListeners({ cascade: true });
+        },
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          prodiChannelSubscribed = true;
+          if (pendingProdiBroadcast !== null) {
+            const payloadToSend = pendingProdiBroadcast;
+            pendingProdiBroadcast = null;
+            sendProdiBroadcastPayload(prodiChannel, payloadToSend);
+          }
+        } else if (
+          status === "CLOSED" ||
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT"
+        ) {
+          prodiChannelSubscribed = false;
+        }
+      });
+  }
+
+  return prodiChannel;
+}
+
+export function subscribeProdiUpdates(listener) {
+  if (typeof listener !== "function") return () => {};
+  prodiListeners.add(listener);
+  ensureProdiRealtimeChannel();
+
+  return () => {
+    prodiListeners.delete(listener);
+    if (prodiListeners.size === 0 && prodiChannel) {
+      const client = getSupabaseClient();
+      const ch = prodiChannel;
+      prodiChannel = null;
+      prodiChannelSubscribed = false;
+      if (client && ch) {
+        client.removeChannel(ch);
+      }
+    }
+  };
+}
+
+export function broadcastProdiUpdate(payload = { cascade: false }) {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  const eventPayload = { ...payload, updatedAt: Date.now() };
+
+  if (prodiChannel && prodiChannelSubscribed) {
+    sendProdiBroadcastPayload(prodiChannel, eventPayload);
+    return;
+  }
+
+  pendingProdiBroadcast = eventPayload;
+  ensureProdiRealtimeChannel();
+
+  if (prodiListeners.size === 0) {
+    ephemeralProdiTimer = setTimeout(() => {
+      ephemeralProdiTimer = null;
+      pendingProdiBroadcast = null;
+      if (prodiListeners.size === 0 && prodiChannel) {
+        const ch = prodiChannel;
+        prodiChannel = null;
+        prodiChannelSubscribed = false;
+        client.removeChannel(ch);
+      }
+    }, 5000);
+  }
+}
+
+async function deriveProdiFromSupabaseFallback(client) {
+  try {
+    const { data, error } = await client.from("anggota").select("prodi");
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const fromAnggota = normalizeProdiNames(data.map((r) => r?.prodi));
+      const merged = normalizeProdiNames([
+        ...fromAnggota,
+        "Ilmu Komputer",
+        "Aktuaria",
+      ]);
+      if (merged.length > 0) return merged;
+    }
+  } catch (err) {
+    console.warn("Fallback prodi dari anggota gagal:", err);
+  }
+  return initialProdi;
+}
+
+export async function getProdiList() {
+  clearLegacyProdiStorage();
+  const client = getSupabaseClient();
+  if (!client) {
+    return { data: initialProdi, items: [], isSupabase: false, tableMissing: false };
+  }
+
+  try {
+    const { data, error } = await client
+      .from(PRODI_TABLE)
+      .select("id, name, sort_order")
+      .order("sort_order", { ascending: true })
+      .order("id", { ascending: true });
+
+    if (!error && Array.isArray(data)) {
+      const names = normalizeProdiNames(data.map((row) => row?.name));
+      return {
+        data: names,
+        items: data,
+        isSupabase: true,
+        tableMissing: false,
+      };
+    }
+
+    if (isMissingTableError(error, PRODI_TABLE)) {
+      const derived = await deriveProdiFromSupabaseFallback(client);
+      return {
+        data: derived,
+        items: [],
+        isSupabase: false,
+        tableMissing: true,
+      };
+    }
+
+    console.warn("Supabase fetch program_studi error:", error?.message);
+  } catch (err) {
+    console.warn("Supabase fetch program_studi exception:", err);
+  }
+
+  const derived = await deriveProdiFromSupabaseFallback(client);
+  return {
+    data: derived,
+    items: [],
+    isSupabase: false,
+    tableMissing: false,
+  };
+}
+
+async function requireAuthenticatedAdminClient() {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error("Supabase belum dikonfigurasi.");
+  }
+  const { data: sessionData } = await client.auth.getSession();
+  if (!sessionData?.session) {
+    throw new Error("Sesi admin belum aktif di Supabase. Silakan login ulang.");
+  }
+  return client;
+}
+
+export async function addProdiItem(name) {
+  const cleanName = asTrimmedString(name);
+  if (!cleanName) {
+    throw new Error("Nama program studi wajib diisi.");
+  }
+  if (cleanName.toLowerCase() === "semua") {
+    throw new Error('"Semua" adalah kata kunci filter dan tidak dapat dijadikan nama prodi.');
+  }
+
+  const client = await requireAuthenticatedAdminClient();
+
+  const { data: existingRows, error: fetchError } = await client
+    .from(PRODI_TABLE)
+    .select("id, name, sort_order")
+    .order("sort_order", { ascending: true });
+
+  if (fetchError) {
+    if (isMissingTableError(fetchError, PRODI_TABLE)) {
+      throw new Error(
+        'Tabel "program_studi" belum ada di Supabase. Jalankan query SQL terbaru di Supabase SQL Editor.',
+      );
+    }
+    throw new Error(fetchError.message || "Gagal memeriksa daftar prodi.");
+  }
+
+  const rows = Array.isArray(existingRows) ? existingRows : [];
+  if (rows.some((row) => asTrimmedString(row.name).toLowerCase() === cleanName.toLowerCase())) {
+    throw new Error("Program studi tersebut sudah ada.");
+  }
+
+  const maxOrder = rows.reduce((max, row) => Math.max(max, Number(row.sort_order) || 0), 0);
+  const { error: insertError } = await client
+    .from(PRODI_TABLE)
+    .insert([{ name: cleanName, sort_order: maxOrder + 1 }]);
+
+  if (insertError) {
+    throw new Error(insertError.message || "Gagal menambah program studi ke Supabase.");
+  }
+
+  const updated = await getProdiList();
+  broadcastProdiUpdate({ action: "add", name: cleanName, cascade: false });
+  emitWindowEvent("classhub:prodi-updated");
+  emitWindowEvent("classhub:jadwal-updated");
+  emitWindowEvent("classhub:tugas-updated");
+  emitWindowEvent("classhub:anggota-updated");
+  return updated;
+}
+
+function replaceProdiSegment(currentProdi, oldName, newName) {
+  const raw = asTrimmedString(currentProdi);
+  const oldClean = asTrimmedString(oldName);
+  const newClean = asTrimmedString(newName);
+  if (!raw || !oldClean || !newClean) return raw;
+
+  const rawLower = raw.toLowerCase();
+  const oldLower = oldClean.toLowerCase();
+
+  if (rawLower === oldLower) return newClean;
+
+  // Tangani nama gabungan dari preset jadwal (mis. "Ilmu Komputer & STI", "Ilmu Aktuaria").
+  if (oldLower === "aktuaria" && rawLower === "ilmu aktuaria") {
+    return newClean;
+  }
+  if (raw.includes("&")) {
+    const parts = raw.split("&").map((part) => part.trim());
+    let changed = false;
+    const nextParts = parts.map((part) => {
+      const pLower = part.toLowerCase();
+      if (
+        pLower === oldLower ||
+        (oldLower === "sistem teknologi informasi" &&
+          (pLower === "sti" || pLower === "sistem informasi"))
+      ) {
+        changed = true;
+        return newClean;
+      }
+      return part;
+    });
+    if (changed) return nextParts.join(" & ");
+  }
+
+  return raw;
+}
+
+async function cascadeRenameProdiInTable(client, tableName, oldName, newName) {
+  const { data: rows, error: selectError } = await client
+    .from(tableName)
+    .select("id, prodi");
+
+  if (selectError || !Array.isArray(rows)) {
+    throw new Error(
+      `Gagal membaca tabel ${tableName} untuk sinkronisasi cascade: ${selectError?.message || "Unknown error"}`,
+    );
+  }
+
+  const updates = rows
+    .map((row) => {
+      const nextProdi = replaceProdiSegment(row?.prodi, oldName, newName);
+      if (!nextProdi || nextProdi === asTrimmedString(row?.prodi)) return null;
+      return { id: row.id, prodi: nextProdi };
+    })
+    .filter((entry) => entry && entry.id !== undefined && entry.id !== null);
+
+  if (updates.length === 0) return 0;
+
+  // Kelompokkan berdasarkan target `prodi` agar hemat HTTP request.
+  const idsByTarget = new Map();
+  updates.forEach(({ id, prodi }) => {
+    const list = idsByTarget.get(prodi) || [];
+    list.push(id);
+    idsByTarget.set(prodi, list);
+  });
+
+  for (const [targetProdi, ids] of idsByTarget.entries()) {
+    const { error: updateError } = await client
+      .from(tableName)
+      .update({ prodi: targetProdi })
+      .in("id", ids);
+
+    if (updateError) {
+      throw new Error(
+        `Gagal memperbarui prodi pada tabel ${tableName}: ${updateError.message}`,
+      );
+    }
+  }
+
+  return updates.length;
+}
+
+export async function renameProdiItem(oldName, newName) {
+  const cleanOld = asTrimmedString(oldName);
+  const cleanNew = asTrimmedString(newName);
+
+  if (!cleanOld || !cleanNew) {
+    throw new Error("Nama program studi lama dan baru wajib diisi.");
+  }
+  if (cleanNew.toLowerCase() === "semua") {
+    throw new Error('"Semua" adalah kata kunci filter dan tidak dapat dijadikan nama prodi.');
+  }
+  if (cleanOld === cleanNew) {
+    return null;
+  }
+
+  const client = await requireAuthenticatedAdminClient();
+
+  const { data: existingRows, error: fetchError } = await client
+    .from(PRODI_TABLE)
+    .select("id, name");
+
+  if (fetchError) {
+    if (isMissingTableError(fetchError, PRODI_TABLE)) {
+      throw new Error(
+        'Tabel "program_studi" belum ada di Supabase. Jalankan query SQL terbaru di Supabase SQL Editor.',
+      );
+    }
+    throw new Error(fetchError.message || "Gagal memuat data program studi.");
+  }
+
+  const rows = Array.isArray(existingRows) ? existingRows : [];
+  const targetRow = rows.find(
+    (row) => asTrimmedString(row.name).toLowerCase() === cleanOld.toLowerCase(),
+  );
+  if (!targetRow) {
+    throw new Error(`Program studi "${cleanOld}" tidak ditemukan di database.`);
+  }
+
+  const duplicateRow = rows.find(
+    (row) =>
+      row.id !== targetRow.id &&
+      asTrimmedString(row.name).toLowerCase() === cleanNew.toLowerCase(),
+  );
+  if (duplicateRow) {
+    throw new Error(`Program studi "${cleanNew}" sudah terdaftar.`);
+  }
+
+  const { error: updateProdiError } = await client
+    .from(PRODI_TABLE)
+    .update({ name: cleanNew })
+    .eq("id", targetRow.id);
+
+  if (updateProdiError) {
+    throw new Error(updateProdiError.message || "Gagal mengubah nama program studi.");
+  }
+
+  // Cascade update pada seluruh tabel terkait di Supabase
+  const [anggotaUpdated, jadwalUpdated, tugasUpdated] = await Promise.all([
+    cascadeRenameProdiInTable(client, "anggota", cleanOld, cleanNew),
+    cascadeRenameProdiInTable(client, "jadwal", cleanOld, cleanNew),
+    cascadeRenameProdiInTable(client, "tugas", cleanOld, cleanNew),
+  ]);
+
+  const [prodiRes, anggotaRes, jadwalRes, tugasRes] = await Promise.all([
+    getProdiList(),
+    getAnggotaList(),
+    getJadwalList(),
+    getTugasList(),
+  ]);
+
+  broadcastProdiUpdate({
+    action: "rename",
+    oldName: cleanOld,
+    newName: cleanNew,
+    cascade: true,
+  });
+  emitWindowEvent("classhub:prodi-updated");
+  emitWindowEvent("classhub:jadwal-updated");
+  emitWindowEvent("classhub:tugas-updated");
+  emitWindowEvent("classhub:anggota-updated");
+
+  return {
+    prodi: prodiRes,
+    anggota: anggotaRes?.data || [],
+    jadwal: jadwalRes?.data || [],
+    tugas: tugasRes?.data || [],
+    counts: {
+      anggota: anggotaUpdated,
+      jadwal: jadwalUpdated,
+      tugas: tugasUpdated,
+    },
+  };
+}
+
+export async function deleteProdiItem(name) {
+  const cleanName = asTrimmedString(name);
+  if (!cleanName) {
+    throw new Error("Nama program studi tidak valid.");
+  }
+
+  const client = await requireAuthenticatedAdminClient();
+
+  const { data: existingRows, error: fetchError } = await client
+    .from(PRODI_TABLE)
+    .select("id, name");
+
+  if (fetchError) {
+    if (isMissingTableError(fetchError, PRODI_TABLE)) {
+      throw new Error(
+        'Tabel "program_studi" belum ada di Supabase. Jalankan query SQL terbaru di Supabase SQL Editor.',
+      );
+    }
+    throw new Error(fetchError.message || "Gagal memeriksa program studi.");
+  }
+
+  const targetRow = (Array.isArray(existingRows) ? existingRows : []).find(
+    (row) => asTrimmedString(row.name).toLowerCase() === cleanName.toLowerCase(),
+  );
+  if (!targetRow) {
+    throw new Error(`Program studi "${cleanName}" tidak ditemukan di database.`);
+  }
+
+  const { error: deleteError } = await client
+    .from(PRODI_TABLE)
+    .delete()
+    .eq("id", targetRow.id);
+
+  if (deleteError) {
+    throw new Error(deleteError.message || "Gagal menghapus program studi dari Supabase.");
+  }
+
+  const updated = await getProdiList();
+  broadcastProdiUpdate({ action: "delete", name: cleanName, cascade: false });
+  emitWindowEvent("classhub:prodi-updated");
+  emitWindowEvent("classhub:jadwal-updated");
+  emitWindowEvent("classhub:tugas-updated");
+  emitWindowEvent("classhub:anggota-updated");
+  return updated;
+}
+
+// ==========================================
+// SITE SETTINGS / IDENTITAS WEBSITE API (SINGLE SOURCE OF TRUTH)
+// ==========================================
+const SITE_SETTINGS_TABLE = "site_settings";
+const SITE_SETTINGS_TOPIC = "site-settings-live";
+const SITE_SETTINGS_EVENT = "class-info-updated";
+const LEGACY_CLASS_INFO_KEY = "classhub_class_info_v1";
+
+const classInfoListeners = new Set();
+let classInfoChannel = null;
+let classInfoChannelSubscribed = false;
+let pendingClassInfoBroadcast = null;
+let ephemeralClassInfoTimer = null;
+
+export function clearLegacyClassInfoStorage() {
+  safeRemove(LEGACY_CLASS_INFO_KEY);
+}
+
+function normalizeClassInfo(row) {
+  const src = row && typeof row === "object" ? row : {};
+  const allowReg =
+    src.allowMemberRegistration !== undefined
+      ? Boolean(src.allowMemberRegistration)
+      : src.allow_member_registration !== undefined
+        ? Boolean(src.allow_member_registration)
+        : true;
+  return {
+    name: asTrimmedString(src.name) || defaultClassInfo.name,
+    school: asTrimmedString(src.school) || defaultClassInfo.school,
+    motto: asTrimmedString(src.motto) || defaultClassInfo.motto,
+    academicYear:
+      asTrimmedString(src.academicYear || src.academic_year) ||
+      defaultClassInfo.academicYear,
+    allowMemberRegistration: allowReg,
+    heroImage: defaultClassInfo.heroImage,
+  };
+}
+
+function notifyClassInfoListeners(data) {
+  classInfoListeners.forEach((cb) => {
+    try {
+      cb(data);
+    } catch (err) {
+      console.warn("ClassInfo listener callback error:", err);
+    }
+  });
+}
+
+function sendClassInfoBroadcast(channel, data) {
+  if (!channel) return;
+  channel
+    .send({
+      type: "broadcast",
+      event: SITE_SETTINGS_EVENT,
+      payload: { data },
+    })
+    .catch((err) => {
+      console.warn("Gagal broadcast site settings:", err);
+    });
+}
+
+function ensureClassInfoRealtimeChannel() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  if (ephemeralClassInfoTimer) {
+    clearTimeout(ephemeralClassInfoTimer);
+    ephemeralClassInfoTimer = null;
+  }
+
+  if (!classInfoChannel) {
+    classInfoChannelSubscribed = false;
+    classInfoChannel = client
+      .channel(SITE_SETTINGS_TOPIC)
+      .on("broadcast", { event: SITE_SETTINGS_EVENT }, (msg) => {
+        if (msg?.payload?.data) {
+          notifyClassInfoListeners(normalizeClassInfo(msg.payload.data));
+        }
+      })
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: SITE_SETTINGS_TABLE,
+        },
+        (payload) => {
+          if (payload?.new) {
+            notifyClassInfoListeners(normalizeClassInfo(payload.new));
+          } else {
+            notifyClassInfoListeners(null);
+          }
+        },
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          classInfoChannelSubscribed = true;
+          if (pendingClassInfoBroadcast) {
+            const payloadToSend = pendingClassInfoBroadcast;
+            pendingClassInfoBroadcast = null;
+            sendClassInfoBroadcast(classInfoChannel, payloadToSend);
+          }
+        } else if (
+          status === "CLOSED" ||
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT"
+        ) {
+          classInfoChannelSubscribed = false;
+        }
+      });
+  }
+
+  return classInfoChannel;
+}
+
+export function subscribeClassInfoUpdates(listener) {
+  if (typeof listener !== "function") return () => {};
+  classInfoListeners.add(listener);
+  ensureClassInfoRealtimeChannel();
+
+  return () => {
+    classInfoListeners.delete(listener);
+    if (classInfoListeners.size === 0 && classInfoChannel) {
+      const client = getSupabaseClient();
+      const ch = classInfoChannel;
+      classInfoChannel = null;
+      classInfoChannelSubscribed = false;
+      if (client && ch) {
+        client.removeChannel(ch);
+      }
+    }
+  };
+}
+
+export function broadcastClassInfoUpdate(info) {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  const normalized = normalizeClassInfo(info);
+  if (classInfoChannel && classInfoChannelSubscribed) {
+    sendClassInfoBroadcast(classInfoChannel, normalized);
+    return;
+  }
+
+  pendingClassInfoBroadcast = normalized;
+  ensureClassInfoRealtimeChannel();
+
+  if (classInfoListeners.size === 0) {
+    ephemeralClassInfoTimer = setTimeout(() => {
+      ephemeralClassInfoTimer = null;
+      pendingClassInfoBroadcast = null;
+      if (classInfoListeners.size === 0 && classInfoChannel) {
+        const ch = classInfoChannel;
+        classInfoChannel = null;
+        classInfoChannelSubscribed = false;
+        client.removeChannel(ch);
+      }
+    }, 5000);
+  }
+}
+
+function isMissingColumnError(error, columnName) {
+  if (!error) return false;
+  const code = String(error.code || "").toUpperCase();
+  const msg = String(error.message || "").toLowerCase();
+  return (
+    code === "42703" ||
+    code === "PGRST204" ||
+    (msg.includes("column") && msg.includes(String(columnName || "").toLowerCase())) ||
+    (msg.includes("schema cache") && msg.includes(String(columnName || "").toLowerCase()))
+  );
+}
+
+export async function getClassInfo() {
+  clearLegacyClassInfoStorage();
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      data: normalizeClassInfo(defaultClassInfo),
+      isSupabase: false,
+      tableMissing: false,
+      registrationColumnMissing: false,
+    };
+  }
+
+  try {
+    const { data, error } = await client
+      .from(SITE_SETTINGS_TABLE)
+      .select("id, name, school, motto, academic_year, allow_member_registration")
+      .eq("id", "main")
+      .maybeSingle();
+
+    if (!error && data) {
+      return {
+        data: normalizeClassInfo(data),
+        isSupabase: true,
+        tableMissing: false,
+        registrationColumnMissing: false,
+      };
+    }
+
+    if (!error && !data) {
+      return {
+        data: normalizeClassInfo(defaultClassInfo),
+        isSupabase: true,
+        tableMissing: false,
+        registrationColumnMissing: false,
+      };
+    }
+
+    if (isMissingColumnError(error, "allow_member_registration")) {
+      const legacyRes = await client
+        .from(SITE_SETTINGS_TABLE)
+        .select("id, name, school, motto, academic_year")
+        .eq("id", "main")
+        .maybeSingle();
+
+      if (!legacyRes.error) {
+        return {
+          data: normalizeClassInfo(legacyRes.data || defaultClassInfo),
+          isSupabase: true,
+          tableMissing: false,
+          registrationColumnMissing: true,
+        };
+      }
+    }
+
+    if (isMissingTableError(error, SITE_SETTINGS_TABLE)) {
+      return {
+        data: normalizeClassInfo(defaultClassInfo),
+        isSupabase: false,
+        tableMissing: true,
+        registrationColumnMissing: false,
+      };
+    }
+
+    console.warn("Supabase fetch site_settings error:", error?.message);
+  } catch (err) {
+    console.warn("Supabase fetch site_settings exception:", err);
+  }
+
+  return {
+    data: normalizeClassInfo(defaultClassInfo),
+    isSupabase: false,
+    tableMissing: false,
+    registrationColumnMissing: false,
+  };
+}
+
+export async function saveClassInfo(info) {
+  const client = await requireAuthenticatedAdminClient();
+  const normalized = normalizeClassInfo(info);
+
+  const { data, error } = await client
+    .from(SITE_SETTINGS_TABLE)
+    .upsert(
+      [
+        {
+          id: "main",
+          name: normalized.name,
+          school: normalized.school,
+          motto: normalized.motto,
+          academic_year: normalized.academicYear,
+          allow_member_registration: normalized.allowMemberRegistration,
+          updated_at: new Date().toISOString(),
+        },
+      ],
+      { onConflict: "id" },
+    )
+    .select("id, name, school, motto, academic_year, allow_member_registration")
+    .single();
+
+  if (error) {
+    if (isMissingTableError(error, SITE_SETTINGS_TABLE)) {
+      throw new Error(
+        'Tabel "site_settings" belum ada di Supabase. Jalankan query SQL terbaru di Supabase SQL Editor.',
+      );
+    }
+    if (isMissingColumnError(error, "allow_member_registration")) {
+      throw new Error(
+        'Kolom "allow_member_registration" belum ada di tabel site_settings. Jalankan query ALTER TABLE di Supabase SQL Editor.',
+      );
+    }
+    throw new Error(error.message || "Gagal menyimpan pengaturan website ke Supabase.");
+  }
+
+  const savedData = normalizeClassInfo(data || normalized);
+  broadcastClassInfoUpdate(savedData);
+  emitWindowEvent("classhub:class-info-updated");
+  return {
+    data: savedData,
+    isSupabase: true,
+    tableMissing: false,
+    registrationColumnMissing: false,
+  };
+}
+
+// ==========================================
+// PENDAFTARAN MANDIRI ANGGOTA (SEMENTARA + REALTIME)
+// ==========================================
+const ANGGOTA_REALTIME_TOPIC = "anggota-live";
+const ANGGOTA_BROADCAST_EVENT = "anggota-updated";
+const anggotaListeners = new Set();
+let anggotaChannel = null;
+let anggotaChannelSubscribed = false;
+let pendingAnggotaBroadcast = null;
+let ephemeralAnggotaTimer = null;
+
+function notifyAnggotaListeners(payload) {
+  anggotaListeners.forEach((cb) => {
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("Anggota listener callback error:", err);
+    }
+  });
+}
+
+function sendAnggotaBroadcast(channel, payload) {
+  if (!channel) return;
+  channel
+    .send({
+      type: "broadcast",
+      event: ANGGOTA_BROADCAST_EVENT,
+      payload: payload || { updatedAt: Date.now() },
+    })
+    .catch((err) => {
+      console.warn("Gagal broadcast anggota update:", err);
+    });
+}
+
+function ensureAnggotaRealtimeChannel() {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  if (ephemeralAnggotaTimer) {
+    clearTimeout(ephemeralAnggotaTimer);
+    ephemeralAnggotaTimer = null;
+  }
+
+  if (!anggotaChannel) {
+    anggotaChannelSubscribed = false;
+    anggotaChannel = client
+      .channel(ANGGOTA_REALTIME_TOPIC)
+      .on("broadcast", { event: ANGGOTA_BROADCAST_EVENT }, (msg) => {
+        notifyAnggotaListeners(msg?.payload || { updatedAt: Date.now() });
+      })
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "anggota",
+        },
+        () => {
+          notifyAnggotaListeners({ updatedAt: Date.now() });
+        },
+      )
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          anggotaChannelSubscribed = true;
+          if (pendingAnggotaBroadcast) {
+            const payloadToSend = pendingAnggotaBroadcast;
+            pendingAnggotaBroadcast = null;
+            sendAnggotaBroadcast(anggotaChannel, payloadToSend);
+          }
+        } else if (
+          status === "CLOSED" ||
+          status === "CHANNEL_ERROR" ||
+          status === "TIMED_OUT"
+        ) {
+          anggotaChannelSubscribed = false;
+        }
+      });
+  }
+
+  return anggotaChannel;
+}
+
+export function subscribeAnggotaUpdates(listener) {
+  if (typeof listener !== "function") return () => {};
+  anggotaListeners.add(listener);
+  ensureAnggotaRealtimeChannel();
+
+  return () => {
+    anggotaListeners.delete(listener);
+    if (anggotaListeners.size === 0 && anggotaChannel) {
+      const client = getSupabaseClient();
+      const ch = anggotaChannel;
+      anggotaChannel = null;
+      anggotaChannelSubscribed = false;
+      if (client && ch) {
+        client.removeChannel(ch);
+      }
+    }
+  };
+}
+
+export function broadcastAnggotaUpdate(payload = { updatedAt: Date.now() }) {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  if (anggotaChannel && anggotaChannelSubscribed) {
+    sendAnggotaBroadcast(anggotaChannel, payload);
+    return;
+  }
+
+  pendingAnggotaBroadcast = payload;
+  ensureAnggotaRealtimeChannel();
+
+  if (anggotaListeners.size === 0) {
+    ephemeralAnggotaTimer = setTimeout(() => {
+      ephemeralAnggotaTimer = null;
+      pendingAnggotaBroadcast = null;
+      if (anggotaListeners.size === 0 && anggotaChannel) {
+        const ch = anggotaChannel;
+        anggotaChannel = null;
+        anggotaChannelSubscribed = false;
+        client.removeChannel(ch);
+      }
+    }, 5000);
+  }
+}
+
+export async function registerAnggotaMandiri(item) {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error("Supabase belum dikonfigurasi. Pendaftaran tidak dapat diproses.");
+  }
+
+  const name = asTrimmedString(item?.name);
+  const prodi = asTrimmedString(item?.prodi);
+  const nim = asTrimmedString(item?.nim);
+  const nickname = asTrimmedString(item?.nickname) || name.split(" ")[0];
+  const birthday = asTrimmedString(item?.birthday) || "";
+  const quote = asTrimmedString(item?.quote) || "Semangat menuntut ilmu!";
+  const instagram = sanitizeInstagramHandle(item?.instagram);
+
+  if (!name || !prodi) {
+    throw new Error("Nama lengkap dan Program Studi wajib diisi.");
+  }
+
+  // Cek status buka/tutup pendaftaran di cloud terlebih dahulu jika tersedia
+  const settingsRes = await getClassInfo();
+  if (settingsRes?.data?.allowMemberRegistration === false) {
+    throw new Error("Pendaftaran mandiri sedang ditutup oleh Admin.");
+  }
+
+  // Cek duplikasi NIM atau Nama + Prodi di Supabase sebelum INSERT
+  const { data: existingRows, error: checkError } = await client
+    .from("anggota")
+    .select("id, name, prodi, nim");
+
+  if (!checkError && Array.isArray(existingRows)) {
+    if (nim && nim !== "-") {
+      const normalizedNim = nim.toLowerCase();
+      if (
+        existingRows.some(
+          (row) => asTrimmedString(row.nim).toLowerCase() === normalizedNim,
+        )
+      ) {
+        throw new Error(`NIM "${nim}" sudah terdaftar di direktori anggota.`);
+      }
+    }
+
+    const nameLower = name.toLowerCase();
+    const prodiLower = prodi.toLowerCase();
+    if (
+      existingRows.some(
+        (row) =>
+          asTrimmedString(row.name).toLowerCase() === nameLower &&
+          asTrimmedString(row.prodi).toLowerCase() === prodiLower,
+      )
+    ) {
+      throw new Error(`Nama "${name}" di prodi ${prodi} sudah terdaftar.`);
+    }
+  }
+
+  const record = {
+    id: `mhs_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name,
+    nickname,
+    prodi,
+    nim: nim || "-",
+    birthday,
+    quote,
+    photo:
+      sanitizeMediaUrl(item?.photo) ||
+      `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}`,
+    instagram,
+    created_at: new Date().toISOString(),
+  };
+
+  const { data, error } = await client
+    .from("anggota")
+    .insert([record])
+    .select()
+    .single();
+
+  if (error || !data) {
+    console.warn("Insert pendaftaran mandiri anggota gagal:", error?.message);
+    throw new Error(error?.message || "Gagal mendaftarkan profil ke server Supabase.");
+  }
+
+  const normalized = { ...data, nim: data.nim || "-" };
+  const saved = safeGet(ANGGOTA_STORAGE_KEY, []);
+  const current = Array.isArray(saved) ? saved : [];
+  safeSet(ANGGOTA_STORAGE_KEY, [
+    normalized,
+    ...current.filter((existing) => !sameId(existing.id, normalized.id)),
+  ]);
+
+  broadcastAnggotaUpdate({ action: "register", record: normalized });
+  emitWindowEvent("classhub:anggota-updated");
+  return normalized;
 }

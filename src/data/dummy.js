@@ -10,18 +10,13 @@ export const classInfo = {
 
 export const initialProdi = [
   "Ilmu Komputer",
-  "Sistem Informasi",
+  "Sistem Teknologi Informasi",
   "Aktuaria",
 ];
 
 export const pengurus = [
   { id: 'ketua', role: "Ketua Kelas", name: "Jay", level: 1, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=rizky" },
   { id: 'wakil', role: "Wakil Ketua Kelas", name: "Maulana", level: 1, photo: "https://api.dicebear.com/7.x/avataaars/svg?seed=salsa" },
-];
-
-export const strukturJabatan = [
-  { id: 'ketua', role: 'Ketua Kelas', level: 1 },
-  { id: 'wakil', role: 'Wakil Ketua Kelas', level: 1 },
 ];
 
 export const defaultStruktur = pengurus;
@@ -41,7 +36,7 @@ export const siswa = [
     id: 2,
     name: "Salsabila Putri",
     nickname: "Salsa",
-    prodi: "Sistem Informasi",
+    prodi: "Sistem Teknologi Informasi",
     birthday: "2007-05-22",
     quote: "Hanya yang bergerak yang akan maju ✨",
     instagram: "@salsabilaputri_",
@@ -61,7 +56,7 @@ export const siswa = [
     id: 4,
     name: "Keisha Maharani",
     nickname: "Keisha",
-    prodi: "Sistem Informasi",
+    prodi: "Sistem Teknologi Informasi",
     birthday: "2007-10-28",
     quote: "Dream big, work hard, stay humble 💪",
     instagram: "@keishamaharani",
@@ -81,7 +76,7 @@ export const siswa = [
     id: 6,
     name: "Aulia Zahra",
     nickname: "Aulia",
-    prodi: "Sistem Informasi",
+    prodi: "Sistem Teknologi Informasi",
     birthday: "2007-09-30",
     quote: "Usaha tidak akan mengkhianati hasil 💛",
     instagram: "@auliazahra__",
@@ -121,7 +116,7 @@ export const siswa = [
     id: 10,
     name: "Hana Safitri",
     nickname: "Hana",
-    prodi: "Sistem Informasi",
+    prodi: "Sistem Teknologi Informasi",
     birthday: "2007-08-25",
     quote: "Setiap hari adalah kesempatan baru 🌅",
     instagram: "@hanasafitri__",
@@ -141,7 +136,7 @@ export const siswa = [
     id: 12,
     name: "Tiara Anggita",
     nickname: "Tiara",
-    prodi: "Sistem Informasi",
+    prodi: "Sistem Teknologi Informasi",
     birthday: "2007-02-17",
     quote: "Kamu lebih kuat dari yang kamu kira 💜",
     instagram: "@tiaraanggita",
@@ -192,11 +187,11 @@ export const jadwalPelajaran = {
 
 export const initialTugas = [
   { id: 1, prodi: "Ilmu Komputer", mapel: "Algoritma & Pemrograman", judul: "Implementasi Binary Search Tree", deskripsi: "Buat program BST di C++/Python lengkap dengan visualisasi traversal", deadline: "2026-11-12", status: "Ada Tugas", guru: "Dr. Agus Supriadi" },
-  { id: 2, prodi: "Sistem Informasi", mapel: "Analisis Sistem", judul: "Dokumen SRS & Diagram UML", deskripsi: "Analisis use case dan rancang class diagram sistem perpustakaan", deadline: "2026-11-10", status: "Ada Tugas", guru: "Ibu Rina Lestari" },
+  { id: 2, prodi: "Sistem Teknologi Informasi", mapel: "Analisis Sistem", judul: "Dokumen SRS & Diagram UML", deskripsi: "Analisis use case dan rancang class diagram sistem perpustakaan", deadline: "2026-11-10", status: "Ada Tugas", guru: "Ibu Rina Lestari" },
   { id: 3, prodi: "Aktuaria", mapel: "Matematika Keuangan", judul: "Kalkulasi Nilai Tunai Anuitas", deskripsi: "Selesaikan 10 soal anuitas muka dan anuitas akhir beserta spreadsheet", deadline: "2026-11-09", status: "Ada Tugas", guru: "Bpk. Hendra Gunawan" },
   { id: 4, prodi: "Semua", mapel: "Kalkulus Lanjut", judul: "Latihan Soal Integral Lipat Dua", deskripsi: "Kerjakan lembar kerja bab integral lipat untuk menentukan volume ruang", deadline: "2026-11-08", status: "Tugas Selesai", guru: "Dr. Yoga Pratama" },
   { id: 5, prodi: "Ilmu Komputer", mapel: "Basis Data", judul: "Normalisasi 1NF sampai 3NF", deskripsi: "Rancang ERD sistem e-commerce dan lakukan proses normalisasi tabel", deadline: "2026-11-15", status: "Ada Tugas", guru: "Ibu Dewi Kartika" },
-  { id: 6, prodi: "Sistem Informasi", mapel: "Manajemen Bisnis", judul: "Presentasi Business Model Canvas", deskripsi: "Pilih 1 startup lokal dan bedah 9 blok BMC dalam bentuk slide presentasi", deadline: "2026-11-14", status: "Ada Tugas", guru: "Bpk. Danu Wijaya" },
+  { id: 6, prodi: "Sistem Teknologi Informasi", mapel: "Manajemen Bisnis", judul: "Presentasi Business Model Canvas", deskripsi: "Pilih 1 startup lokal dan bedah 9 blok BMC dalam bentuk slide presentasi", deadline: "2026-11-14", status: "Ada Tugas", guru: "Bpk. Danu Wijaya" },
 ];
 
 export const galeri = [

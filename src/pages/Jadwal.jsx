@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { initialProdi } from '../data/dummy';
 import { getJadwalList } from '../lib/supabase';
 import { matchesJadwalProdi, getJadwalClassBadge } from '../utils/jadwalFilter';
@@ -60,7 +60,29 @@ function isClassActiveNow(hari, jam) {
   if (range.end > 1440) {
     return minutes >= range.start || minutes < range.end - 1440;
   }
-  return minutes >= range.start && minutes <= range.end;
+  return minutes >= range.start && minutes < range.end;
+}
+
+function normalizeHariValue(value) {
+  const clean = String(value || '').trim().toLowerCase();
+  const map = {
+    senin: 'Senin',
+    monday: 'Senin',
+    selasa: 'Selasa',
+    tuesday: 'Selasa',
+    rabu: 'Rabu',
+    wednesday: 'Rabu',
+    kamis: 'Kamis',
+    thursday: 'Kamis',
+    jumat: 'Jumat',
+    friday: 'Jumat',
+    sabtu: 'Sabtu',
+    saturday: 'Sabtu',
+    minggu: 'Minggu',
+    ahad: 'Minggu',
+    sunday: 'Minggu',
+  };
+  return map[clean] || String(value || '').trim();
 }
 
 export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJadwal }) {
@@ -68,41 +90,81 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
   const hariToday = HARI.includes(todayName) ? todayName : 'Senin';
   const [activeHari, setActiveHari] = useState(hariToday);
   const [filterProdi, setFilterProdi] = useState('Semua');
-  const [jadwalFlat, setJadwalFlat] = useState(Array.isArray(jadwalList) && jadwalList.length > 0 ? jadwalList : []);
-  const [loading, setLoading] = useState(false);
+  const [fetchedJadwal, setFetchedJadwal] = useState(null);
+  const [loading, setLoading] = useState(
+    () => !(Array.isArray(jadwalList) && jadwalList.length > 0),
+  );
+  const [fetchError, setFetchError] = useState('');
   const [isCloud, setIsCloud] = useState(false);
+  const [, setClockTick] = useState(0);
   const hasFetchedRef = useRef(false);
 
-  const fetchJadwal = useCallback(async () => {
+  const jadwalFlat = Array.isArray(fetchedJadwal)
+    ? fetchedJadwal
+    : Array.isArray(jadwalList)
+      ? jadwalList
+      : [];
+
+  useEffect(() => {
+    const timer = setInterval(() => setClockTick((n) => n + 1), 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const reloadJadwal = () => {
     setLoading(true);
-    try {
-      const { data, isSupabase } = await getJadwalList();
-      if (Array.isArray(data)) {
-        setJadwalFlat(data);
-        onUpdateJadwal?.(data);
-      }
-      setIsCloud(isSupabase);
-    } catch (err) {
-      console.warn('Gagal fetch jadwal:', err);
-    } finally {
-      setLoading(false);
-    }
+    setFetchError('');
+    getJadwalList()
+      .then(({ data, isSupabase }) => {
+        if (Array.isArray(data)) {
+          setFetchedJadwal(data);
+          onUpdateJadwal?.(data);
+        }
+        setIsCloud(isSupabase);
+      })
+      .catch((err) => {
+        console.warn('Gagal fetch jadwal:', err);
+        setFetchError(err?.message || 'Gagal memuat jadwal dari server.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    if (hasFetchedRef.current) return undefined;
+    hasFetchedRef.current = true;
+    let isMounted = true;
+
+    getJadwalList()
+      .then(({ data, isSupabase }) => {
+        if (!isMounted) return;
+        if (Array.isArray(data)) {
+          setFetchedJadwal(data);
+          onUpdateJadwal?.(data);
+        }
+        setIsCloud(isSupabase);
+      })
+      .catch((err) => {
+        console.warn('Gagal fetch jadwal:', err);
+        if (isMounted) setFetchError(err?.message || 'Gagal memuat jadwal dari server.');
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, [onUpdateJadwal]);
 
-  useEffect(() => {
-    if (Array.isArray(jadwalList)) {
-      setJadwalFlat(jadwalList);
-    }
-  }, [jadwalList]);
-
-  useEffect(() => {
-    if (hasFetchedRef.current) return;
-    hasFetchedRef.current = true;
-    fetchJadwal();
-  }, [fetchJadwal]);
+  const activeFilterProdi =
+    filterProdi === 'Semua' ||
+    prodiList.some(p => String(p).trim().toLowerCase() === filterProdi.trim().toLowerCase())
+      ? filterProdi
+      : 'Semua';
 
   const listJadwal = jadwalFlat
-    .filter(item => item.hari === activeHari && matchesJadwalProdi(item.prodi, filterProdi))
+    .filter(item => normalizeHariValue(item.hari) === activeHari && matchesJadwalProdi(item.prodi, activeFilterProdi))
     .sort((a, b) => {
       const aStart = parseJamRange(a.jam)?.start ?? Number.POSITIVE_INFINITY;
       const bStart = parseJamRange(b.jam)?.start ?? Number.POSITIVE_INFINITY;
@@ -168,9 +230,12 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
 
           {/* Prodi Filter Dropdown */}
           <div className="flex w-full items-center gap-2 text-xs lg:w-auto">
-            <span className="font-mono-tech shrink-0 text-[11px] font-semibold text-[var(--muted)]">Filter Prodi:</span>
+            <label htmlFor="jadwal-prodi-filter" className="font-mono-tech shrink-0 text-[11px] font-semibold text-[var(--muted)]">
+              Filter Prodi:
+            </label>
             <select
-              value={filterProdi}
+              id="jadwal-prodi-filter"
+              value={activeFilterProdi}
               onChange={e => setFilterProdi(e.target.value)}
               className="w-full rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] outline-none transition-colors focus:border-[var(--muted)] lg:w-auto"
             >
@@ -186,6 +251,18 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
       </div>
 
       {/* Main Content Layout */}
+      {fetchError && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-700 dark:text-rose-300">
+          <span>{fetchError}</span>
+          <button
+            type="button"
+            onClick={reloadJadwal}
+            className="rounded-lg bg-rose-600 px-3 py-1 font-bold text-white hover:bg-rose-700"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
       {loading ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <section className="editorial-card space-y-4 p-5 sm:p-6 lg:col-span-2">
@@ -242,7 +319,7 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
                           <span className="font-mono-tech text-[9px] font-bold uppercase tracking-wider text-[var(--muted)]">
                             RUANG
                           </span>
-                          <span className="font-mono-tech whitespace-nowrap text-xs font-bold text-[var(--text)]">
+                          <span className="font-mono-tech max-w-[140px] truncate text-xs font-bold text-[var(--text)]">
                             {item.ruangan || 'LAB'}
                           </span>
                         </div>
@@ -255,13 +332,13 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
                               {badge.label}
                             </span>
                             {isOngoing && (
-                              <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                              <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent-badge-bg)] px-2.5 py-0.5 text-[10px] font-bold text-white">
                                 <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping" />
                                 BERLANGSUNG
                               </span>
                             )}
                           </div>
-                          <h3 className="mt-1 truncate text-sm font-bold text-[var(--text)] sm:text-base">
+                          <h3 className="mt-1 line-clamp-2 text-sm font-bold text-[var(--text)] sm:text-base">
                             {item.mapel}
                           </h3>
                           <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--muted)]">

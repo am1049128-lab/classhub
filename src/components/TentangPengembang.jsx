@@ -83,18 +83,23 @@ function DeveloperAvatar({ dev }) {
 }
 
 function DeveloperCard({ dev, isExpanded }) {
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   return (
     <article className="group flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950 text-white shadow-2xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20">
       {/* Banner Video Latar Belakang */}
       <div className="relative h-72 sm:h-80 md:h-96 rounded-t-3xl">
         <div className="absolute inset-0 overflow-hidden rounded-t-3xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-black">
-          {isExpanded && (
+          {isExpanded && !prefersReducedMotion && (
             <video
               autoPlay
               loop
               muted
               playsInline
-              preload="metadata"
+              preload="none"
               src={dev.videoSrc}
               aria-hidden="true"
               className="object-cover w-full h-full"
@@ -237,9 +242,8 @@ export default function TentangPengembang() {
                 : "Buka Profil & Cerita Dev"}
             </span>
             <ChevronDown
-              className={`h-4 w-4 transition-transform duration-300 ${
-                isOpen ? "rotate-180" : ""
-              }`}
+              className={`h-4 w-4 transition-transform duration-300 ${isOpen ? "rotate-180" : ""
+                }`}
               aria-hidden="true"
             />
           </button>
@@ -249,11 +253,10 @@ export default function TentangPengembang() {
         <div
           id="tentang-pengembang-content"
           aria-hidden={!isOpen}
-          className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out ${
-            isOpen
-              ? "grid-rows-[1fr] opacity-100"
-              : "pointer-events-none grid-rows-[0fr] opacity-0"
-          }`}
+          className={`grid transition-[grid-template-rows,opacity] duration-500 ease-out ${isOpen
+            ? "grid-rows-[1fr] opacity-100"
+            : "pointer-events-none grid-rows-[0fr] opacity-0"
+            }`}
         >
           <div className="overflow-hidden">
             <div className="mt-6 space-y-6 border-t border-[var(--border)] pt-6">

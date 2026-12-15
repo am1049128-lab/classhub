@@ -1,6 +1,11 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useTheme } from "../context/ThemeContext";
 import { useToast } from "../context/ToastContext";
 import { SkeletonMenfestGrid } from "../components/SkeletonLoader";
+import {
+  filterAndSortActiveMenfest,
+  formatMenfestDateTime,
+} from "../utils/menfestDate";
 import {
   getMenfestList,
   addMenfest,
@@ -10,27 +15,57 @@ import {
 } from "../lib/supabase";
 
 const COLOR_OPTIONS = [
-  { id: "violet", label: "Ungu / Violet", hex: "#8B5CF6", bg: "bg-violet-500" },
-  { id: "electric-blue", label: "Biru Elektrik", hex: "#3B82F6", bg: "bg-blue-500" },
-  { id: "cyan", label: "Sky Blue / Cyan", hex: "#06B6D4", bg: "bg-cyan-500" },
-  { id: "emerald", label: "Hijau Emerald", hex: "#10B981", bg: "bg-emerald-500" },
-  { id: "lime", label: "Lime Neon", hex: "#84CC16", bg: "bg-lime-500" },
-  { id: "amber", label: "Kuning Amber", hex: "#F59E0B", bg: "bg-amber-500" },
-  { id: "orange", label: "Oranye Sunset", hex: "#F97316", bg: "bg-orange-500" },
-  { id: "rose", label: "Merah Rose", hex: "#F43F5E", bg: "bg-rose-500" },
-  { id: "magenta", label: "Pink Magenta", hex: "#EC4899", bg: "bg-pink-500" },
-  { id: "lavender", label: "Indigo Lavender", hex: "#6366F1", bg: "bg-indigo-500" },
+  { id: "violet", label: "Ungu / Violet", hex: "#8B5CF6", darkHex: "#C4B5FD", lightHex: "#6D28D9", bg: "bg-violet-500" },
+  { id: "electric-blue", label: "Biru Elektrik", hex: "#3B82F6", darkHex: "#93C5FD", lightHex: "#1D4ED8", bg: "bg-blue-500" },
+  { id: "cyan", label: "Sky Blue / Cyan", hex: "#06B6D4", darkHex: "#67E8F9", lightHex: "#0E7490", bg: "bg-cyan-500" },
+  { id: "emerald", label: "Hijau Emerald", hex: "#10B981", darkHex: "#6EE7B7", lightHex: "#047857", bg: "bg-emerald-500" },
+  { id: "lime", label: "Lime Neon", hex: "#84CC16", darkHex: "#BEF264", lightHex: "#3F6212", bg: "bg-lime-500" },
+  { id: "amber", label: "Kuning Amber", hex: "#F59E0B", darkHex: "#FCD34D", lightHex: "#B45309", bg: "bg-amber-500" },
+  { id: "orange", label: "Oranye Sunset", hex: "#F97316", darkHex: "#FDBA74", lightHex: "#C2410C", bg: "bg-orange-500" },
+  { id: "rose", label: "Merah Rose", hex: "#F43F5E", darkHex: "#FDA4AF", lightHex: "#BE123C", bg: "bg-rose-500" },
+  { id: "magenta", label: "Pink Magenta", hex: "#EC4899", darkHex: "#F9A8D4", lightHex: "#BE185D", bg: "bg-pink-500" },
+  { id: "lavender", label: "Indigo Lavender", hex: "#6366F1", darkHex: "#A5B4FC", lightHex: "#4338CA", bg: "bg-indigo-500" },
+  { id: "purple", label: "Ungu Klasik", hex: "#9333EA", darkHex: "#D8B4FE", lightHex: "#7E22CE", bg: "bg-purple-500" },
 ];
 
 const getColorOption = (color) =>
   COLOR_OPTIONS.find((option) => option.id === color) || COLOR_OPTIONS[0];
 
-export default function Menfest({ onMenfestChange }) {
+export default function Menfest({ onMenfestChange, menfestList: initialMenfestList = [] }) {
+  const { isDark } = useTheme();
   const toast = useToast();
-  const [menfestList, setMenfestList] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [isSupabase, setIsSupabase] = useState(false);
+  const [menfestList, setMenfestList] = useState(() =>
+    filterAndSortActiveMenfest(initialMenfestList),
+  );
+  const [loading, setLoading] = useState(() => menfestList.length === 0);
+  const [refreshing, setRefreshing] = useState(false);
+  const [isSupabase, setIsSupabase] = useState(() => isSupabaseConfigured());
   const [search, setSearch] = useState("");
+  const likingIdsRef = useRef(new Set());
+  const timersRef = useRef([]);
+
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      timers.forEach((timerId) => clearTimeout(timerId));
+    };
+  }, []);
+
+  const commitMenfestList = useCallback(
+    (updater) => {
+      setMenfestList((prev) => {
+        const nextList =
+          typeof updater === "function" ? updater(prev) : updater;
+        return filterAndSortActiveMenfest(nextList);
+      });
+    },
+    [],
+  );
+
+  // Sinkronkan perubahan daftar ke parent di luar render/updater fase child.
+  useEffect(() => {
+    onMenfestChange?.(menfestList);
+  }, [menfestList, onMenfestChange]);
 
   // Form input
   const [toWho, setToWho] = useState("");
@@ -55,26 +90,46 @@ export default function Menfest({ onMenfestChange }) {
   };
 
   // Load menfest
-  const loadData = useCallback(async () => {
+  const fetchMenfestData = useCallback(async ({ showFeedback = false } = {}) => {
+    if (showFeedback) setRefreshing(true);
     try {
-      setLoading(true);
       const res = await getMenfestList();
-      const nextList = res.data || [];
-      setMenfestList(nextList);
-      onMenfestChange?.(nextList);
+      const nextList = filterAndSortActiveMenfest(res.data || []);
+      commitMenfestList(nextList);
       setIsSupabase(res.isSupabase || isSupabaseConfigured());
     } catch (err) {
       console.warn("Gagal memuat menfest:", err);
+      if (showFeedback) {
+        toast.error("Gagal menyegarkan feed", err?.message || "Silakan coba lagi.");
+      }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }, [onMenfestChange]);
+  }, [commitMenfestList, toast]);
 
   useEffect(() => {
-    loadData();
-    window.addEventListener("classhub:menfest-updated", loadData);
-    return () => window.removeEventListener("classhub:menfest-updated", loadData);
-  }, [loadData]);
+    let isMounted = true;
+    getMenfestList()
+      .then((res) => {
+        if (!isMounted) return;
+        commitMenfestList(filterAndSortActiveMenfest(res.data || []));
+        setIsSupabase(res.isSupabase || isSupabaseConfigured());
+      })
+      .catch((err) => {
+        console.warn("Gagal memuat menfest:", err);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    const handleUpdated = () => fetchMenfestData();
+    window.addEventListener("classhub:menfest-updated", handleUpdated);
+    return () => {
+      isMounted = false;
+      window.removeEventListener("classhub:menfest-updated", handleUpdated);
+    };
+  }, [commitMenfestList, fetchMenfestData]);
 
   const handleKirim = async (e) => {
     e.preventDefault();
@@ -90,11 +145,7 @@ export default function Menfest({ onMenfestChange }) {
       };
 
       const res = await addMenfest(payload);
-      setMenfestList((prev) => {
-        const nextList = [res, ...prev];
-        onMenfestChange?.(nextList);
-        return nextList;
-      });
+      commitMenfestList((prev) => [res, ...prev]);
 
       // Reset form
       setMessage("");
@@ -102,7 +153,8 @@ export default function Menfest({ onMenfestChange }) {
       setSender("");
       setIsAnon(true);
       setSubmitSuccess(true);
-      setTimeout(() => setSubmitSuccess(false), 3000);
+      const successTimer = setTimeout(() => setSubmitSuccess(false), 3000);
+      timersRef.current.push(successTimer);
       toast.success("Menfest terkirim!", "Pesanmu sudah tampil di dinding Menfest.");
     } catch (err) {
       toast.error("Gagal mengirim Menfest", err.message);
@@ -112,30 +164,43 @@ export default function Menfest({ onMenfestChange }) {
   };
 
   const handleLike = async (id, currentLikes = 0) => {
+    const key = String(id);
+    if (likingIdsRef.current.has(key)) return;
+    likingIdsRef.current.add(key);
+
     setLikedPopId(id);
-    setTimeout(() => {
+    const popTimer = setTimeout(() => {
       setLikedPopId((current) => (current === id ? null : current));
     }, 300);
+    timersRef.current.push(popTimer);
 
     const optimisticLikes = (Number(currentLikes) || 0) + 1;
     // Optimistic UI update + sinkronisasi ke Beranda (Menfest of the Week)
-    setMenfestList((prev) => {
-      const nextList = prev.map((m) =>
-        String(m.id) === String(id) ? { ...m, likes: optimisticLikes } : m,
-      );
-      onMenfestChange?.(nextList);
-      return nextList;
-    });
+    commitMenfestList((prev) =>
+      prev.map((m) =>
+        String(m.id) === key ? { ...m, likes: optimisticLikes } : m,
+      ),
+    );
 
-    const result = await toggleLikeMenfest(id, currentLikes);
-    if (result && typeof result.likes === "number" && result.likes !== optimisticLikes) {
-      setMenfestList((prev) => {
-        const syncedList = prev.map((m) =>
-          String(m.id) === String(id) ? { ...m, likes: result.likes } : m,
+    try {
+      const result = await toggleLikeMenfest(id, currentLikes);
+      if (result && typeof result.likes === "number" && result.likes !== optimisticLikes) {
+        commitMenfestList((prev) =>
+          prev.map((m) =>
+            String(m.id) === key ? { ...m, likes: result.likes } : m,
+          ),
         );
-        onMenfestChange?.(syncedList);
-        return syncedList;
-      });
+      }
+    } catch (error) {
+      // Kembalikan hitungan like jika penyimpanan ke Supabase gagal
+      commitMenfestList((prev) =>
+        prev.map((m) =>
+          String(m.id) === key ? { ...m, likes: currentLikes } : m,
+        ),
+      );
+      toast.error("Gagal menyukai Menfest", error?.message || "Silakan coba lagi.");
+    } finally {
+      likingIdsRef.current.delete(key);
     }
   };
 
@@ -150,8 +215,8 @@ export default function Menfest({ onMenfestChange }) {
         sender: draft.sender,
         text: draft.text,
       });
-      setMenfestList((prev) => {
-        const nextList = prev.map((item) =>
+      commitMenfestList((prev) =>
+        prev.map((item) =>
           String(item.id) === String(itemId)
             ? {
               ...item,
@@ -161,10 +226,8 @@ export default function Menfest({ onMenfestChange }) {
               ],
             }
             : item,
-        );
-        onMenfestChange?.(nextList);
-        return nextList;
-      });
+        ),
+      );
       setReplyDrafts((prev) => {
         const next = { ...prev };
         delete next[itemId];
@@ -201,12 +264,16 @@ export default function Menfest({ onMenfestChange }) {
     }
   };
 
-  const filtered = menfestList.filter(
-    (item) =>
-      item.message?.toLowerCase().includes(search.toLowerCase()) ||
-      item.to_who?.toLowerCase().includes(search.toLowerCase()) ||
-      item.sender?.toLowerCase().includes(search.toLowerCase()),
-  );
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return menfestList;
+    return menfestList.filter(
+      (item) =>
+        item.message?.toLowerCase().includes(query) ||
+        item.to_who?.toLowerCase().includes(query) ||
+        item.sender?.toLowerCase().includes(query),
+    );
+  }, [menfestList, search]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
@@ -226,7 +293,7 @@ export default function Menfest({ onMenfestChange }) {
               </span>
             ) : (
               <span className="font-mono-tech inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--muted)]">
-                ⚡ Mode Lokal
+                ⚡ Read-Only Lokal
               </span>
             )}
             <span className="sticker-note text-base">sampaikan dengan baik!</span>
@@ -242,7 +309,10 @@ export default function Menfest({ onMenfestChange }) {
           <div className="mt-4 flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs text-[var(--text)]">
             <span className="shrink-0 text-base">⏳</span>
             <p className="font-medium text-[var(--muted)]">
-              Feed Menfest otomatis di-reset setiap <strong className="text-[var(--text)]">7 hari</strong> agar selalu segar & relevan bagi civitas akademika FTIA.
+              Setiap pesan Menfest aktif selama{" "}
+              <strong className="text-[var(--text)]">7 hari</strong> sejak
+              dikirim agar feed selalu segar &amp; relevan bagi civitas
+              akademika FTIA.
             </p>
           </div>
         </div>
@@ -250,12 +320,12 @@ export default function Menfest({ onMenfestChange }) {
         {/* Refresh Feed Button */}
         <button
           type="button"
-          onClick={loadData}
-          disabled={loading}
+          onClick={() => fetchMenfestData({ showFeedback: true })}
+          disabled={loading || refreshing}
           className="editorial-btn-secondary flex shrink-0 items-center justify-center gap-2 px-4 py-2.5 text-xs disabled:opacity-50"
         >
           <span>🔄</span>
-          <span>{loading ? "Memuat..." : "Refresh Feed"}</span>
+          <span>{loading || refreshing ? "Memuat..." : "Refresh Feed"}</span>
         </button>
       </div>
 
@@ -282,8 +352,9 @@ export default function Menfest({ onMenfestChange }) {
             <form onSubmit={handleKirim} className="space-y-4 text-xs">
               {/* Kepada */}
               <div>
-                <label className="mb-1.5 block font-bold text-[var(--text)]">Kepada (To):</label>
+                <label htmlFor="menfest-to-who" className="mb-1.5 block font-bold text-[var(--text)]">Kepada (To):</label>
                 <input
+                  id="menfest-to-who"
                   type="text"
                   placeholder="Contoh: Teman-teman IF 2026 / Si dia di lab 3"
                   value={toWho}
@@ -295,7 +366,7 @@ export default function Menfest({ onMenfestChange }) {
               {/* Dari / Anonim Toggle */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="font-bold text-[var(--text)]">Dari (From):</label>
+                  <label htmlFor="menfest-sender" className="font-bold text-[var(--text)]">Dari (From):</label>
                   <label className="flex cursor-pointer items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] text-[var(--text)] transition-colors hover:border-[var(--muted)]">
                     <input
                       type="checkbox"
@@ -309,6 +380,7 @@ export default function Menfest({ onMenfestChange }) {
 
                 {!isAnon && (
                   <input
+                    id="menfest-sender"
                     type="text"
                     placeholder="Nama pena / inisial kamu..."
                     value={sender}
@@ -320,9 +392,9 @@ export default function Menfest({ onMenfestChange }) {
 
               {/* Pilihan Warna Kartu */}
               <div>
-                <label className="mb-2 block font-bold text-[var(--text)]">
+                <span className="mb-2 block font-bold text-[var(--text)]">
                   Warna Aksen Kartu:
-                </label>
+                </span>
                 <div className="mx-auto grid max-w-xs grid-cols-5 gap-2.5 sm:flex sm:max-w-none sm:flex-wrap sm:justify-center sm:gap-2">
                   {COLOR_OPTIONS.map((color) => (
                     <button
@@ -330,6 +402,7 @@ export default function Menfest({ onMenfestChange }) {
                       type="button"
                       title={color.label}
                       aria-label={`Pilih ${color.label}`}
+                      aria-pressed={selectedColor === color.id}
                       onClick={() => setSelectedColor(color.id)}
                       className={`h-7 w-7 rounded-full ${color.bg} transition-transform duration-150 hover:scale-110 ${selectedColor === color.id
                           ? "scale-110 ring-2 ring-[var(--text)] ring-offset-2 ring-offset-[var(--card)]"
@@ -343,12 +416,13 @@ export default function Menfest({ onMenfestChange }) {
               {/* Pesan */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="font-bold text-[var(--text)]">Isi Pesan Menfest *</label>
+                  <label htmlFor="menfest-message" className="font-bold text-[var(--text)]">Isi Pesan Menfest *</label>
                   <span className="font-mono-tech text-[10px] text-[var(--muted)]">
                     {message.length}/500
                   </span>
                 </div>
                 <textarea
+                  id="menfest-message"
                   required
                   rows={4}
                   maxLength={500}
@@ -381,6 +455,7 @@ export default function Menfest({ onMenfestChange }) {
               <span className="text-[var(--muted)]">🔍</span>
               <input
                 type="text"
+                aria-label="Cari pesan Menfest"
                 placeholder="Cari pesan, penerima, pengirim..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -389,6 +464,7 @@ export default function Menfest({ onMenfestChange }) {
               {search && (
                 <button
                   type="button"
+                  aria-label="Hapus pencarian Menfest"
                   onClick={() => setSearch("")}
                   className="text-xs text-[var(--muted)] hover:text-[var(--text)]"
                 >
@@ -432,8 +508,8 @@ export default function Menfest({ onMenfestChange }) {
                           className="rounded-full border px-3 py-1 text-xs font-bold"
                           style={{
                             borderColor: `${accentColor.hex}55`,
-                            backgroundColor: `${accentColor.hex}12`,
-                            color: accentColor.hex,
+                            backgroundColor: `${accentColor.hex}14`,
+                            color: isDark ? accentColor.darkHex : accentColor.lightHex,
                           }}
                         >
                           Kepada: {item.to_who}
@@ -442,13 +518,14 @@ export default function Menfest({ onMenfestChange }) {
                           Dari: {item.sender}
                         </span>
                       </div>
-                      <time className="font-mono-tech shrink-0 text-[11px] font-medium text-[var(--muted)]">
-                        {item.created_at
-                          ? new Date(item.created_at).toLocaleString("id-ID", {
-                            dateStyle: "medium",
-                            timeStyle: "short",
-                          })
-                          : "Baru saja"}
+                      <time
+                        dateTime={item.created_at || undefined}
+                        className="font-mono-tech shrink-0 text-[11px] font-medium text-[var(--muted)]"
+                      >
+                        {formatMenfestDateTime(
+                          item.created_at,
+                          "Waktu tidak tersedia",
+                        )}
                       </time>
                     </div>
 
@@ -479,10 +556,14 @@ export default function Menfest({ onMenfestChange }) {
                                 <span className="truncate text-xs font-bold text-[var(--text)]">
                                   {reply.sender || "Anonim 🎭"}
                                 </span>
-                                <time className="font-mono-tech shrink-0 text-[10px] text-[var(--muted)]">
-                                  {reply.created_at
-                                    ? new Date(reply.created_at).toLocaleDateString("id-ID")
-                                    : "Baru"}
+                                <time
+                                  dateTime={reply.created_at || undefined}
+                                  className="font-mono-tech shrink-0 text-[10px] text-[var(--muted)]"
+                                >
+                                  {formatMenfestDateTime(
+                                    reply.created_at,
+                                    "Waktu tidak tersedia",
+                                  )}
                                 </time>
                               </div>
                               <p className="mt-1 break-words text-xs leading-relaxed text-[var(--text)]">
@@ -521,6 +602,7 @@ export default function Menfest({ onMenfestChange }) {
                       >
                         <input
                           type="text"
+                          aria-label="Nama pengirim balasan"
                           value={draft.sender}
                           onChange={(event) => updateReplyDraft(item.id, "sender", event.target.value)}
                           placeholder="Nama pengirim (opsional / Anonim)"
@@ -528,6 +610,7 @@ export default function Menfest({ onMenfestChange }) {
                         />
                         <textarea
                           required
+                          aria-label="Isi balasan Menfest"
                           rows={2}
                           maxLength={500}
                           value={draft.text}
@@ -561,6 +644,7 @@ export default function Menfest({ onMenfestChange }) {
                         {/* Like Button */}
                         <button
                           type="button"
+                          aria-label={`Sukai menfest (${item.likes || 0} suka)`}
                           onClick={() => handleLike(item.id, item.likes)}
                           className="spring-press font-mono-tech flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--accent)] transition-colors hover:border-[var(--accent)]"
                         >
@@ -589,6 +673,7 @@ export default function Menfest({ onMenfestChange }) {
                       {/* Copy Button */}
                       <button
                         type="button"
+                        aria-label="Salin isi pesan Menfest"
                         onClick={() => handleCopy(item.message)}
                         className="flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs text-[var(--muted)] transition-colors hover:border-[var(--muted)] hover:text-[var(--text)]"
                         title="Salin isi pesan"

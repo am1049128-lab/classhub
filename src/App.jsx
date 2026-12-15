@@ -1,4 +1,5 @@
 import {
+  Component,
   useState,
   useEffect,
   useCallback,
@@ -6,7 +7,7 @@ import {
   lazy,
   Suspense,
 } from "react";
-import { safeGet, safeSet } from "./utils/storage";
+import { safeGet } from "./utils/storage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Beranda from "./pages/Beranda";
@@ -32,20 +33,85 @@ function PageFallback() {
     </div>
   );
 }
+
+class PageErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: "" };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || "Terjadi kesalahan saat memuat halaman.",
+    };
+  }
+
+  componentDidCatch(error) {
+    console.error("PageErrorBoundary:", error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-[60vh] flex items-center justify-center px-4 py-12">
+          <div className="editorial-card max-w-md w-full p-6 text-center space-y-4">
+            <h2 className="text-lg font-extrabold text-[var(--text)]">
+              Halaman gagal dimuat
+            </h2>
+            <p className="text-xs leading-relaxed text-[var(--muted)]">
+              {this.state.errorMessage}
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="editorial-btn-primary px-4 py-2 text-xs"
+              >
+                Muat Ulang Halaman
+              </button>
+              {this.props.onBackToHome && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    this.setState({ hasError: false, errorMessage: "" });
+                    this.props.onBackToHome();
+                  }}
+                  className="editorial-btn-secondary px-4 py-2 text-xs"
+                >
+                  Kembali ke Beranda
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import { ThemeProvider } from "./context/ThemeContext";
 import { ToastProvider, useToast } from "./context/ToastContext";
 import { initialProdi, classInfo as defaultClassInfo } from "./data/dummy";
+import { filterAndSortActiveMenfest } from "./utils/menfestDate";
 import {
   broadcastVisitorUpdate,
+  clearLegacyClassInfoStorage,
+  clearLegacyProdiStorage,
   getAdminSession,
   getAnggotaList,
+  getClassInfo,
   getMenfestList,
+  getProdiList,
   getTugasList,
   getJadwalList,
   getTotalVisitors,
   onAuthStateChange,
   recordDailyVisit,
   signOutAdmin,
+  subscribeAnggotaUpdates,
+  subscribeClassInfoUpdates,
+  subscribeProdiUpdates,
 } from "./lib/supabase";
 
 function AppContent() {
@@ -76,18 +142,32 @@ function AppContent() {
 
   useEffect(() => {
     let isMounted = true;
+    let subscription = null;
 
-    getAdminSession().then(({ data }) => {
-      if (isMounted) setIsAdminLoggedIn(Boolean(data?.session));
-    });
+    const bindAuthState = () => {
+      subscription?.unsubscribe?.();
+      subscription = null;
 
-    const { data } = onAuthStateChange((_event, session) => {
-      if (isMounted) setIsAdminLoggedIn(Boolean(session));
-    });
+      getAdminSession().then(({ data }) => {
+        if (isMounted) setIsAdminLoggedIn(Boolean(data?.session));
+      });
+
+      const { data } = onAuthStateChange((_event, session) => {
+        if (isMounted) setIsAdminLoggedIn(Boolean(session));
+      });
+      subscription = data?.subscription || null;
+    };
+
+    bindAuthState();
+    window.addEventListener("classhub:supabase-config-updated", bindAuthState);
 
     return () => {
       isMounted = false;
-      data?.subscription?.unsubscribe();
+      subscription?.unsubscribe?.();
+      window.removeEventListener(
+        "classhub:supabase-config-updated",
+        bindAuthState,
+      );
     };
   }, []);
 
@@ -102,31 +182,29 @@ function AppContent() {
     toast.info("Berhasil keluar", "Sesi administrator telah diakhiri.");
   };
 
-  const [prodiList, setProdiList] = useState(() => {
-    const saved = safeGet(
-      "classhub_prodi_list",
-      safeGet("classhub_prodi_list_v2", safeGet("classhub_prodi_list_v1")),
-    );
-    if (Array.isArray(saved))
-      return saved.map((p) =>
-        p === "Teknik Informatika" ? "Ilmu Komputer" : p,
-      );
-    return initialProdi;
+  const [prodiList, setProdiList] = useState(initialProdi);
+  const [prodiMeta, setProdiMeta] = useState({
+    isSupabase: false,
+    tableMissing: false,
   });
 
-  const [classInfo, setClassInfo] = useState(() => {
-    const saved = safeGet("classhub_class_info_v1");
-    return saved && typeof saved === "object" ? saved : defaultClassInfo;
+  const [classInfo, setClassInfo] = useState(defaultClassInfo);
+  const [classInfoMeta, setClassInfoMeta] = useState({
+    isSupabase: false,
+    tableMissing: false,
+    registrationColumnMissing: false,
   });
-  const handleUpdateProdi = (newProdiList) => {
-    setProdiList(newProdiList);
-    safeSet("classhub_prodi_list", newProdiList);
-  };
+  const handleUpdateProdi = useCallback((newProdiList) => {
+    if (Array.isArray(newProdiList)) {
+      setProdiList(newProdiList);
+    }
+  }, []);
 
-  const handleUpdateClassInfo = (newInfo) => {
-    setClassInfo(newInfo);
-    safeSet("classhub_class_info_v1", newInfo);
-  };
+  const handleUpdateClassInfo = useCallback((newInfo) => {
+    if (newInfo && typeof newInfo === "object") {
+      setClassInfo(newInfo);
+    }
+  }, []);
 
   // Hydrate from cache immediately so Beranda has data on its first render,
   // then refresh all lists from the active Supabase/storage helpers below.
@@ -136,7 +214,7 @@ function AppContent() {
   });
   const [menfestList, setMenfestList] = useState(() => {
     const saved = safeGet("classhub_menfest_live_v2", []);
-    return Array.isArray(saved) ? saved : [];
+    return filterAndSortActiveMenfest(saved);
   });
   const [tugasList, setTugasList] = useState(() => {
     const saved = safeGet(
@@ -156,6 +234,8 @@ function AppContent() {
   // Instant eager parallel data hydration on mount - no refresh needed
   useEffect(() => {
     let isMounted = true;
+    clearLegacyProdiStorage();
+    clearLegacyClassInfoStorage();
 
     async function hydrateAllData() {
       try {
@@ -164,23 +244,46 @@ function AppContent() {
           getMenfestList(),
           getTugasList(),
           getJadwalList(),
+          getProdiList(),
+          getClassInfo(),
         ]);
 
         if (!isMounted) return;
 
-        const [angRes, menRes, tugasRes, jadwalRes] = results;
+        const [angRes, menRes, tugasRes, jadwalRes, prodiRes, infoRes] = results;
 
         if (angRes.status === "fulfilled") {
           setAnggotaList(angRes.value?.data || []);
         }
         if (menRes.status === "fulfilled") {
-          setMenfestList(menRes.value?.data || []);
+          setMenfestList(filterAndSortActiveMenfest(menRes.value?.data || []));
         }
         if (tugasRes.status === "fulfilled") {
           setTugasList(tugasRes.value?.data || []);
         }
         if (jadwalRes.status === "fulfilled") {
           setJadwalList(jadwalRes.value?.data || []);
+        }
+        if (prodiRes.status === "fulfilled" && prodiRes.value) {
+          if (Array.isArray(prodiRes.value.data)) {
+            setProdiList(prodiRes.value.data);
+          }
+          setProdiMeta({
+            isSupabase: Boolean(prodiRes.value.isSupabase),
+            tableMissing: Boolean(prodiRes.value.tableMissing),
+          });
+        }
+        if (infoRes.status === "fulfilled" && infoRes.value) {
+          if (infoRes.value.data) {
+            setClassInfo(infoRes.value.data);
+          }
+          setClassInfoMeta({
+            isSupabase: Boolean(infoRes.value.isSupabase),
+            tableMissing: Boolean(infoRes.value.tableMissing),
+            registrationColumnMissing: Boolean(
+              infoRes.value.registrationColumnMissing,
+            ),
+          });
         }
       } catch (e) {
         console.warn("Data hydration exception:", e);
@@ -196,12 +299,222 @@ function AppContent() {
     };
   }, []);
 
+  // Sinkronisasi daftar Program Studi (+ tabel terkait saat rename/cascade) lintas perangkat
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncProdiFromCloud = async (payload = {}) => {
+      try {
+        const res = await getProdiList();
+        if (!isMounted || !res) return;
+
+        if (Array.isArray(res.data)) {
+          setProdiList(res.data);
+          setSelectedProdi((prev) => {
+            if (!prev || prev === "Semua") return prev;
+            if (
+              payload?.oldName &&
+              payload?.newName &&
+              prev.toLowerCase() === String(payload.oldName).trim().toLowerCase()
+            ) {
+              return String(payload.newName).trim();
+            }
+            const exists = res.data.some(
+              (p) => p.toLowerCase() === prev.toLowerCase(),
+            );
+            return exists ? prev : "Semua";
+          });
+        }
+
+        setProdiMeta({
+          isSupabase: Boolean(res.isSupabase),
+          tableMissing: Boolean(res.tableMissing),
+        });
+
+        if (payload?.cascade) {
+          const [angRes, tugasRes, jadwalRes] = await Promise.allSettled([
+            getAnggotaList(),
+            getTugasList(),
+            getJadwalList(),
+          ]);
+          if (!isMounted) return;
+          if (angRes.status === "fulfilled") setAnggotaList(angRes.value?.data || []);
+          if (tugasRes.status === "fulfilled") setTugasList(tugasRes.value?.data || []);
+          if (jadwalRes.status === "fulfilled") setJadwalList(jadwalRes.value?.data || []);
+        }
+      } catch (err) {
+        console.warn("Gagal sinkronisasi prodi lintas perangkat:", err);
+      }
+    };
+
+    const unsubscribeRealtime = subscribeProdiUpdates((payload) => {
+      syncProdiFromCloud(payload);
+    });
+
+    const handleLocalEvent = () => syncProdiFromCloud({ cascade: false });
+    let lastFocusSyncAt = 0;
+    const handleResumeSync = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        const now = Date.now();
+        if (now - lastFocusSyncAt < 10000) return;
+        lastFocusSyncAt = now;
+        syncProdiFromCloud({ cascade: true });
+      }
+    };
+
+    window.addEventListener("classhub:prodi-updated", handleLocalEvent);
+    document.addEventListener("visibilitychange", handleResumeSync);
+    window.addEventListener("focus", handleResumeSync);
+    window.addEventListener("online", handleResumeSync);
+
+    return () => {
+      isMounted = false;
+      unsubscribeRealtime();
+      window.removeEventListener("classhub:prodi-updated", handleLocalEvent);
+      document.removeEventListener("visibilitychange", handleResumeSync);
+      window.removeEventListener("focus", handleResumeSync);
+      window.removeEventListener("online", handleResumeSync);
+    };
+  }, []);
+
+  // Sinkronisasi pengaturan identitas website (site_settings) lintas perangkat
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncClassInfoFromCloud = async (incomingData = null) => {
+      if (incomingData && typeof incomingData === "object") {
+        if (isMounted) {
+          setClassInfo(incomingData);
+          setClassInfoMeta((prev) => ({
+            ...prev,
+            isSupabase: true,
+            tableMissing: false,
+          }));
+        }
+        return;
+      }
+      try {
+        const res = await getClassInfo();
+        if (!isMounted || !res) return;
+        if (res.data) setClassInfo(res.data);
+        setClassInfoMeta({
+          isSupabase: Boolean(res.isSupabase),
+          tableMissing: Boolean(res.tableMissing),
+          registrationColumnMissing: Boolean(res.registrationColumnMissing),
+        });
+      } catch (err) {
+        console.warn("Gagal sinkronisasi site_settings:", err);
+      }
+    };
+
+    const unsubscribeRealtime = subscribeClassInfoUpdates((data) => {
+      syncClassInfoFromCloud(data);
+    });
+
+    const handleLocalEvent = () => syncClassInfoFromCloud();
+    let lastFocusSyncAt = 0;
+    const handleResumeSync = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        const now = Date.now();
+        if (now - lastFocusSyncAt < 10000) return;
+        lastFocusSyncAt = now;
+        syncClassInfoFromCloud();
+      }
+    };
+
+    window.addEventListener("classhub:class-info-updated", handleLocalEvent);
+    document.addEventListener("visibilitychange", handleResumeSync);
+    window.addEventListener("focus", handleResumeSync);
+    window.addEventListener("online", handleResumeSync);
+
+    return () => {
+      isMounted = false;
+      unsubscribeRealtime();
+      window.removeEventListener("classhub:class-info-updated", handleLocalEvent);
+      document.removeEventListener("visibilitychange", handleResumeSync);
+      window.removeEventListener("focus", handleResumeSync);
+      window.removeEventListener("online", handleResumeSync);
+    };
+  }, []);
+
+  // Sinkronisasi daftar anggota real-time saat ada pendaftaran mandiri dari perangkat lain
+  useEffect(() => {
+    let isMounted = true;
+
+    const syncAnggotaFromCloud = async (payload = {}) => {
+      if (payload?.record?.id) {
+        if (!isMounted) return;
+        setAnggotaList((prev) => [
+          payload.record,
+          ...prev.filter(
+            (item) => String(item.id) !== String(payload.record.id),
+          ),
+        ]);
+        return;
+      }
+      try {
+        const res = await getAnggotaList();
+        if (!isMounted) return;
+        if (Array.isArray(res?.data)) {
+          setAnggotaList(res.data);
+        }
+      } catch (err) {
+        console.warn("Gagal sinkronisasi anggota lintas perangkat:", err);
+      }
+    };
+
+    const unsubscribeRealtime = subscribeAnggotaUpdates((payload) => {
+      syncAnggotaFromCloud(payload);
+    });
+
+    const handleLocalEvent = () => syncAnggotaFromCloud();
+    let lastFocusSyncAt = 0;
+    const handleResumeSync = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        const now = Date.now();
+        if (now - lastFocusSyncAt < 10000) return;
+        lastFocusSyncAt = now;
+        syncAnggotaFromCloud();
+      }
+    };
+
+    window.addEventListener("classhub:anggota-updated", handleLocalEvent);
+    document.addEventListener("visibilitychange", handleResumeSync);
+    window.addEventListener("focus", handleResumeSync);
+    window.addEventListener("online", handleResumeSync);
+
+    return () => {
+      isMounted = false;
+      unsubscribeRealtime();
+      window.removeEventListener("classhub:anggota-updated", handleLocalEvent);
+      document.removeEventListener("visibilitychange", handleResumeSync);
+      window.removeEventListener("focus", handleResumeSync);
+      window.removeEventListener("online", handleResumeSync);
+    };
+  }, []);
+
+  // Reset posisi scroll ke atas saat berpindah halaman agar tidak tertinggal di posisi bawah.
+  useEffect(() => {
+    const rafId = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "auto" });
+    });
+    return () => cancelAnimationFrame(rafId);
+  }, [activePage]);
+
+  const handleAnggotaRegistered = useCallback((record) => {
+    if (!record || !record.id) return;
+    setAnggotaList((prev) => [
+      record,
+      ...prev.filter((item) => String(item.id) !== String(record.id)),
+    ]);
+  }, []);
+
   const handleUpdateAnggota = useCallback((list) => {
     setAnggotaList(list);
   }, []);
 
   const handleUpdateMenfest = useCallback((list) => {
-    setMenfestList(list);
+    setMenfestList(filterAndSortActiveMenfest(list));
   }, []);
 
   const pages = {
@@ -225,6 +538,8 @@ function AppContent() {
         prodiList={prodiList}
         selectedProdi={selectedProdi}
         setSelectedProdi={setSelectedProdi}
+        allowSelfRegistration={classInfo?.allowMemberRegistration !== false}
+        onAnggotaRegistered={handleAnggotaRegistered}
       />
     ),
     anggota: (
@@ -233,6 +548,8 @@ function AppContent() {
         prodiList={prodiList}
         selectedProdi={selectedProdi}
         setSelectedProdi={setSelectedProdi}
+        allowSelfRegistration={classInfo?.allowMemberRegistration !== false}
+        onAnggotaRegistered={handleAnggotaRegistered}
       />
     ),
     jadwal: (
@@ -262,6 +579,7 @@ function AppContent() {
         anggotaList={anggotaList}
         onUpdateAnggota={handleUpdateAnggota}
         prodiList={prodiList}
+        prodiMeta={prodiMeta}
         onUpdateProdi={handleUpdateProdi}
         menfestList={menfestList}
         onUpdateMenfest={handleUpdateMenfest}
@@ -270,6 +588,7 @@ function AppContent() {
         jadwalList={jadwalList}
         onUpdateJadwal={setJadwalList}
         classInfo={classInfo}
+        classInfoMeta={classInfoMeta}
         onUpdateClassInfo={handleUpdateClassInfo}
       />
     ),
@@ -289,10 +608,6 @@ function AppContent() {
 
   return (
     <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[var(--bg)] text-[var(--text)] transition-colors duration-200 selection:bg-[var(--accent)]/20 selection:text-[var(--text)]">
-      <div
-        className="fixed inset-0 pointer-events-none hidden sm:block z-[45] bg-noise opacity-[0.035] dark:opacity-[0.045] mix-blend-screen"
-        aria-hidden="true"
-      />
       {isPublicPage && (
         <a
           href="#main-content"
@@ -316,14 +631,19 @@ function AppContent() {
         id="main-content"
         className={`flex-1 ${isPublicPage ? "pb-16" : ""}`}
       >
-        <Suspense fallback={<PageFallback />}>
-          <div
-            key={activePage === "anggota" ? "prodi" : activePage}
-            className="animate-page-enter"
-          >
-            {pages[activePage] || pages.beranda}
-          </div>
-        </Suspense>
+        <PageErrorBoundary
+          key={activePage === "anggota" ? "prodi" : activePage}
+          onBackToHome={() => setActivePage("beranda")}
+        >
+          <Suspense fallback={<PageFallback />}>
+            <div
+              key={activePage === "anggota" ? "prodi" : activePage}
+              className="animate-page-enter"
+            >
+              {pages[activePage] || pages.beranda}
+            </div>
+          </Suspense>
+        </PageErrorBoundary>
       </main>
 
       {/* Footer hanya dirender di halaman publik mahasiswa. */}

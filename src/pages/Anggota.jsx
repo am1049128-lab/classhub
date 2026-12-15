@@ -3,6 +3,7 @@ import { UserPlus, Upload } from "lucide-react";
 import { defaultStruktur, initialProdi } from "../data/dummy";
 import ResponsiveModal from "../components/ResponsiveModal";
 import EmptyState from "../components/EmptyState";
+import SlidingTabs from "../components/SlidingTabs";
 import { useToast } from "../context/ToastContext";
 import {
   getStrukturList,
@@ -395,52 +396,31 @@ export default function Anggota({
       <div className="editorial-card p-3.5 sm:p-4">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           {/* Prodi Filter Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0 no-scrollbar">
-            <button
-              type="button"
-              onClick={() => setSelectedProdi?.("Semua")}
-              className={`spring-press whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-                activeProdi === "Semua"
-                  ? "bg-[var(--btn-bg)] text-[var(--btn-text)]"
-                  : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]"
-              }`}
-            >
-              Semua Prodi ({anggotaList.length})
-            </button>
-            {prodiList.map((prodi) => {
-              const count = anggotaList.filter(
-                (item) =>
-                  String(item.prodi || "")
-                    .trim()
-                    .toLowerCase() === prodi.trim().toLowerCase(),
-              ).length;
-              const isActive =
-                activeProdi.toLowerCase() === prodi.trim().toLowerCase();
-              return (
-                <button
-                  key={prodi}
-                  type="button"
-                  onClick={() => setSelectedProdi?.(prodi)}
-                  className={`spring-press flex whitespace-nowrap items-center gap-2 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-                    isActive
-                      ? "bg-[var(--btn-bg)] text-[var(--btn-text)]"
-                      : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]"
-                  }`}
-                >
-                  <span>{prodi}</span>
-                  <span
-                    className={`font-mono-tech rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
-                      isActive
-                        ? "opacity-80"
-                        : "bg-[var(--card)] text-[var(--text)]"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <SlidingTabs
+            items={[
+              {
+                value: "Semua",
+                label: "Semua Prodi",
+                count: anggotaList.length,
+              },
+              ...prodiList.map((prodi) => ({
+                value: prodi,
+                label: prodi,
+                count: anggotaList.filter(
+                  (item) =>
+                    String(item.prodi || "")
+                      .trim()
+                      .toLowerCase() === prodi.trim().toLowerCase(),
+                ).length,
+              })),
+            ]}
+            value={
+              prodiList.find(
+                (p) => p.trim().toLowerCase() === activeProdi.toLowerCase(),
+              ) || "Semua"
+            }
+            onChange={(val) => setSelectedProdi?.(val)}
+          />
 
           {/* Search Input Capsule */}
           <div className="flex items-center gap-2.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs transition-colors focus-within:border-[var(--muted)]">

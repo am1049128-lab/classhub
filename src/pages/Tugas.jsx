@@ -9,6 +9,7 @@ import {
 } from "../utils/tugasStatus";
 import { SkeletonTugasGrid } from "../components/SkeletonLoader";
 import EmptyState from "../components/EmptyState";
+import SlidingTabs from "../components/SlidingTabs";
 
 export default function Tugas({
   prodiList = initialProdi,
@@ -223,25 +224,15 @@ export default function Tugas({
       <div className="editorial-card p-3.5 sm:p-4">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           {/* Status Pills */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
-            {["Semua", TUGAS_STATUS_AKTIF, TUGAS_STATUS_SELESAI].map((st) => {
-              const isActive = filterStatus === st;
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setFilterStatus(st)}
-                  className={`spring-press shrink-0 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-                    isActive
-                      ? "bg-[var(--btn-bg)] text-[var(--btn-text)]"
-                      : "border border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:border-[var(--muted)] hover:text-[var(--text)]"
-                  }`}
-                >
-                  {st}
-                </button>
-              );
-            })}
-          </div>
+          <SlidingTabs
+            items={[
+              { value: "Semua", label: "Semua" },
+              { value: TUGAS_STATUS_AKTIF, label: TUGAS_STATUS_AKTIF },
+              { value: TUGAS_STATUS_SELESAI, label: TUGAS_STATUS_SELESAI },
+            ]}
+            value={filterStatus}
+            onChange={setFilterStatus}
+          />
 
           {/* Prodi Select */}
           <div className="flex w-full items-center gap-2 text-xs sm:w-auto">

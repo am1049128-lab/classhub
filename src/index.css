@@ -938,3 +938,17 @@
     animation: none;
   }
 }
+/* ===== TAHAP 9: CIRCULAR THEME REVEAL ===== */
+html.theme-transitioning #main-content {
+  view-transition-name: none !important;
+}
+
+html.theme-transitioning::view-transition-old(root),
+html.theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-transitioning::view-transition-new(root) {
+  z-index: 9999;
+}

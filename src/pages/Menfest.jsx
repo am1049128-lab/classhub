@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useToast } from "../context/ToastContext";
+import { SkeletonMenfestGrid } from "../components/SkeletonLoader";
 import {
   getMenfestList,
   addMenfest,
@@ -402,10 +403,7 @@ export default function Menfest({ onMenfestChange }) {
 
           {/* Menfest Feed Cards (Solid Editorial Card + Accent Strip) */}
           {loading ? (
-            <div className="editorial-card space-y-3 py-16 text-center text-[var(--muted)]">
-              <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" />
-              <p className="text-xs font-semibold text-[var(--text)]">Memuat pesan Menfest...</p>
-            </div>
+            <SkeletonMenfestGrid count={4} />
           ) : filtered.length === 0 ? (
             <div className="editorial-card p-12 text-center text-[var(--muted)]">
               <span className="mb-3 block text-5xl">💌</span>

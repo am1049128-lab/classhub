@@ -12,6 +12,7 @@ import {
 import JadwalHariIniLive from '../components/JadwalHariIniLive';
 import AnimatedCounter from '../components/AnimatedCounter';
 import ResponsiveModal from '../components/ResponsiveModal';
+import { SkeletonJadwalList } from '../components/SkeletonLoader';
 import { getPengumumanList, getGaleriList, getStrukturList, getSupabaseClient } from '../lib/supabase';
 import { isTugasAktif } from '../utils/tugasStatus';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
@@ -894,7 +895,7 @@ export default function Beranda({
               </div>
 
               {tugasLoading ? (
-                <p className="py-4 text-center text-xs text-[var(--muted)]">Memuat deadline tugas...</p>
+                <SkeletonJadwalList count={2} />
               ) : urgentTasks.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] py-6 text-center text-xs text-[var(--muted)]">
                   Tidak ada deadline mendesak saat ini! 🎉

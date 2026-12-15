@@ -7,6 +7,7 @@ import {
   parseTugasDeadline,
   getEffectiveTugasStatus,
 } from '../utils/tugasStatus';
+import { SkeletonTugasGrid } from '../components/SkeletonLoader';
 
 export default function Tugas({ prodiList = initialProdi, tugasList: initialTugas, tugasLoading, onUpdateTugas }) {
   const [tugasList, setTugasList] = useState(Array.isArray(initialTugas) && initialTugas.length > 0 ? initialTugas : []);
@@ -160,12 +161,7 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
       </div>
 
       {/* Loading State */}
-      {(loading || tugasLoading) && (
-        <div className="editorial-card space-y-3 py-16 text-center text-[var(--muted)]">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" />
-          <p className="text-xs font-semibold text-[var(--text)]">Memuat daftar tugas...</p>
-        </div>
-      )}
+      {(loading || tugasLoading) && <SkeletonTugasGrid count={6} />}
 
       {/* Empty State */}
       {!loading && !tugasLoading && filteredTugas.length === 0 && (

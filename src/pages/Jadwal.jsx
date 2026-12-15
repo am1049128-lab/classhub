@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { initialProdi } from '../data/dummy';
 import { getJadwalList } from '../lib/supabase';
 import { matchesJadwalProdi, getJadwalClassBadge } from '../utils/jadwalFilter';
+import { SkeletonJadwalList } from '../components/SkeletonLoader';
 
 const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
@@ -186,9 +187,13 @@ export default function Jadwal({ prodiList = initialProdi, jadwalList, onUpdateJ
 
       {/* Main Content Layout */}
       {loading ? (
-        <div className="editorial-card space-y-3 py-16 text-center text-[var(--muted)]">
-          <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--accent)]" />
-          <p className="text-xs font-semibold text-[var(--text)]">Memuat jadwal kuliah...</p>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <section className="editorial-card space-y-4 p-5 sm:p-6 lg:col-span-2">
+            <SkeletonJadwalList count={5} />
+          </section>
+          <aside className="editorial-card hidden h-64 p-5 lg:block">
+            <div className="skeleton-shimmer h-full w-full rounded-xl" />
+          </aside>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

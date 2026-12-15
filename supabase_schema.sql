@@ -13,6 +13,9 @@ ALTER TABLE public.admin_users ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.admin_users FROM anon, authenticated;
 
 -- Bootstrap 1x saat admin_users masih kosong agar akun admin awal tetap bisa login.
+-- CATATAN: Jika auth.users sudah berisi user non-admin saat pertama kali menjalankan
+-- skema ini, ganti WHERE di bawah menjadi `WHERE lower(email) = lower('email-admin@domain.com')`
+-- agar akun non-admin tidak ikut masuk ke tabel admin_users.
 INSERT INTO public.admin_users (email)
 SELECT email
 FROM auth.users

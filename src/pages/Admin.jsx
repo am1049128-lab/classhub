@@ -496,8 +496,14 @@ function StructureCard({
   inputClass,
   onChange,
   onNotify,
+  onUploadActiveChange,
 }) {
   const [uploading, setUploading] = useState(false);
+
+  const handleUploadingChange = (active) => {
+    setUploading(active);
+    onUploadActiveChange?.(active);
+  };
 
   return (
     <article className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
@@ -546,7 +552,7 @@ function StructureCard({
               <button
                 type="button"
                 onClick={() => onChange(index, "photo", "")}
-                className="shrink-0 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-2.5 text-xs font-bold text-rose-500 transition hover:bg-rose-500/20"
+                className={`shrink-0 rounded-xl border border-rose-500/30 bg-rose-500/10 px-2.5 py-2.5 text-xs font-bold transition hover:bg-rose-500/20 ${isDark ? "text-rose-400" : "text-rose-700"}`}
               >
                 Hapus
               </button>
@@ -561,7 +567,7 @@ function StructureCard({
                 itemId={item.id}
                 onChange={(photo) => onChange(index, "photo", photo)}
                 onNotify={onNotify}
-                onUploadingChange={setUploading}
+                onUploadingChange={handleUploadingChange}
               />
             </label>
           </div>
@@ -629,12 +635,14 @@ function StrukturSection({
   isDark,
   strukturList,
   strukturSaving,
+  strukturUploadingCount,
   inputClass,
   panelClass,
   handleStrukturSubmit,
   handleStrukturReset,
   handleStrukturChange,
   onNotify,
+  onUploadActiveChange,
 }) {
   return (
     <section className={panelClass}>
@@ -661,6 +669,7 @@ function StrukturSection({
               inputClass={inputClass}
               onChange={handleStrukturChange}
               onNotify={onNotify}
+              onUploadActiveChange={onUploadActiveChange}
             />
           ))}
         </div>
@@ -669,17 +678,22 @@ function StrukturSection({
         >
           <button
             type="button"
+            disabled={strukturSaving || strukturUploadingCount > 0}
             onClick={handleStrukturReset}
-            className="editorial-btn-secondary px-5 py-2.5 text-sm"
+            className="editorial-btn-secondary px-5 py-2.5 text-sm disabled:opacity-60"
           >
             Batalkan perubahan
           </button>
           <button
             type="submit"
-            disabled={strukturSaving}
+            disabled={strukturSaving || strukturUploadingCount > 0}
             className="editorial-btn-primary px-5 py-2.5 text-sm disabled:opacity-60"
           >
-            {strukturSaving ? "Menyimpan..." : "Simpan Struktur Pengurus"}
+            {strukturSaving
+              ? "Menyimpan..."
+              : strukturUploadingCount > 0
+                ? "Mengunggah foto..."
+                : "Simpan Struktur Pengurus"}
           </button>
         </div>
       </form>
@@ -794,6 +808,7 @@ export default function Admin({
   const [memberPhotoUploading, setMemberPhotoUploading] = useState(false);
   const [memberSaving, setMemberSaving] = useState(false);
   const [gallerySaving, setGallerySaving] = useState(false);
+  const [galleryFileReading, setGalleryFileReading] = useState(false);
   const [tugasSaving, setTugasSaving] = useState(false);
   const [pengumumanSaving, setPengumumanSaving] = useState(false);
   const [jadwalSaving, setJadwalSaving] = useState(false);
@@ -877,6 +892,32 @@ export default function Admin({
   });
 
   const [strukturSaving, setStrukturSaving] = useState(false);
+  const [strukturUploadingCount, setStrukturUploadingCount] = useState(0);
+  const defaultProdiChoice = prodiList[0] || "";
+  const effectiveMemberProdi =
+    !editingMemberId &&
+    (!memberForm.prodi ||
+      !prodiList.some(
+        (prodi) => prodi.toLowerCase() === memberForm.prodi.toLowerCase(),
+      ))
+      ? defaultProdiChoice
+      : memberForm.prodi;
+  const effectiveTugasProdi =
+    tugasForm.prodi === "Semua" ||
+    prodiList.some(
+      (prodi) =>
+        prodi.toLowerCase() === String(tugasForm.prodi || "").toLowerCase(),
+    )
+      ? tugasForm.prodi
+      : defaultProdiChoice || "Semua";
+  const effectiveJadwalProdi =
+    jadwalForm.prodi === "Semua" ||
+    prodiList.some(
+      (prodi) =>
+        prodi.toLowerCase() === String(jadwalForm.prodi || "").toLowerCase(),
+    )
+      ? jadwalForm.prodi
+      : defaultProdiChoice || "Semua";
   const [editInfoDraft, setEditInfoDraft] = useState(null);
   const editInfo = editInfoDraft || {
     name: classInfo.name || defaultClassInfo.name,
@@ -1224,7 +1265,7 @@ export default function Admin({
     if (
       !memberForm.name.trim() ||
       !memberForm.quote.trim() ||
-      !memberForm.prodi
+      !effectiveMemberProdi
     ) {
       notify("Nama, prodi, dan quote wajib diisi.", "error");
       return;
@@ -1234,6 +1275,7 @@ export default function Admin({
     try {
       const record = await saveAnggota({
         ...memberForm,
+        prodi: effectiveMemberProdi,
         id: editingMemberId || undefined,
         name: memberForm.name.trim(),
         nickname:
@@ -1514,6 +1556,7 @@ export default function Admin({
       event.target.value = "";
       return;
     }
+    setGalleryFileReading(true);
     try {
       const compressedUrl = await compressGalleryImage(file);
       setGalleryForm((prev) => ({
@@ -1524,13 +1567,14 @@ export default function Admin({
     } catch {
       notify("Foto gagal dibaca. Silakan coba lagi.", "error");
     } finally {
+      setGalleryFileReading(false);
       event.target.value = "";
     }
   };
 
   const handleGallerySubmit = async (event) => {
     event.preventDefault();
-    if (gallerySaving) return;
+    if (gallerySaving || galleryFileReading) return;
     if (!galleryForm.url || !galleryForm.caption.trim()) {
       notify("Pilih foto dan isi judul kegiatan terlebih dahulu.", "error");
       return;
@@ -1602,7 +1646,7 @@ export default function Admin({
 
   const handleStrukturSubmit = async (event) => {
     event.preventDefault();
-    if (strukturSaving) return;
+    if (strukturSaving || strukturUploadingCount > 0) return;
     if (strukturList.some((item) => !item.name?.trim() || !item.role?.trim())) {
       notify(
         "Nama mahasiswa dan jabatan wajib diisi untuk semua posisi.",
@@ -1648,6 +1692,7 @@ export default function Admin({
   };
 
   const handleStrukturReset = async () => {
+    if (strukturSaving || strukturUploadingCount > 0) return;
     try {
       const res = await getStrukturList();
       if (Array.isArray(res?.data) && res.data.length > 0) {
@@ -1684,6 +1729,7 @@ export default function Admin({
     try {
       const record = await addTugas({
         ...tugasForm,
+        prodi: effectiveTugasProdi,
         mapel: tugasForm.mapel.trim(),
         judul: tugasForm.judul.trim(),
         deskripsi: tugasForm.deskripsi.trim(),
@@ -1784,6 +1830,7 @@ export default function Admin({
     try {
       const record = await addJadwal({
         ...jadwalForm,
+        prodi: effectiveJadwalProdi,
         mapel: jadwalForm.mapel.trim(),
         jam: jadwalForm.jam.trim(),
         guru: jadwalForm.guru.trim(),
@@ -2274,7 +2321,7 @@ export default function Admin({
 
                       <div className="flex shrink-0 items-center gap-1.5">
                         {section.id === "menfest" && menfestList.length > 0 && (
-                          <span className="font-mono-tech rounded-full bg-[var(--accent)] px-2 py-0.2 text-[10px] font-bold text-white">
+                          <span className="font-mono-tech rounded-full bg-[var(--accent-badge-bg)] px-2 py-0.5 text-[10px] font-bold text-white">
                             {menfestList.length}
                           </span>
                         )}
@@ -2443,7 +2490,7 @@ export default function Admin({
                         <div className="flex shrink-0 items-center gap-1.5">
                           {section.id === "menfest" &&
                             menfestList.length > 0 && (
-                              <span className="font-mono-tech rounded-full bg-[var(--accent)] px-2 py-0.2 text-[10px] font-bold text-white">
+                              <span className="font-mono-tech rounded-full bg-[var(--accent-badge-bg)] px-2 py-0.5 text-[10px] font-bold text-white">
                                 {menfestList.length}
                               </span>
                             )}
@@ -2454,7 +2501,7 @@ export default function Admin({
                       {isCollapsed &&
                         section.id === "menfest" &&
                         menfestList.length > 0 && (
-                          <span className="font-mono-tech absolute top-1.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[9px] font-bold text-white shadow">
+                          <span className="font-mono-tech absolute top-1.5 right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent-badge-bg)] px-1 text-[9px] font-bold text-white shadow">
                             {menfestList.length}
                           </span>
                         )}
@@ -2815,7 +2862,7 @@ export default function Admin({
                   <Field label="Program studi *">
                     <select
                       required
-                      value={memberForm.prodi}
+                      value={effectiveMemberProdi}
                       onChange={(event) =>
                         setMemberForm({
                           ...memberForm,
@@ -2824,15 +2871,15 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
-                      {tugasForm.prodi &&
-                        tugasForm.prodi !== "Semua" &&
+                      {effectiveMemberProdi &&
+                        effectiveMemberProdi !== "Semua" &&
                         !prodiList.some(
                           (prodi) =>
                             prodi.toLowerCase() ===
-                            tugasForm.prodi.toLowerCase(),
+                            effectiveMemberProdi.toLowerCase(),
                         ) && (
-                          <option value={tugasForm.prodi}>
-                            {tugasForm.prodi}
+                          <option value={effectiveMemberProdi}>
+                            {effectiveMemberProdi}
                           </option>
                         )}
                       {prodiList.map((prodi) => (
@@ -2898,7 +2945,7 @@ export default function Admin({
                               photo: "",
                             }))
                           }
-                          className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-500 transition hover:bg-rose-500/20"
+                          className={`rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold transition hover:bg-rose-500/20 ${isDark ? "text-rose-400" : "text-rose-700"}`}
                         >
                           Hapus foto
                         </button>
@@ -2985,7 +3032,7 @@ export default function Admin({
                                   {member.name}
                                 </p>
                                 <p
-                                  className="block truncate text-[10px] text-slate-500"
+                                  className="block truncate text-[10px] text-[var(--muted)]"
                                   title={member.instagram || "Tanpa Instagram"}
                                 >
                                   {member.instagram || "Tanpa Instagram"}
@@ -3001,7 +3048,7 @@ export default function Admin({
                           <td className={`whitespace-nowrap px-3 py-3 text-[11px] ${isDark ? "text-slate-400" : "text-slate-600"}`}>
                             {member.nim || "-"}
                           </td>
-                          <td className="max-w-[240px] truncate px-3 py-3 text-slate-500">
+                          <td className="max-w-[240px] truncate px-3 py-3 text-[var(--muted)]">
                             {member.quote}
                           </td>
                           <td className="whitespace-nowrap px-3 py-3 text-right">
@@ -3055,12 +3102,18 @@ export default function Admin({
               isDark={isDark}
               strukturList={strukturList}
               strukturSaving={strukturSaving}
+              strukturUploadingCount={strukturUploadingCount}
               inputClass={inputClass}
               panelClass={panelClass}
               handleStrukturSubmit={handleStrukturSubmit}
               handleStrukturReset={handleStrukturReset}
               handleStrukturChange={handleStrukturChange}
               onNotify={notify}
+              onUploadActiveChange={(active) =>
+                setStrukturUploadingCount((prev) =>
+                  Math.max(0, prev + (active ? 1 : -1)),
+                )
+              }
             />
           )}
 
@@ -3072,10 +3125,16 @@ export default function Admin({
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                       prodiMissingTable || prodiMeta?.tableMissing
-                        ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"
+                        ? isDark
+                          ? "border border-amber-500/30 bg-amber-500/15 text-amber-400"
+                          : "border border-amber-300 bg-amber-50 text-amber-800"
                         : prodiMeta?.isSupabase
-                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30"
-                          : "bg-slate-500/15 text-slate-600 dark:text-slate-300 border border-slate-500/30"
+                          ? isDark
+                            ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-400"
+                            : "border border-emerald-300 bg-emerald-50 text-emerald-800"
+                          : isDark
+                            ? "border border-slate-500/30 bg-slate-500/15 text-slate-300"
+                            : "border border-slate-300 bg-slate-100 text-slate-700"
                     }`}
                   >
                     {prodiMissingTable || prodiMeta?.tableMissing
@@ -3338,9 +3397,7 @@ export default function Admin({
               <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="font-black">Moderasi Menfest</h2>
-                  <p
-                    className={`mt-1 text-xs ${isDark ? "text-slate-500" : "text-slate-600"}`}
-                  >
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     Review dan hapus pesan yang tidak sesuai.
                   </p>
                 </div>
@@ -3355,7 +3412,7 @@ export default function Admin({
               </div>
               <div className="space-y-3">
                 {menfestList.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-[var(--muted)]">
                     Belum ada pesan Menfest.
                   </p>
                 ) : (
@@ -3439,7 +3496,7 @@ export default function Admin({
                       <h3 className="truncate text-sm font-extrabold tracking-tight">
                         {item.caption}
                       </h3>
-                      <p className="mt-1 text-[11px] font-medium text-slate-500">
+                      <p className="mt-1 text-[11px] font-medium text-[var(--muted)]">
                         📅 {item.date || "Tanggal belum diisi"}
                       </p>
                       <div className="grid grid-cols-2 gap-2 mt-3">
@@ -3463,7 +3520,7 @@ export default function Admin({
                 ))}
               </div>
               {galeriList.length === 0 && (
-                <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
+                <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-[var(--muted)]">
                   Belum ada foto galeri.
                 </p>
               )}
@@ -3475,7 +3532,7 @@ export default function Admin({
               <section className={`${panelClass} h-fit`}>
                 <div className="mb-5">
                   <h2 className="font-black">Tulis pengumuman</h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     Pengumuman tampil di Papan Pengumuman Beranda selama 7 hari
                     terakhir.
                   </p>
@@ -3551,16 +3608,16 @@ export default function Admin({
               <section className={`${panelClass} min-w-0`}>
                 <div className="mb-5">
                   <h2 className="font-black">Daftar pengumuman</h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     {pengumumanAdminList.length} pengumuman tersimpan
                   </p>
                 </div>
                 {pengumumanAdminLoading ? (
-                  <p className="py-12 text-center text-xs text-slate-500">
+                  <p className="py-12 text-center text-xs text-[var(--muted)]">
                     Memuat pengumuman...
                   </p>
                 ) : pengumumanAdminList.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-[var(--muted)]">
                     Belum ada pengumuman.
                   </p>
                 ) : (
@@ -3586,11 +3643,11 @@ export default function Admin({
                           </button>
                         </div>
                         {item.isi && (
-                          <p className="mt-3 text-xs text-slate-500">
+                          <p className="mt-3 text-xs text-[var(--muted)]">
                             {item.isi}
                           </p>
                         )}
-                        <p className="mt-3 text-[11px] text-slate-500">
+                        <p className="mt-3 text-[11px] text-[var(--muted)]">
                           {new Date(item.created_at).toLocaleString("id-ID", {
                             day: "numeric",
                             month: "long",
@@ -3612,14 +3669,14 @@ export default function Admin({
               <section className={`${panelClass} h-fit`}>
                 <div className="mb-5">
                   <h2 className="font-black">Tambah tugas</h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     Tugas hanya dapat dikelola oleh admin.
                   </p>
                 </div>
                 <form onSubmit={handleTugasSubmit} className="space-y-3.5">
                   <Field label="Program studi">
                     <select
-                      value={tugasForm.prodi}
+                      value={effectiveTugasProdi}
                       onChange={(event) =>
                         setTugasForm({
                           ...tugasForm,
@@ -3628,15 +3685,15 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
-                      {tugasForm.prodi &&
-                        tugasForm.prodi !== "Semua" &&
+                      {effectiveTugasProdi &&
+                        effectiveTugasProdi !== "Semua" &&
                         !prodiList.some(
                           (prodi) =>
                             prodi.toLowerCase() ===
-                            tugasForm.prodi.toLowerCase(),
+                            effectiveTugasProdi.toLowerCase(),
                         ) && (
-                          <option value={tugasForm.prodi}>
-                            {tugasForm.prodi}
+                          <option value={effectiveTugasProdi}>
+                            {effectiveTugasProdi}
                           </option>
                         )}
                       {prodiList.map((prodi) => (
@@ -3743,16 +3800,16 @@ export default function Admin({
               <section className={`${panelClass} min-w-0`}>
                 <div className="mb-5">
                   <h2 className="font-black">Daftar tugas</h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     {safeTugasList.length} tugas terdaftar
                   </p>
                 </div>
                 {tugasLoading ? (
-                  <p className="py-12 text-center text-xs text-slate-500">
+                  <p className="py-12 text-center text-xs text-[var(--muted)]">
                     Memuat tugas...
                   </p>
                 ) : safeTugasList.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-[var(--muted)]">
                     Belum ada tugas.
                   </p>
                 ) : (
@@ -3783,7 +3840,7 @@ export default function Admin({
                               Hapus
                             </button>
                           </div>
-                          <p className="mt-3 text-xs text-slate-500">
+                          <p className="mt-3 text-xs text-[var(--muted)]">
                             {item.deskripsi}
                           </p>
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -3835,7 +3892,7 @@ export default function Admin({
               <section className={`${panelClass} h-fit`}>
                 <div className="mb-5">
                   <h2 className="font-black">Tambah jadwal</h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     Jadwal hanya dapat dikelola oleh admin.
                   </p>
                 </div>
@@ -3848,7 +3905,7 @@ export default function Admin({
                     >
                       📋 Template FTIA UMIBA Semester 1
                     </p>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--muted)]">
                       Jadwal resmi kelas pagi (anti-duplikasi otomatis).
                     </p>
                   </div>
@@ -3916,7 +3973,7 @@ export default function Admin({
                   </Field>
                   <Field label="Program studi">
                     <select
-                      value={jadwalForm.prodi}
+                      value={effectiveJadwalProdi}
                       onChange={(event) =>
                         setJadwalForm({
                           ...jadwalForm,
@@ -3925,15 +3982,15 @@ export default function Admin({
                       }
                       className={inputClass}
                     >
-                      {jadwalForm.prodi &&
-                        jadwalForm.prodi !== "Semua" &&
+                      {effectiveJadwalProdi &&
+                        effectiveJadwalProdi !== "Semua" &&
                         !prodiList.some(
                           (prodi) =>
                             prodi.toLowerCase() ===
-                            jadwalForm.prodi.toLowerCase(),
+                            effectiveJadwalProdi.toLowerCase(),
                         ) && (
-                          <option value={jadwalForm.prodi}>
-                            {jadwalForm.prodi}
+                          <option value={effectiveJadwalProdi}>
+                            {effectiveJadwalProdi}
                           </option>
                         )}
                       {prodiList.map((prodi) => (
@@ -4007,16 +4064,16 @@ export default function Admin({
               <section className={`${panelClass} min-w-0`}>
                 <div className="mb-5">
                   <h2 className="font-black">Daftar jadwal</h2>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-[var(--muted)]">
                     {safeJadwalList.length} jadwal terdaftar
                   </p>
                 </div>
                 {jadwalLoading ? (
-                  <p className="py-12 text-center text-xs text-slate-500">
+                  <p className="py-12 text-center text-xs text-[var(--muted)]">
                     Memuat jadwal...
                   </p>
                 ) : safeJadwalList.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-slate-500">
+                  <p className="rounded-xl border border-dashed border-[var(--border)] py-12 text-center text-xs text-[var(--muted)]">
                     Belum ada jadwal.
                   </p>
                 ) : (
@@ -4039,7 +4096,7 @@ export default function Admin({
                           <p className={`mt-1 text-xs ${isDark ? "text-indigo-400" : "text-indigo-700"}`}>
                             {item.hari} · {item.jam} · {item.prodi}
                           </p>
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="mt-1 text-xs text-[var(--muted)]">
                             {item.guru || "-"} · {item.ruangan || "-"}
                           </p>
                         </div>
@@ -4163,9 +4220,7 @@ export default function Admin({
                       <p className="text-xs font-bold leading-5">
                         Otentikasi Berbasis Token JWT
                       </p>
-                      <p
-                        className={`text-[11px] leading-relaxed ${isDark ? "text-slate-500" : "text-slate-500"}`}
-                      >
+                      <p className="text-[11px] leading-relaxed text-[var(--muted)]">
                         Setiap sesi diverifikasi ulang secara berkala.
                       </p>
                     </div>
@@ -4176,9 +4231,7 @@ export default function Admin({
                       <p className="text-xs font-bold leading-5">
                         Kredensial Terenkripsi Cloud
                       </p>
-                      <p
-                        className={`text-[11px] leading-relaxed ${isDark ? "text-slate-500" : "text-slate-500"}`}
-                      >
+                      <p className="text-[11px] leading-relaxed text-[var(--muted)]">
                         Password di-hash oleh Supabase, bukan disimpan lokal.
                       </p>
                     </div>
@@ -4189,9 +4242,7 @@ export default function Admin({
                       <p className="text-xs font-bold leading-5">
                         Sesi Dilindungi Kebijakan RLS
                       </p>
-                      <p
-                        className={`text-[11px] leading-relaxed ${isDark ? "text-slate-500" : "text-slate-500"}`}
-                      >
+                      <p className="text-[11px] leading-relaxed text-[var(--muted)]">
                         Row Level Security membatasi akses data sensitif.
                       </p>
                     </div>
@@ -4312,7 +4363,7 @@ export default function Admin({
                 className={`mt-8 border-t pt-6 ${isDark ? "border-white/10" : "border-slate-200"}`}
               >
                 <p className="text-sm font-bold">Sesi admin</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-[var(--muted)]">
                   Sesi login tersimpan persisten di browser ini hingga Anda
                   menekan tombol keluar atau masa berlaku token berakhir.
                 </p>
@@ -4331,11 +4382,13 @@ export default function Admin({
 
       <ResponsiveModal
         isOpen={galleryModalOpen}
-        onClose={() => setGalleryModalOpen(false)}
+        onClose={() => {
+          if (!gallerySaving && !galleryFileReading) setGalleryModalOpen(false);
+        }}
         title={editingGalleryId ? "Edit Foto Galeri" : "Tambah Foto Baru"}
         maxWidth="max-w-lg"
       >
-        <p className="mb-4 text-xs text-slate-500">
+        <p className="mb-4 text-xs text-[var(--muted)]">
           Foto akan langsung tampil di Beranda.
         </p>
         <form onSubmit={handleGallerySubmit} className="space-y-4">
@@ -4351,14 +4404,15 @@ export default function Admin({
                     className="h-48 w-full rounded-xl border border-slate-700 object-cover"
                   />
                   <div className="flex items-center justify-between gap-3">
-                    <span className="min-w-0 truncate text-xs text-slate-500">
+                    <span className="min-w-0 truncate text-xs text-[var(--muted)]">
                       {galleryForm.fileName || "Foto tersimpan"}
                     </span>
                     <label className={`min-h-10 shrink-0 cursor-pointer rounded-xl bg-indigo-500/10 px-3 py-2.5 text-xs font-bold transition hover:bg-indigo-500/20 ${isDark ? "text-indigo-400" : "text-indigo-700"}`}>
-                      Ganti Foto
+                      {galleryFileReading ? "Memproses..." : "Ganti Foto"}
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
+                        disabled={galleryFileReading || gallerySaving}
                         onChange={handleGalleryFileChange}
                         className="sr-only"
                       />
@@ -4371,14 +4425,17 @@ export default function Admin({
                     📷
                   </span>
                   <span className="mt-3 text-sm font-bold">
-                    Pilih Foto dari Perangkat
+                    {galleryFileReading
+                      ? "Memproses foto..."
+                      : "Pilih Foto dari Perangkat"}
                   </span>
-                  <span className="mt-1 text-xs text-slate-500">
+                  <span className="mt-1 text-xs text-[var(--muted)]">
                     Klik untuk upload gambar · JPG, PNG, WEBP · Maks. 5 MB
                   </span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
+                    disabled={galleryFileReading || gallerySaving}
                     onChange={handleGalleryFileChange}
                     className="sr-only"
                   />
@@ -4413,21 +4470,24 @@ export default function Admin({
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
+              disabled={gallerySaving || galleryFileReading}
               onClick={() => setGalleryModalOpen(false)}
-              className="min-h-11 rounded-xl px-4 text-sm font-bold text-slate-500"
+              className="min-h-11 rounded-xl px-4 text-sm font-bold text-[var(--muted)] disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
-              disabled={gallerySaving}
+              disabled={gallerySaving || galleryFileReading}
               className="min-h-11 rounded-xl bg-indigo-600 px-5 text-sm font-bold text-white disabled:opacity-60"
             >
               {gallerySaving
                 ? "Menyimpan..."
-                : editingGalleryId
-                  ? "Simpan perubahan"
-                  : "Tambah foto"}
+                : galleryFileReading
+                  ? "Memproses foto..."
+                  : editingGalleryId
+                    ? "Simpan perubahan"
+                    : "Tambah foto"}
             </button>
           </div>
         </form>

@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --bg: #FAF9F6;
     --card: #FFFFFF;
     --surface: #F1F0EA;
@@ -18,6 +19,7 @@
 
   html.dark,
   .dark {
+    color-scheme: dark;
     --bg: #111110;
     --card: #1A1A18;
     --surface: #22221F;

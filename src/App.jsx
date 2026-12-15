@@ -231,6 +231,12 @@ function AppContent() {
     return Array.isArray(saved) ? saved : [];
   });
 
+  const latestMutationAtRef = useRef({
+    anggota: 0,
+    prodi: 0,
+    classInfo: 0,
+  });
+
   // Instant eager parallel data hydration on mount - no refresh needed
   useEffect(() => {
     let isMounted = true;
@@ -238,6 +244,7 @@ function AppContent() {
     clearLegacyClassInfoStorage();
 
     async function hydrateAllData() {
+      const startedAt = Date.now();
       try {
         const results = await Promise.allSettled([
           getAnggotaList(),
@@ -252,7 +259,10 @@ function AppContent() {
 
         const [angRes, menRes, tugasRes, jadwalRes, prodiRes, infoRes] = results;
 
-        if (angRes.status === "fulfilled") {
+        if (
+          angRes.status === "fulfilled" &&
+          latestMutationAtRef.current.anggota < startedAt
+        ) {
           setAnggotaList(angRes.value?.data || []);
         }
         if (menRes.status === "fulfilled") {
@@ -265,7 +275,10 @@ function AppContent() {
           setJadwalList(jadwalRes.value?.data || []);
         }
         if (prodiRes.status === "fulfilled" && prodiRes.value) {
-          if (Array.isArray(prodiRes.value.data)) {
+          if (
+            Array.isArray(prodiRes.value.data) &&
+            latestMutationAtRef.current.prodi < startedAt
+          ) {
             setProdiList(prodiRes.value.data);
           }
           setProdiMeta({
@@ -274,7 +287,10 @@ function AppContent() {
           });
         }
         if (infoRes.status === "fulfilled" && infoRes.value) {
-          if (infoRes.value.data) {
+          if (
+            infoRes.value.data &&
+            latestMutationAtRef.current.classInfo < startedAt
+          ) {
             setClassInfo(infoRes.value.data);
           }
           setClassInfoMeta({
@@ -309,6 +325,7 @@ function AppContent() {
         if (!isMounted || !res) return;
 
         if (Array.isArray(res.data)) {
+          latestMutationAtRef.current.prodi = Date.now();
           setProdiList(res.data);
           setSelectedProdi((prev) => {
             if (!prev || prev === "Semua") return prev;
@@ -347,9 +364,17 @@ function AppContent() {
       }
     };
 
-    const unsubscribeRealtime = subscribeProdiUpdates((payload) => {
+    let unsubscribeRealtime = subscribeProdiUpdates((payload) => {
       syncProdiFromCloud(payload);
     });
+
+    const handleConfigUpdated = () => {
+      unsubscribeRealtime();
+      unsubscribeRealtime = subscribeProdiUpdates((payload) => {
+        syncProdiFromCloud(payload);
+      });
+      syncProdiFromCloud({ cascade: true });
+    };
 
     const handleLocalEvent = () => syncProdiFromCloud({ cascade: false });
     let lastFocusSyncAt = 0;
@@ -362,6 +387,7 @@ function AppContent() {
       }
     };
 
+    window.addEventListener("classhub:supabase-config-updated", handleConfigUpdated);
     window.addEventListener("classhub:prodi-updated", handleLocalEvent);
     document.addEventListener("visibilitychange", handleResumeSync);
     window.addEventListener("focus", handleResumeSync);
@@ -370,6 +396,7 @@ function AppContent() {
     return () => {
       isMounted = false;
       unsubscribeRealtime();
+      window.removeEventListener("classhub:supabase-config-updated", handleConfigUpdated);
       window.removeEventListener("classhub:prodi-updated", handleLocalEvent);
       document.removeEventListener("visibilitychange", handleResumeSync);
       window.removeEventListener("focus", handleResumeSync);
@@ -384,6 +411,7 @@ function AppContent() {
     const syncClassInfoFromCloud = async (incomingData = null) => {
       if (incomingData && typeof incomingData === "object") {
         if (isMounted) {
+          latestMutationAtRef.current.classInfo = Date.now();
           setClassInfo(incomingData);
           setClassInfoMeta((prev) => ({
             ...prev,
@@ -396,7 +424,10 @@ function AppContent() {
       try {
         const res = await getClassInfo();
         if (!isMounted || !res) return;
-        if (res.data) setClassInfo(res.data);
+        if (res.data) {
+          latestMutationAtRef.current.classInfo = Date.now();
+          setClassInfo(res.data);
+        }
         setClassInfoMeta({
           isSupabase: Boolean(res.isSupabase),
           tableMissing: Boolean(res.tableMissing),
@@ -407,9 +438,17 @@ function AppContent() {
       }
     };
 
-    const unsubscribeRealtime = subscribeClassInfoUpdates((data) => {
+    let unsubscribeRealtime = subscribeClassInfoUpdates((data) => {
       syncClassInfoFromCloud(data);
     });
+
+    const handleConfigUpdated = () => {
+      unsubscribeRealtime();
+      unsubscribeRealtime = subscribeClassInfoUpdates((data) => {
+        syncClassInfoFromCloud(data);
+      });
+      syncClassInfoFromCloud();
+    };
 
     const handleLocalEvent = () => syncClassInfoFromCloud();
     let lastFocusSyncAt = 0;
@@ -422,6 +461,7 @@ function AppContent() {
       }
     };
 
+    window.addEventListener("classhub:supabase-config-updated", handleConfigUpdated);
     window.addEventListener("classhub:class-info-updated", handleLocalEvent);
     document.addEventListener("visibilitychange", handleResumeSync);
     window.addEventListener("focus", handleResumeSync);
@@ -430,6 +470,7 @@ function AppContent() {
     return () => {
       isMounted = false;
       unsubscribeRealtime();
+      window.removeEventListener("classhub:supabase-config-updated", handleConfigUpdated);
       window.removeEventListener("classhub:class-info-updated", handleLocalEvent);
       document.removeEventListener("visibilitychange", handleResumeSync);
       window.removeEventListener("focus", handleResumeSync);
@@ -444,6 +485,7 @@ function AppContent() {
     const syncAnggotaFromCloud = async (payload = {}) => {
       if (payload?.record?.id) {
         if (!isMounted) return;
+        latestMutationAtRef.current.anggota = Date.now();
         setAnggotaList((prev) => [
           payload.record,
           ...prev.filter(
@@ -456,6 +498,7 @@ function AppContent() {
         const res = await getAnggotaList();
         if (!isMounted) return;
         if (Array.isArray(res?.data)) {
+          latestMutationAtRef.current.anggota = Date.now();
           setAnggotaList(res.data);
         }
       } catch (err) {
@@ -463,9 +506,17 @@ function AppContent() {
       }
     };
 
-    const unsubscribeRealtime = subscribeAnggotaUpdates((payload) => {
+    let unsubscribeRealtime = subscribeAnggotaUpdates((payload) => {
       syncAnggotaFromCloud(payload);
     });
+
+    const handleConfigUpdated = () => {
+      unsubscribeRealtime();
+      unsubscribeRealtime = subscribeAnggotaUpdates((payload) => {
+        syncAnggotaFromCloud(payload);
+      });
+      syncAnggotaFromCloud();
+    };
 
     const handleLocalEvent = () => syncAnggotaFromCloud();
     let lastFocusSyncAt = 0;
@@ -478,6 +529,7 @@ function AppContent() {
       }
     };
 
+    window.addEventListener("classhub:supabase-config-updated", handleConfigUpdated);
     window.addEventListener("classhub:anggota-updated", handleLocalEvent);
     document.addEventListener("visibilitychange", handleResumeSync);
     window.addEventListener("focus", handleResumeSync);
@@ -486,6 +538,7 @@ function AppContent() {
     return () => {
       isMounted = false;
       unsubscribeRealtime();
+      window.removeEventListener("classhub:supabase-config-updated", handleConfigUpdated);
       window.removeEventListener("classhub:anggota-updated", handleLocalEvent);
       document.removeEventListener("visibilitychange", handleResumeSync);
       window.removeEventListener("focus", handleResumeSync);
@@ -503,6 +556,7 @@ function AppContent() {
 
   const handleAnggotaRegistered = useCallback((record) => {
     if (!record || !record.id) return;
+    latestMutationAtRef.current.anggota = Date.now();
     setAnggotaList((prev) => [
       record,
       ...prev.filter((item) => String(item.id) !== String(record.id)),

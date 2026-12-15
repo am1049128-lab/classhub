@@ -388,7 +388,7 @@ export default function AdminOverview({
                 <ClipboardList className="h-4 w-4" aria-hidden="true" />
               </span>
               {nearDeadlineCount > 0 && (
-                <span className="badge-shimmer font-mono-tech rounded-full border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[9px] font-bold text-orange-500 dark:text-orange-300">
+                <span className="badge-shimmer font-mono-tech rounded-full border border-orange-500/30 bg-orange-500/15 px-2 py-0.5 text-[9px] font-bold text-orange-700 dark:text-orange-300">
                   {nearDeadlineCount} Dekat
                 </span>
               )}
@@ -437,7 +437,7 @@ export default function AdminOverview({
             className="editorial-card editorial-card-hover flex flex-col justify-between p-4 text-left"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sky-500 dark:text-sky-400">
+              <span className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-sky-700 dark:text-sky-400">
                 <Calendar className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="font-mono-tech rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[9px] font-bold text-[var(--muted)]">
@@ -457,7 +457,7 @@ export default function AdminOverview({
           {/* Pengunjung Hari Ini */}
           <div className="editorial-card flex flex-col justify-between p-4 text-left">
             <div className="flex items-center justify-between gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-emerald-500 dark:text-emerald-400">
+              <span className="grid h-8 w-8 place-items-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-emerald-700 dark:text-emerald-400">
                 <TrendingUp className="h-4 w-4" aria-hidden="true" />
               </span>
               <span className="font-mono-tech rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold text-emerald-600 dark:text-emerald-400">

@@ -26,12 +26,18 @@ export default function ResponsiveModal({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  const resetSheetTransform = () => {
+  const resetSheetTransform = (animate = false) => {
     dragYRef.current = 0;
     isDraggingRef.current = false;
-    if (sheetRef.current) {
-      sheetRef.current.style.transition = '';
-      sheetRef.current.style.transform = '';
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    sheet.style.transition = '';
+    if (animate && sheet.style.transform) {
+      requestAnimationFrame(() => {
+        if (sheetRef.current) sheetRef.current.style.transform = '';
+      });
+    } else {
+      sheet.style.transform = '';
     }
   };
 
@@ -53,10 +59,19 @@ export default function ResponsiveModal({
     const rafFocus = requestAnimationFrame(() => {
       const container = sheetRef.current;
       if (!container) return;
-      const focusables = container.querySelectorAll(FOCUSABLE_SELECTOR);
-      const target =
-        focusables[0] instanceof HTMLElement ? focusables[0] : container;
-      target.focus?.({ preventScroll: true });
+      const focusables = Array.from(
+        container.querySelectorAll(FOCUSABLE_SELECTOR),
+      ).filter(
+        (el) =>
+          el instanceof HTMLElement &&
+          !el.closest('[inert]') &&
+          el.getClientRects().length > 0,
+      );
+      const preferred =
+        focusables.find((el) => el.getAttribute('aria-label') !== 'Tutup modal') ||
+        focusables[0] ||
+        container;
+      preferred.focus?.({ preventScroll: true });
     });
 
     const handleKeyDown = (event) => {
@@ -69,7 +84,12 @@ export default function ResponsiveModal({
       if (event.key !== 'Tab' || !sheetRef.current) return;
       const focusables = Array.from(
         sheetRef.current.querySelectorAll(FOCUSABLE_SELECTOR),
-      ).filter((el) => el instanceof HTMLElement && el.offsetParent !== null);
+      ).filter(
+        (el) =>
+          el instanceof HTMLElement &&
+          !el.closest('[inert]') &&
+          el.getClientRects().length > 0,
+      );
 
       if (focusables.length === 0) {
         event.preventDefault();
@@ -78,10 +98,17 @@ export default function ResponsiveModal({
 
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      if (
+        !sheetRef.current.contains(active) ||
+        active === sheetRef.current
+      ) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && active === last) {
         event.preventDefault();
         first.focus();
       }
@@ -98,6 +125,13 @@ export default function ResponsiveModal({
   if (!isOpen || typeof document === 'undefined') return null;
 
   const handleTouchStart = (e) => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
+    if (
+      e.target instanceof Element &&
+      e.target.closest('button, a, input, textarea, select')
+    ) {
+      return;
+    }
     if (e.touches && e.touches.length > 0) {
       startY.current = e.touches[0].clientY;
       dragYRef.current = 0;
@@ -119,8 +153,9 @@ export default function ResponsiveModal({
   };
 
   const handleTouchEnd = () => {
+    if (!isDraggingRef.current) return;
     const shouldClose = dragYRef.current > 100;
-    resetSheetTransform();
+    resetSheetTransform(!shouldClose);
     if (shouldClose) {
       onCloseRef.current?.();
     }

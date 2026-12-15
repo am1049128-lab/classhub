@@ -20,11 +20,16 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
   const [nowMs, setNowMs] = useState(() => Date.now());
   const hasFetchedRef = useRef(false);
 
-  const tugasList = Array.isArray(fetchedTugas)
-    ? fetchedTugas
-    : Array.isArray(initialTugas)
-      ? initialTugas
-      : [];
+  const tugasList =
+    typeof onUpdateTugas === 'function'
+      ? Array.isArray(initialTugas)
+        ? initialTugas
+        : []
+      : Array.isArray(fetchedTugas)
+        ? fetchedTugas
+        : Array.isArray(initialTugas)
+          ? initialTugas
+          : [];
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 60000);

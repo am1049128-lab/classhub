@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { initialProdi } from '../data/dummy';
 import { getTugasList } from '../lib/supabase';
 import {
@@ -19,7 +19,6 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
   const [filterStatus, setFilterStatus] = useState('Semua');
   const [filterProdi, setFilterProdi] = useState('Semua');
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const hasFetchedRef = useRef(false);
 
   const tugasList = Array.isArray(fetchedTugas)
     ? fetchedTugas
@@ -52,10 +51,8 @@ export default function Tugas({ prodiList = initialProdi, tugasList: initialTuga
       });
   };
 
-  // Fetch tugas dari Supabase / localStorage tanpa menutup data terhidrasi dengan spinner
+  // Fetch tugas dari Supabase / localStorage
   useEffect(() => {
-    if (hasFetchedRef.current) return undefined;
-    hasFetchedRef.current = true;
     let isMounted = true;
 
     getTugasList()

@@ -1,33 +1,52 @@
-import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
-import { createPortal } from 'react-dom';
-import { classInfo as defaultClassInfo, galeri as defaultGaleri, defaultStruktur, initialProdi } from '../data/dummy';
-import { safeGet } from '../utils/storage';
+import {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+  lazy,
+  Suspense,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  classInfo as defaultClassInfo,
+  galeri as defaultGaleri,
+  defaultStruktur,
+  initialProdi,
+} from "../data/dummy";
+import { safeGet } from "../utils/storage";
 import {
   getWIBTodayParts,
   getWIBTodayKey,
   parseBirthdayMonthDay,
   isBirthdayToday,
   formatBirthdayIndo,
-} from '../utils/birthday';
-import JadwalHariIniLive from '../components/JadwalHariIniLive';
-import AnimatedCounter from '../components/AnimatedCounter';
-import ResponsiveModal from '../components/ResponsiveModal';
-import { SkeletonJadwalList } from '../components/SkeletonLoader';
-import { getPengumumanList, getGaleriList, getStrukturList, getSupabaseClient, isSupabaseConfigured } from '../lib/supabase';
-import { isTugasAktif, parseTugasDeadline } from '../utils/tugasStatus';
+} from "../utils/birthday";
+import JadwalHariIniLive from "../components/JadwalHariIniLive";
+import AnimatedCounter from "../components/AnimatedCounter";
+import ResponsiveModal from "../components/ResponsiveModal";
+import { SkeletonJadwalList } from "../components/SkeletonLoader";
+import {
+  getPengumumanList,
+  getGaleriList,
+  getStrukturList,
+  getSupabaseClient,
+  isSupabaseConfigured,
+} from "../lib/supabase";
+import { isTugasAktif, parseTugasDeadline } from "../utils/tugasStatus";
 import {
   SEVEN_DAYS_MS,
   formatMenfestDateOnly,
   parseMenfestTimestamp,
-} from '../utils/menfestDate';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+} from "../utils/menfestDate";
+import { useBodyScrollLock } from "../hooks/useBodyScrollLock";
 
-const TentangPengembang = lazy(() => import('../components/TentangPengembang'));
+const TentangPengembang = lazy(() => import("../components/TentangPengembang"));
 
 const ANNOUNCEMENT_PAGE_SIZE = 3;
 
 function getActivityTimestamp(item, activityType) {
-  if (activityType === 'menfest') {
+  if (activityType === "menfest") {
     const parsed = parseMenfestTimestamp(item?.created_at);
     return parsed ?? Number.NaN;
   }
@@ -36,7 +55,8 @@ function getActivityTimestamp(item, activityType) {
 
   for (const candidate of candidates) {
     if (!candidate) continue;
-    const time = typeof candidate === 'number' ? candidate : new Date(candidate).getTime();
+    const time =
+      typeof candidate === "number" ? candidate : new Date(candidate).getTime();
     if (Number.isFinite(time)) return time;
   }
 
@@ -44,16 +64,16 @@ function getActivityTimestamp(item, activityType) {
 }
 
 function getTimeGreeting(nowMs = Date.now()) {
-  const hourStr = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Jakarta',
-    hour: '2-digit',
+  const hourStr = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    hour: "2-digit",
     hour12: false,
   }).format(new Date(nowMs));
   const hour = Number(hourStr);
-  if (hour >= 4 && hour < 11) return 'Selamat pagi';
-  if (hour >= 11 && hour < 15) return 'Selamat siang';
-  if (hour >= 15 && hour < 18) return 'Selamat sore';
-  return 'Selamat malam';
+  if (hour >= 4 && hour < 11) return "Selamat pagi";
+  if (hour >= 11 && hour < 15) return "Selamat siang";
+  if (hour >= 15 && hour < 18) return "Selamat sore";
+  return "Selamat malam";
 }
 
 function CountdownCard({ tugas }) {
@@ -62,7 +82,8 @@ function CountdownCard({ tugas }) {
     const update = () => {
       const nowMs = Date.now();
       const parsed = parseTugasDeadline(tugas.deadline, nowMs);
-      if (!parsed.isValid || parsed.timestamp === null) return setTimeLeft({ invalid: true });
+      if (!parsed.isValid || parsed.timestamp === null)
+        return setTimeLeft({ invalid: true });
       const diff = parsed.timestamp - nowMs;
       if (diff <= 0) return setTimeLeft({ expired: true });
       const totalMinutes = Math.floor(diff / 60000);
@@ -78,58 +99,69 @@ function CountdownCard({ tugas }) {
     return () => clearInterval(timer);
   }, [tugas.deadline]);
 
-  const activeDiffDays = typeof timeLeft.diffDays === 'number' ? timeLeft.diffDays : tugas.diffDays;
+  const activeDiffDays =
+    typeof timeLeft.diffDays === "number" ? timeLeft.diffDays : tugas.diffDays;
   const isUrgent = !timeLeft.invalid && !timeLeft.expired && timeLeft.hari <= 1;
 
   return (
     <div
-      className={`rounded-2xl border p-4 transition-colors ${isUrgent
-          ? 'border-[var(--accent)] bg-[var(--surface)]'
-          : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
-        }`}
+      className={`rounded-2xl border p-4 transition-colors ${
+        isUrgent
+          ? "border-[var(--accent)] bg-[var(--surface)]"
+          : "border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]"
+      }`}
     >
       <div className="mb-2.5 flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <span className="font-mono-tech text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">
             {tugas.mapel}
           </span>
-          <p className="mt-0.5 truncate text-sm font-bold text-[var(--text)]">{tugas.judul}</p>
+          <p className="mt-0.5 truncate text-sm font-bold text-[var(--text)]">
+            {tugas.judul}
+          </p>
           <span className="font-mono-tech mt-1 inline-block rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 text-[10px] font-medium text-[var(--muted)]">
-            {tugas.prodi || 'Semua Prodi'}
+            {tugas.prodi || "Semua Prodi"}
           </span>
         </div>
         <span
-          className={`font-mono-tech shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${isUrgent
-              ? 'badge-shimmer border-[var(--accent)] bg-[var(--card)] text-[var(--accent)]'
-              : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
-            }`}
+          className={`font-mono-tech shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+            isUrgent
+              ? "badge-shimmer border-[var(--accent)] bg-[var(--card)] text-[var(--accent)]"
+              : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+          }`}
         >
           {timeLeft.expired
-            ? 'Terlewat'
+            ? "Terlewat"
             : activeDiffDays === 0
-              ? 'Hari ini!'
+              ? "Hari ini!"
               : activeDiffDays === 1
-                ? 'Besok!'
+                ? "Besok!"
                 : `${activeDiffDays} hari lagi`}
         </span>
       </div>
 
       {timeLeft.invalid ? (
-        <p className="font-mono-tech text-xs font-semibold text-[var(--accent)]">Format deadline tidak valid</p>
+        <p className="font-mono-tech text-xs font-semibold text-[var(--accent)]">
+          Format deadline tidak valid
+        </p>
       ) : timeLeft.expired ? (
-        <p className="font-mono-tech text-xs font-semibold text-[var(--accent)]">Deadline terlewat</p>
+        <p className="font-mono-tech text-xs font-semibold text-[var(--accent)]">
+          Deadline terlewat
+        </p>
       ) : (
         <div className="mt-2.5 flex gap-2">
           {[
-            ['Hari', timeLeft.hari],
-            ['Jam', timeLeft.jam],
-            ['Menit', timeLeft.menit],
+            ["Hari", timeLeft.hari],
+            ["Jam", timeLeft.jam],
+            ["Menit", timeLeft.menit],
           ].map(([label, val]) => (
             <div
               key={label}
               className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2 text-center"
             >
-              <p className="font-mono-tech text-base font-bold text-[var(--text)]">{val}</p>
+              <p className="font-mono-tech text-base font-bold text-[var(--text)]">
+                {val}
+              </p>
               <p className="font-mono-tech text-[9px] font-medium uppercase tracking-wider text-[var(--muted)]">
                 {label}
               </p>
@@ -142,75 +174,126 @@ function CountdownCard({ tugas }) {
 }
 
 function AnnouncementItem({ activity }) {
-  const isPengumuman = activity.activityType === 'pengumuman';
-  const isTask = activity.activityType === 'tugas';
+  const [isExpanded, setIsExpanded] = useState(false);
+  const isPengumuman = activity.activityType === "pengumuman";
+  const isTask = activity.activityType === "tugas";
+  const hasDetail = Boolean(isPengumuman && activity.isi);
   const parsedDeadline = parseTugasDeadline(activity.deadline);
   const activityText = isPengumuman
-    ? `${activity.judul}${activity.kategori && activity.kategori !== 'Umum' ? ` (${activity.kategori})` : ''}`
+    ? `${activity.judul}${activity.kategori && activity.kategori !== "Umum" ? ` (${activity.kategori})` : ""}`
     : isTask
-      ? `Tugas Baru: ${activity.judul} (${activity.mapel}) — Deadline ${parsedDeadline.isValid ? parsedDeadline.date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : 'tidak tersedia'}`
-      : `Menfest Baru dari ${activity.sender || 'Anonim'} untuk ${activity.to_who || 'Semua Orang'}`;
+      ? `Tugas Baru: ${activity.judul} (${activity.mapel}) — Deadline ${parsedDeadline.isValid ? parsedDeadline.date.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" }) : "tidak tersedia"}`
+      : `Menfest Baru dari ${activity.sender || "Anonim"} untuk ${activity.to_who || "Semua Orang"}`;
+
+  const Wrapper = hasDetail ? "button" : "div";
 
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 transition-colors hover:border-[var(--muted)]">
+    <Wrapper
+      type={hasDetail ? "button" : undefined}
+      onClick={hasDetail ? () => setIsExpanded((prev) => !prev) : undefined}
+      aria-expanded={hasDetail ? isExpanded : undefined}
+      className={`w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-left transition-colors ${
+        hasDetail
+          ? "spring-press cursor-pointer hover:border-[var(--accent)]/60"
+          : "hover:border-[var(--muted)]"
+      }`}
+    >
       <div className="flex items-start gap-3">
-        <span className="mt-0.5 shrink-0 text-base">{isPengumuman ? '📣' : isTask ? '📝' : '💌'}</span>
+        <span className="mt-0.5 shrink-0 text-base">
+          {isPengumuman ? "📣" : isTask ? "📝" : "💌"}
+        </span>
         <div className="min-w-0 flex-1">
-          <div className="mb-1 flex items-center gap-2">
+          <div className="mb-1 flex items-center justify-between gap-2">
             <span className="font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
-              {isPengumuman ? 'PENGUMUMAN' : isTask ? 'TUGAS' : 'MENFEST'}
+              {isPengumuman ? "PENGUMUMAN" : isTask ? "TUGAS" : "MENFEST"}
             </span>
+            {hasDetail && (
+              <span className="font-mono-tech inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-[10px] font-semibold text-[var(--muted)]">
+                {isExpanded ? "Tutup" : "Baca"}
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  className={`h-3.5 w-3.5 transition-transform duration-300 ${isExpanded ? "rotate-180" : ""}`}
+                  aria-hidden="true"
+                >
+                  <path
+                    fillRule="evenodd"
+                    d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                    clipRule="evenodd"
+                  />
+                </svg>
+              </span>
+            )}
           </div>
-          <h3 className="text-sm font-bold leading-snug text-[var(--text)]">{activityText}</h3>
-          {isPengumuman && activity.isi && (
-            <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--muted)]">{activity.isi}</p>
+
+          <h3 className="text-sm font-bold leading-snug text-[var(--text)]">
+            {activityText}
+          </h3>
+
+          {hasDetail && (
+            <div
+              className="accordion-grid"
+              data-open={isExpanded ? "true" : "false"}
+            >
+              <div className="accordion-inner">
+                <p className="mt-2 whitespace-pre-line border-t border-[var(--border)] pt-2 text-xs leading-relaxed text-[var(--muted)]">
+                  {activity.isi}
+                </p>
+              </div>
+            </div>
           )}
+
           <p className="font-mono-tech mt-2 text-[10px] font-medium text-[var(--muted)]">
-            {new Date(activity.activityTimestamp).toLocaleDateString('id-ID', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-              timeZone: 'Asia/Jakarta',
+            {new Date(activity.activityTimestamp).toLocaleDateString("id-ID", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+              timeZone: "Asia/Jakarta",
             })}
-            {isPengumuman && activity.penulis ? ` · ${activity.penulis}` : ''}
+            {isPengumuman && activity.penulis ? ` · ${activity.penulis}` : ""}
           </p>
         </div>
       </div>
-    </div>
+    </Wrapper>
   );
 }
 
 const MENFEST_COLOR_HEX = {
-  violet: '#7C3AED',
-  'electric-blue': '#2563EB',
-  cyan: '#0891B2',
-  emerald: '#059669',
-  lime: '#65A30D',
-  amber: '#D97706',
-  orange: '#D94E28',
-  rose: '#E11D48',
-  magenta: '#DB2777',
-  lavender: '#4F46E5',
-  purple: '#9333EA',
-  blue: '#2563EB',
+  violet: "#7C3AED",
+  "electric-blue": "#2563EB",
+  cyan: "#0891B2",
+  emerald: "#059669",
+  lime: "#65A30D",
+  amber: "#D97706",
+  orange: "#D94E28",
+  rose: "#E11D48",
+  magenta: "#DB2777",
+  lavender: "#4F46E5",
+  purple: "#9333EA",
+  blue: "#2563EB",
 };
 
 function getTopMenfest(menfestList, sinceTime) {
   if (!Array.isArray(menfestList)) return null;
   const popular = menfestList
-    .map(menfest => ({
+    .map((menfest) => ({
       ...menfest,
       likes: Number(menfest.likes) || 0,
       createdAtTime: parseMenfestTimestamp(menfest.created_at) ?? Number.NaN,
     }))
-    .filter(menfest => menfest.likes > 0 && Number.isFinite(menfest.createdAtTime) && menfest.createdAtTime >= sinceTime)
+    .filter(
+      (menfest) =>
+        menfest.likes > 0 &&
+        Number.isFinite(menfest.createdAtTime) &&
+        menfest.createdAtTime >= sinceTime,
+    )
     .sort((a, b) => b.likes - a.likes || b.createdAtTime - a.createdAtTime);
   return popular[0] || null;
 }
 
 function MenfestOfTheWeekCard({ menfest, onOpen }) {
-  const accent = MENFEST_COLOR_HEX[menfest.color] || '#D94E28';
+  const accent = MENFEST_COLOR_HEX[menfest.color] || "#D94E28";
 
   return (
     <div
@@ -229,10 +312,10 @@ function MenfestOfTheWeekCard({ menfest, onOpen }) {
 
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 font-bold text-[var(--text)]">
-            Kepada: {menfest.to_who || 'Semua Orang'}
+            Kepada: {menfest.to_who || "Semua Orang"}
           </span>
           <span className="rounded-full border border-[var(--border)] bg-[var(--card)] px-2.5 py-0.5 font-medium text-[var(--muted)]">
-            Dari: {menfest.sender || 'Anonim'}
+            Dari: {menfest.sender || "Anonim"}
           </span>
         </div>
 
@@ -265,18 +348,18 @@ function BirthdayWidget({ siswaList = [] }) {
   const todayStr = getWIBTodayKey();
 
   const birthdays = siswaList
-    .map(s => ({ member: s, parsed: parseBirthdayMonthDay(s?.birthday) }))
-    .filter(entry => entry.parsed && entry.parsed.month === today.month)
+    .map((s) => ({ member: s, parsed: parseBirthdayMonthDay(s?.birthday) }))
+    .filter((entry) => entry.parsed && entry.parsed.month === today.month)
     .sort((a, b) => {
-      const keyA = `${String(a.parsed.month).padStart(2, '0')}-${String(a.parsed.day).padStart(2, '0')}`;
-      const keyB = `${String(b.parsed.month).padStart(2, '0')}-${String(b.parsed.day).padStart(2, '0')}`;
+      const keyA = `${String(a.parsed.month).padStart(2, "0")}-${String(a.parsed.day).padStart(2, "0")}`;
+      const keyB = `${String(b.parsed.month).padStart(2, "0")}-${String(b.parsed.day).padStart(2, "0")}`;
       const todayA = keyA === todayStr ? 0 : 1;
       const todayB = keyB === todayStr ? 0 : 1;
       return todayA - todayB || keyA.localeCompare(keyB);
     });
 
-  const todayCount = birthdays.filter(entry => {
-    const key = `${String(entry.parsed.month).padStart(2, '0')}-${String(entry.parsed.day).padStart(2, '0')}`;
+  const todayCount = birthdays.filter((entry) => {
+    const key = `${String(entry.parsed.month).padStart(2, "0")}-${String(entry.parsed.day).padStart(2, "0")}`;
     return key === todayStr;
   }).length;
 
@@ -288,49 +371,59 @@ function BirthdayWidget({ siswaList = [] }) {
         </p>
       )}
       {birthdays.length === 0 ? (
-        <p className="py-6 text-center text-xs text-[var(--muted)]">Tidak ada ulang tahun di bulan ini 🎉</p>
-      ) : birthdays.map(({ member: s }) => {
-        const isToday = isBirthdayToday(s.birthday);
-        return (
-          <div
-            key={s.id}
-            className={`flex items-center gap-3 rounded-2xl border p-3 transition-colors ${isToday
-                ? 'border-[var(--accent)] bg-[var(--surface)]'
-                : 'border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]'
+        <p className="py-6 text-center text-xs text-[var(--muted)]">
+          Tidak ada ulang tahun di bulan ini 🎉
+        </p>
+      ) : (
+        birthdays.map(({ member: s }) => {
+          const isToday = isBirthdayToday(s.birthday);
+          return (
+            <div
+              key={s.id}
+              className={`flex items-center gap-3 rounded-2xl border p-3 transition-colors ${
+                isToday
+                  ? "border-[var(--accent)] bg-[var(--surface)]"
+                  : "border-[var(--border)] bg-[var(--card)] hover:border-[var(--muted)]"
               }`}
-          >
-            <img
-              src={s.photo}
-              alt={s.name}
-              loading="lazy"
-              decoding="async"
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.name || 'user')}`;
-              }}
-              className={`h-10 w-10 shrink-0 rounded-xl border object-cover bg-[var(--surface)] ${isToday ? 'border-[var(--accent)]' : 'border-[var(--border)]'
+            >
+              <img
+                src={s.photo}
+                alt={s.name}
+                loading="lazy"
+                decoding="async"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(s.name || "user")}`;
+                }}
+                className={`h-10 w-10 shrink-0 rounded-xl border object-cover bg-[var(--surface)] ${
+                  isToday ? "border-[var(--accent)]" : "border-[var(--border)]"
                 }`}
-              width={40}
-              height={40}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-bold text-[var(--text)]">{s.name}</p>
-              <p className="truncate text-[11px] text-[var(--muted)]">{s.prodi}</p>
+                width={40}
+                height={40}
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-bold text-[var(--text)]">
+                  {s.name}
+                </p>
+                <p className="truncate text-[11px] text-[var(--muted)]">
+                  {s.prodi}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                {isToday ? (
+                  <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent-badge-bg)] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                    🎂 HARI INI
+                  </span>
+                ) : (
+                  <span className="font-mono-tech text-[10px] font-semibold text-[var(--muted)]">
+                    {formatBirthdayIndo(s.birthday)}
+                  </span>
+                )}
+              </div>
             </div>
-            <div className="shrink-0 text-right">
-              {isToday ? (
-                <span className="font-mono-tech inline-flex items-center gap-1 rounded-full bg-[var(--accent-badge-bg)] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                  🎂 HARI INI
-                </span>
-              ) : (
-                <span className="font-mono-tech text-[10px] font-semibold text-[var(--muted)]">
-                  {formatBirthdayIndo(s.birthday)}
-                </span>
-              )}
-            </div>
-          </div>
-        );
-      })}
+          );
+        })
+      )}
     </div>
   );
 }
@@ -355,12 +448,21 @@ function buildAdaptiveGaleriRows(items, ratioMap, containerWidth) {
   const minRowHeight = isMobile ? 145 : 185;
 
   const n = items.length;
-  const ratios = items.map((item) => clampPhotoRatio(ratioMap[item.id] ?? item.aspectRatio));
+  const ratios = items.map((item) =>
+    clampPhotoRatio(ratioMap[item.id] ?? item.aspectRatio),
+  );
 
   if (n === 1) {
     const singleRatio = ratios[0];
     const height = Math.min(420, Math.max(200, safeWidth / singleRatio));
-    return [{ items: [{ item: items[0], ratio: singleRatio }], ratioSum: singleRatio, height, isSingle: true }];
+    return [
+      {
+        items: [{ item: items[0], ratio: singleRatio }],
+        ratioSum: singleRatio,
+        height,
+        isSingle: true,
+      },
+    ];
   }
 
   const dp = Array(n + 1).fill(Infinity);
@@ -373,11 +475,15 @@ function buildAdaptiveGaleriRows(items, ratioMap, containerWidth) {
       ratioSum += ratios[j];
       const count = j - i + 1;
       const isLastRow = j === n - 1;
-      const usableWidth = Math.max(220, safeWidth - GALERI_GAP_PX * (count - 1));
+      const usableWidth = Math.max(
+        220,
+        safeWidth - GALERI_GAP_PX * (count - 1),
+      );
       const rowHeight = usableWidth / ratioSum;
 
       let cost = Math.pow(ratioSum - targetAspect, 2);
-      const allowSingleWide = (isMobile && ratios[j] >= 1.15) || (isLastRow && ratios[j] >= 1.65);
+      const allowSingleWide =
+        (isMobile && ratios[j] >= 1.15) || (isLastRow && ratios[j] >= 1.65);
       if (count === 1 && !allowSingleWide) {
         cost += 6.5;
       }
@@ -408,8 +514,13 @@ function buildAdaptiveGaleriRows(items, ratioMap, containerWidth) {
       rowItems.push({ item: items[k], ratio: ratios[k] });
       ratioSum += ratios[k];
     }
-    const usableWidth = Math.max(220, safeWidth - GALERI_GAP_PX * (rowItems.length - 1));
-    const height = Math.round(Math.min(maxRowHeight, Math.max(minRowHeight, usableWidth / ratioSum)));
+    const usableWidth = Math.max(
+      220,
+      safeWidth - GALERI_GAP_PX * (rowItems.length - 1),
+    );
+    const height = Math.round(
+      Math.min(maxRowHeight, Math.max(minRowHeight, usableWidth / ratioSum)),
+    );
     rows.push({ items: rowItems, ratioSum, height, isSingle: false });
     cursor = end;
   }
@@ -435,15 +546,15 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
     const frameId = window.requestAnimationFrame(updateContainerWidth);
     const el = containerRef.current;
     let observer = null;
-    if (typeof ResizeObserver !== 'undefined' && el) {
+    if (typeof ResizeObserver !== "undefined" && el) {
       observer = new ResizeObserver(() => updateContainerWidth());
       observer.observe(el);
     }
-    window.addEventListener('resize', updateContainerWidth);
+    window.addEventListener("resize", updateContainerWidth);
     return () => {
       window.cancelAnimationFrame(frameId);
       observer?.disconnect();
-      window.removeEventListener('resize', updateContainerWidth);
+      window.removeEventListener("resize", updateContainerWidth);
     };
   }, [updateContainerWidth]);
 
@@ -465,8 +576,15 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
     <div ref={containerRef} className="space-y-3">
       {rows.map((row, rowIndex) => (
         <div
-          key={row.items.map((entry) => entry.item.id).join('-') || `row-${rowIndex}`}
-          className={row.isSingle ? 'flex justify-center w-full' : 'flex items-stretch gap-3 w-full'}
+          key={
+            row.items.map((entry) => entry.item.id).join("-") ||
+            `row-${rowIndex}`
+          }
+          className={
+            row.isSingle
+              ? "flex justify-center w-full"
+              : "flex items-stretch gap-3 w-full"
+          }
           style={{ height: `${row.height}px` }}
         >
           {row.items.map(({ item: g, ratio }) => (
@@ -474,7 +592,7 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
               key={g.id}
               type="button"
               onClick={() => onSelectPhoto(g)}
-              aria-label={`Lihat foto ${g.caption || 'dokumentasi'}`}
+              aria-label={`Lihat foto ${g.caption || "dokumentasi"}`}
               style={
                 row.isSingle
                   ? { width: `min(100%, ${Math.round(row.height * ratio)}px)` }
@@ -490,7 +608,7 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
                 onLoad={(e) => handleImageRatio(g.id, e.currentTarget)}
                 onError={(e) => {
                   e.currentTarget.onerror = null;
-                  e.currentTarget.src = '/logo-ftia.webp';
+                  e.currentTarget.src = "/logo-ftia.webp";
                 }}
                 className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
                 loading="lazy"
@@ -498,7 +616,7 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-visible:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4 text-white">
                 <span className="bg-orange-500/20 text-orange-300 border border-orange-500/30 text-[10px] font-semibold px-2 py-0.5 rounded-full w-fit mb-1">
-                  {g.category || 'Dokumentasi'}
+                  {g.category || "Dokumentasi"}
                 </span>
                 <p className="text-sm font-bold leading-snug text-white line-clamp-2">
                   {g.caption}
@@ -519,7 +637,7 @@ function AdaptiveGaleriGrid({ items, onSelectPhoto }) {
 
 export default function Beranda({
   setActivePage,
-  selectedProdi = 'Semua',
+  selectedProdi = "Semua",
   setSelectedProdi,
   anggotaList = [],
   prodiList = initialProdi,
@@ -527,7 +645,7 @@ export default function Beranda({
   tugasList = [],
   tugasLoading = false,
   menfestList = [],
-  jadwalList = []
+  jadwalList = [],
 }) {
   const [galeri, setGaleri] = useState(defaultGaleri);
   const [struktur, setStruktur] = useState(defaultStruktur);
@@ -556,18 +674,18 @@ export default function Beranda({
 
     const rafFocus = requestAnimationFrame(() => {
       const container = lightboxRef.current;
-      const closeBtn = container?.querySelector('button');
+      const closeBtn = container?.querySelector("button");
       if (closeBtn instanceof HTMLElement) {
         closeBtn.focus({ preventScroll: true });
       }
     });
 
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
+      if (event.key === "Escape") {
         setSelectedPhoto(null);
         return;
       }
-      if (event.key !== 'Tab' || !lightboxRef.current) return;
+      if (event.key !== "Tab" || !lightboxRef.current) return;
       const focusables = Array.from(
         lightboxRef.current.querySelectorAll(
           'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -584,11 +702,11 @@ export default function Beranda({
         first.focus();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
 
     return () => {
       cancelAnimationFrame(rafFocus);
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener("keydown", handleKeyDown);
       lightboxPrevFocusRef.current?.focus?.({ preventScroll: true });
     };
   }, [selectedPhoto]);
@@ -597,7 +715,7 @@ export default function Beranda({
     let isMounted = true;
 
     const loadGaleri = async () => {
-      const cached = safeGet('classhub_galeri_data', null);
+      const cached = safeGet("classhub_galeri_data", null);
       if (isMounted && Array.isArray(cached) && cached.length > 0) {
         setGaleri(cached);
       }
@@ -625,12 +743,12 @@ export default function Beranda({
     };
 
     loadGaleri();
-    window.addEventListener('storage', loadGaleri);
-    window.addEventListener('classhub:galeri-updated', loadGaleri);
+    window.addEventListener("storage", loadGaleri);
+    window.addEventListener("classhub:galeri-updated", loadGaleri);
     return () => {
       isMounted = false;
-      window.removeEventListener('storage', loadGaleri);
-      window.removeEventListener('classhub:galeri-updated', loadGaleri);
+      window.removeEventListener("storage", loadGaleri);
+      window.removeEventListener("classhub:galeri-updated", loadGaleri);
     };
   }, []);
 
@@ -642,17 +760,19 @@ export default function Beranda({
         const res = await getStrukturList();
         if (!isMounted) return;
         if (Array.isArray(res?.data) && res.data.length > 0) {
-          const savedById = new Map(res.data.map(item => [item?.id, item]));
-          setStruktur(defaultStruktur.map(defaultItem => ({
-            ...defaultItem,
-            ...(savedById.get(defaultItem.id) || {}),
-            id: defaultItem.id,
-            level: defaultItem.level,
-          })));
+          const savedById = new Map(res.data.map((item) => [item?.id, item]));
+          setStruktur(
+            defaultStruktur.map((defaultItem) => ({
+              ...defaultItem,
+              ...(savedById.get(defaultItem.id) || {}),
+              id: defaultItem.id,
+              level: defaultItem.level,
+            })),
+          );
           return;
         }
       } catch (err) {
-        console.warn('Gagal memuat Struktur Pengurus:', err);
+        console.warn("Gagal memuat Struktur Pengurus:", err);
       }
 
       if (isMounted) {
@@ -665,10 +785,10 @@ export default function Beranda({
     const client = getSupabaseClient();
     const strukturChannel = client
       ? client
-          .channel('struktur-pengurus-beranda-realtime')
+          .channel("struktur-pengurus-beranda-realtime")
           .on(
-            'postgres_changes',
-            { event: '*', schema: 'public', table: 'struktur_pengurus' },
+            "postgres_changes",
+            { event: "*", schema: "public", table: "struktur_pengurus" },
             () => {
               loadStruktur();
             },
@@ -676,15 +796,15 @@ export default function Beranda({
           .subscribe()
       : null;
 
-    window.addEventListener('storage', loadStruktur);
-    window.addEventListener('classhub:struktur-updated', loadStruktur);
+    window.addEventListener("storage", loadStruktur);
+    window.addEventListener("classhub:struktur-updated", loadStruktur);
     return () => {
       isMounted = false;
       if (client && strukturChannel) {
         client.removeChannel(strukturChannel);
       }
-      window.removeEventListener('storage', loadStruktur);
-      window.removeEventListener('classhub:struktur-updated', loadStruktur);
+      window.removeEventListener("storage", loadStruktur);
+      window.removeEventListener("classhub:struktur-updated", loadStruktur);
     };
   }, []);
 
@@ -693,21 +813,22 @@ export default function Beranda({
 
     const loadPengumuman = () => {
       getPengumumanList()
-        .then(result => {
-          if (isMounted) setPengumumanList(Array.isArray(result?.data) ? result.data : []);
+        .then((result) => {
+          if (isMounted)
+            setPengumumanList(Array.isArray(result?.data) ? result.data : []);
         })
-        .catch(error => {
-          console.warn('Pengumuman gagal dimuat di Beranda:', error);
+        .catch((error) => {
+          console.warn("Pengumuman gagal dimuat di Beranda:", error);
         });
     };
 
     loadPengumuman();
-    window.addEventListener('storage', loadPengumuman);
-    window.addEventListener('classhub:pengumuman-updated', loadPengumuman);
+    window.addEventListener("storage", loadPengumuman);
+    window.addEventListener("classhub:pengumuman-updated", loadPengumuman);
     return () => {
       isMounted = false;
-      window.removeEventListener('storage', loadPengumuman);
-      window.removeEventListener('classhub:pengumuman-updated', loadPengumuman);
+      window.removeEventListener("storage", loadPengumuman);
+      window.removeEventListener("classhub:pengumuman-updated", loadPengumuman);
     };
   }, []);
 
@@ -716,26 +837,34 @@ export default function Beranda({
 
   const liveActivities = [
     ...pengumumanList
-      .map(pengumuman => ({
+      .map((pengumuman) => ({
         ...pengumuman,
-        activityType: 'pengumuman',
-        activityTimestamp: getActivityTimestamp(pengumuman, 'pengumuman'),
+        activityType: "pengumuman",
+        activityTimestamp: getActivityTimestamp(pengumuman, "pengumuman"),
       }))
-      .filter(pengumuman => pengumuman.activityTimestamp >= sevenDaysAgoTime),
+      .filter((pengumuman) => pengumuman.activityTimestamp >= sevenDaysAgoTime),
     ...sourceTugas
       .map((tugas) => ({
         ...tugas,
-        activityType: 'tugas',
-        activityTimestamp: getActivityTimestamp(tugas, 'tugas'),
+        activityType: "tugas",
+        activityTimestamp: getActivityTimestamp(tugas, "tugas"),
       }))
-      .filter((tugas) => Number.isFinite(tugas.activityTimestamp) && tugas.activityTimestamp >= sevenDaysAgoTime),
+      .filter(
+        (tugas) =>
+          Number.isFinite(tugas.activityTimestamp) &&
+          tugas.activityTimestamp >= sevenDaysAgoTime,
+      ),
     ...menfestList
       .map((menfest) => ({
         ...menfest,
-        activityType: 'menfest',
-        activityTimestamp: getActivityTimestamp(menfest, 'menfest'),
+        activityType: "menfest",
+        activityTimestamp: getActivityTimestamp(menfest, "menfest"),
       }))
-      .filter((menfest) => Number.isFinite(menfest.activityTimestamp) && menfest.activityTimestamp >= sevenDaysAgoTime),
+      .filter(
+        (menfest) =>
+          Number.isFinite(menfest.activityTimestamp) &&
+          menfest.activityTimestamp >= sevenDaysAgoTime,
+      ),
   ].sort((a, b) => b.activityTimestamp - a.activityTimestamp);
 
   const visibleActivities = showPengumumanModal
@@ -749,7 +878,11 @@ export default function Beranda({
     .map((t) => {
       const parsed = parseTugasDeadline(t.deadline, nowMs);
       if (!parsed.isValid || parsed.timestamp === null) return null;
-      return { ...t, deadlineTime: parsed.timestamp, diffDays: parsed.diffDays };
+      return {
+        ...t,
+        deadlineTime: parsed.timestamp,
+        diffDays: parsed.diffDays,
+      };
     })
     .filter((t) => t && t.diffDays >= 0 && t.diffDays <= 2)
     .sort((a, b) => a.deadlineTime - b.deadlineTime);
@@ -773,17 +906,20 @@ export default function Beranda({
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3.5 py-1.5">
             <span className="h-2 w-2 rounded-full bg-[var(--accent)]" />
             <span className="font-mono-tech text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
-              {classInfo.school || 'UNIVERSITAS MITRA BANGSA'} · FTIA
+              {classInfo.school || "UNIVERSITAS MITRA BANGSA"} · FTIA
             </span>
           </div>
 
           {/* Headline ExtraBold + Subtitle */}
           <div className="space-y-3">
             <h1 className="text-3xl font-extrabold tracking-tight leading-[1.08] text-[var(--text)] sm:text-5xl">
-              {getTimeGreeting(nowMs)}, Warga FTIA<span className="text-[var(--accent)]">.</span>
+              {getTimeGreeting(nowMs)}, Warga FTIA
+              <span className="text-[var(--accent)]">.</span>
             </h1>
             <p className="max-w-2xl text-base leading-relaxed text-[var(--muted)] sm:text-lg">
-              {classInfo.name} — {classInfo.motto}. Semua jadwal kuliah, tugas, direktori mahasiswa per prodi, dan menfest dalam satu tempat yang bersih dan jujur.
+              {classInfo.name} — {classInfo.motto}. Semua jadwal kuliah, tugas,
+              direktori mahasiswa per prodi, dan menfest dalam satu tempat yang
+              bersih dan jujur.
             </p>
           </div>
 
@@ -792,8 +928,8 @@ export default function Beranda({
             <button
               type="button"
               onClick={() => {
-                setSelectedProdi?.('Semua');
-                setActivePage('prodi');
+                setSelectedProdi?.("Semua");
+                setActivePage("prodi");
               }}
               className="editorial-btn-primary px-6 py-3 text-sm"
             >
@@ -801,7 +937,7 @@ export default function Beranda({
             </button>
             <button
               type="button"
-              onClick={() => setActivePage('jadwal')}
+              onClick={() => setActivePage("jadwal")}
               className="editorial-btn-secondary px-5 py-3 text-sm"
             >
               Cek Jadwal Kuliah
@@ -813,7 +949,8 @@ export default function Beranda({
 
           {/* Inline Monospace Metadata */}
           <p className="font-mono-tech text-xs text-[var(--muted)]">
-            TA {classInfo.academicYear} · {prodiList.length} Program Studi · {anggotaList.length} Mahasiswa · {activeTugas.length} Tugas Aktif
+            TA {classInfo.academicYear} · {prodiList.length} Program Studi ·{" "}
+            {anggotaList.length} Mahasiswa · {activeTugas.length} Tugas Aktif
           </p>
         </div>
       </section>
@@ -822,12 +959,16 @@ export default function Beranda({
       <section className="space-y-4 border-t border-[var(--border)] pt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-3">
-            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">01</span>
+            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">
+              01
+            </span>
             <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
               Jadwal Kuliah Hari Ini
             </h2>
           </div>
-          <span className="sticker-note text-lg">update otomatis sesuai jam WIB!</span>
+          <span className="sticker-note text-lg">
+            update otomatis sesuai jam WIB!
+          </span>
         </div>
 
         <JadwalHariIniLive
@@ -842,49 +983,53 @@ export default function Beranda({
       <section className="space-y-5 border-t border-[var(--border)] pt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-3">
-            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">02</span>
+            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">
+              02
+            </span>
             <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
               Ringkasan & Pintasan Fakultas
             </h2>
           </div>
-          <span className="font-mono-tech text-xs text-[var(--muted)]">Statistik langsung</span>
+          <span className="font-mono-tech text-xs text-[var(--muted)]">
+            Statistik langsung
+          </span>
         </div>
 
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           {[
             {
-              num: '01',
-              label: 'Total Mahasiswa',
+              num: "01",
+              label: "Total Mahasiswa",
               value: anggotaList.length,
               highlight: false,
               action: () => {
-                setSelectedProdi?.('Semua');
-                setActivePage('prodi');
+                setSelectedProdi?.("Semua");
+                setActivePage("prodi");
               },
             },
             {
-              num: '02',
-              label: 'Program Studi',
+              num: "02",
+              label: "Program Studi",
               value: prodiList.length,
               highlight: false,
               action: () => {
-                setSelectedProdi?.('Semua');
-                setActivePage('prodi');
+                setSelectedProdi?.("Semua");
+                setActivePage("prodi");
               },
             },
             {
-              num: '03',
-              label: 'Ada Tugas',
+              num: "03",
+              label: "Ada Tugas",
               value: activeTugas.length,
               highlight: activeTugas.length > 0,
-              action: () => setActivePage('tugas'),
+              action: () => setActivePage("tugas"),
             },
             {
-              num: '04',
-              label: 'Ulang Tahun Bulan Ini',
+              num: "04",
+              label: "Ulang Tahun Bulan Ini",
               value: birthdayCount,
               highlight: false,
-              action: () => setActivePage('prodi'),
+              action: () => setActivePage("prodi"),
             },
           ].map((stat) => (
             <button
@@ -897,12 +1042,17 @@ export default function Beranda({
                 <span className="font-mono-tech text-[11px] font-bold text-[var(--accent)]">
                   {stat.num}
                 </span>
-                <span className="font-mono-tech text-xs text-[var(--muted)] transition-transform duration-150 group-hover:translate-x-0.5">→</span>
+                <span className="font-mono-tech text-xs text-[var(--muted)] transition-transform duration-150 group-hover:translate-x-0.5">
+                  →
+                </span>
               </div>
               <div>
                 <div
-                  className={`font-mono-tech text-2xl font-bold tracking-tight sm:text-3xl ${stat.highlight ? 'text-[var(--accent)]' : 'text-[var(--text)]'
-                    }`}
+                  className={`font-mono-tech text-2xl font-bold tracking-tight sm:text-3xl ${
+                    stat.highlight
+                      ? "text-[var(--accent)]"
+                      : "text-[var(--text)]"
+                  }`}
                 >
                   <AnimatedCounter value={stat.value} />
                 </div>
@@ -919,8 +1069,8 @@ export default function Beranda({
           <button
             type="button"
             onClick={() => {
-              setSelectedProdi?.('Semua');
-              setActivePage('prodi');
+              setSelectedProdi?.("Semua");
+              setActivePage("prodi");
             }}
             className="editorial-btn-secondary px-4 py-2 text-xs"
           >
@@ -928,28 +1078,28 @@ export default function Beranda({
           </button>
           <button
             type="button"
-            onClick={() => setActivePage('jadwal')}
+            onClick={() => setActivePage("jadwal")}
             className="editorial-btn-secondary px-4 py-2 text-xs"
           >
             📅 Cek Jadwal Kuliah
           </button>
           <button
             type="button"
-            onClick={() => setActivePage('tugas')}
+            onClick={() => setActivePage("tugas")}
             className="editorial-btn-secondary px-4 py-2 text-xs"
           >
             📝 Daftar Tugas ({activeTugas.length})
           </button>
           <button
             type="button"
-            onClick={() => setActivePage('menfest')}
+            onClick={() => setActivePage("menfest")}
             className="editorial-btn-secondary px-4 py-2 text-xs"
           >
             💌 Kirim Menfest
           </button>
           <button
             type="button"
-            onClick={() => setActivePage('prodi')}
+            onClick={() => setActivePage("prodi")}
             className="editorial-btn-secondary px-4 py-2 text-xs"
           >
             🎂 Ulang Tahun Bulan Ini ({birthdayCount})
@@ -961,7 +1111,9 @@ export default function Beranda({
       <section className="space-y-5 border-t border-[var(--border)] pt-10">
         <div>
           <div className="flex items-baseline gap-3">
-            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">03</span>
+            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">
+              03
+            </span>
             <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
               Pilihan Cepat: Mahasiswa FTIA
             </h2>
@@ -973,7 +1125,9 @@ export default function Beranda({
 
         <div className="editorial-card p-5">
           {anggotaList.length === 0 ? (
-            <p className="py-6 text-center text-xs text-[var(--muted)]">Belum ada anggota terdaftar.</p>
+            <p className="py-6 text-center text-xs text-[var(--muted)]">
+              Belum ada anggota terdaftar.
+            </p>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {anggotaList.slice(0, 6).map((mhs) => (
@@ -992,7 +1146,7 @@ export default function Beranda({
                       decoding="async"
                       onError={(e) => {
                         e.currentTarget.onerror = null;
-                        e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(mhs.name || 'user')}`;
+                        e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(mhs.name || "user")}`;
                       }}
                       className="h-12 w-12 shrink-0 rounded-xl border border-[var(--border)] bg-[var(--card)] object-cover"
                       width={48}
@@ -1003,7 +1157,10 @@ export default function Beranda({
                         {mhs.name}
                       </p>
                       <p className="truncate text-xs text-[var(--muted)]">
-                        {mhs.prodi} · &ldquo;{mhs.nickname || String(mhs.name || 'Mahasiswa').split(' ')[0]}&rdquo;
+                        {mhs.prodi} · &ldquo;
+                        {mhs.nickname ||
+                          String(mhs.name || "Mahasiswa").split(" ")[0]}
+                        &rdquo;
                       </p>
                     </div>
                   </div>
@@ -1021,7 +1178,7 @@ export default function Beranda({
           <div className="mt-4 border-t border-[var(--border)] pt-4 text-center">
             <button
               type="button"
-              onClick={() => setActivePage('prodi')}
+              onClick={() => setActivePage("prodi")}
               className="font-mono-tech text-xs font-bold text-[var(--accent)] hover:underline underline-offset-4"
             >
               Lihat Semua {anggotaList.length} Mahasiswa di Direktori →
@@ -1034,7 +1191,9 @@ export default function Beranda({
       <section className="space-y-5 border-t border-[var(--border)] pt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-3">
-            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">04</span>
+            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">
+              04
+            </span>
             <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
               Papan Pengumuman & Ulang Tahun
             </h2>
@@ -1048,19 +1207,27 @@ export default function Beranda({
           {/* Kolom Kiri: Pengumuman Kampus (2 span) */}
           <div className="editorial-card space-y-4 p-5 sm:p-6 lg:col-span-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-base font-bold text-[var(--text)]">Papan Pengumuman Fakultas</h3>
+              <h3 className="text-base font-bold text-[var(--text)]">
+                Papan Pengumuman Fakultas
+              </h3>
               <span className="sticker-note text-base">kabar terbaru!</span>
             </div>
 
             {liveActivities.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center text-[var(--muted)]">
                 <span className="mb-2 block text-2xl">☕</span>
-                <p className="text-sm font-semibold">Belum ada pengumuman atau aktivitas baru dalam 7 hari terakhir.</p>
+                <p className="text-sm font-semibold">
+                  Belum ada pengumuman atau aktivitas baru dalam 7 hari
+                  terakhir.
+                </p>
               </div>
             ) : (
               <div className="space-y-3">
-                {visibleActivities.map(activity => (
-                  <AnnouncementItem key={`${activity.activityType}-${activity.id}`} activity={activity} />
+                {visibleActivities.map((activity) => (
+                  <AnnouncementItem
+                    key={`${activity.activityType}-${activity.id}`}
+                    activity={activity}
+                  />
                 ))}
                 {showPengumumanModal ? (
                   <button
@@ -1068,7 +1235,8 @@ export default function Beranda({
                     onClick={() => setShowPengumumanModal(false)}
                     className="editorial-btn-secondary w-full py-2.5 text-xs"
                   >
-                    ↑ Sembunyikan (menampilkan {liveActivities.length} pengumuman)
+                    ↑ Sembunyikan (menampilkan {liveActivities.length}{" "}
+                    pengumuman)
                   </button>
                 ) : (
                   remainingActivities > 0 && (
@@ -1088,7 +1256,9 @@ export default function Beranda({
           {/* Kolom Kanan: Ulang Tahun Bulan Ini */}
           <div key="birthday" className="editorial-card space-y-3 p-5 sm:p-6">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[var(--text)]">🎂 Ulang Tahun Bulan Ini</h3>
+              <h3 className="text-base font-bold text-[var(--text)]">
+                🎂 Ulang Tahun Bulan Ini
+              </h3>
             </div>
             <BirthdayWidget siswaList={anggotaList} />
           </div>
@@ -1098,7 +1268,9 @@ export default function Beranda({
       {/* SECTION 05: DEADLINE TERDEKAT & MENFEST OF THE WEEK */}
       <section className="space-y-5 border-t border-[var(--border)] pt-10">
         <div className="flex items-baseline gap-3">
-          <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">05</span>
+          <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">
+            05
+          </span>
           <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
             Deadline Tugas & Pesan Terpopuler
           </h2>
@@ -1109,10 +1281,12 @@ export default function Beranda({
           <div className="lg:col-span-2">
             <div key="deadline" className="editorial-card space-y-4 p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-[var(--text)]">⏰ Deadline Terdekat</h3>
+                <h3 className="text-base font-bold text-[var(--text)]">
+                  ⏰ Deadline Terdekat
+                </h3>
                 <button
                   type="button"
-                  onClick={() => setActivePage('tugas')}
+                  onClick={() => setActivePage("tugas")}
                   className="font-mono-tech text-xs font-bold text-[var(--accent)] hover:underline"
                 >
                   Lihat Semua →
@@ -1127,11 +1301,13 @@ export default function Beranda({
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {displayedUrgentTasks.map((t) => <CountdownCard key={t.id} tugas={t} />)}
+                  {displayedUrgentTasks.map((t) => (
+                    <CountdownCard key={t.id} tugas={t} />
+                  ))}
                   {urgentTasks.length > 3 && (
                     <button
                       type="button"
-                      onClick={() => setActivePage('tugas')}
+                      onClick={() => setActivePage("tugas")}
                       className="editorial-btn-secondary w-full py-2.5 text-xs"
                     >
                       Lihat {remainingCount} tugas mendesak lainnya →
@@ -1145,23 +1321,35 @@ export default function Beranda({
           {/* Kolom Kanan: Pesan Terpopuler */}
           <div className="flex flex-col gap-6">
             {topMenfest ? (
-              <div key="menfest-of-the-week" className="editorial-card flex flex-1 flex-col p-5 sm:p-6">
+              <div
+                key="menfest-of-the-week"
+                className="editorial-card flex flex-1 flex-col p-5 sm:p-6"
+              >
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <h3 className="text-base font-bold text-[var(--text)]">💌 Pesan Terpopuler</h3>
+                  <h3 className="text-base font-bold text-[var(--text)]">
+                    💌 Pesan Terpopuler
+                  </h3>
                   <button
                     type="button"
-                    onClick={() => setActivePage('menfest')}
+                    onClick={() => setActivePage("menfest")}
                     className="font-mono-tech whitespace-nowrap text-xs font-bold text-[var(--accent)] hover:underline"
                   >
                     Buka Menfest →
                   </button>
                 </div>
-                <MenfestOfTheWeekCard menfest={topMenfest} onOpen={() => setActivePage('menfest')} />
+                <MenfestOfTheWeekCard
+                  menfest={topMenfest}
+                  onOpen={() => setActivePage("menfest")}
+                />
               </div>
             ) : (
               <div className="editorial-card flex flex-1 flex-col p-5 sm:p-6">
-                <h3 className="mb-3 text-base font-bold text-[var(--text)]">💌 Pesan Terpopuler</h3>
-                <p className="m-auto text-xs text-[var(--muted)]">Belum ada pesan populer minggu ini.</p>
+                <h3 className="mb-3 text-base font-bold text-[var(--text)]">
+                  💌 Pesan Terpopuler
+                </h3>
+                <p className="m-auto text-xs text-[var(--muted)]">
+                  Belum ada pesan populer minggu ini.
+                </p>
               </div>
             )}
           </div>
@@ -1173,7 +1361,9 @@ export default function Beranda({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-baseline gap-3">
-              <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">06</span>
+              <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">
+                06
+              </span>
               <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
                 Struktur Pengurus Kelas
               </h2>
@@ -1228,7 +1418,9 @@ export default function Beranda({
       <section className="space-y-5 border-t border-[var(--border)] pt-10">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-3">
-            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">07</span>
+            <span className="font-mono-tech text-sm font-bold text-[var(--accent)]">
+              07
+            </span>
             <h2 className="text-xl font-extrabold tracking-tight text-[var(--text)] sm:text-2xl">
               Galeri & Arsip Dokumentasi
             </h2>
@@ -1243,10 +1435,15 @@ export default function Beranda({
               ☁️ Folder Bersama Aktif
             </span>
             <h3 className="text-2xl font-extrabold tracking-tight text-[var(--text)] sm:text-3xl">
-              Galeri Kenangan Kelas <span className="font-medium text-[var(--muted)]">(Semester 1 — Lulus)</span>
+              Galeri Kenangan Kelas{" "}
+              <span className="font-medium text-[var(--muted)]">
+                (Semester 1 — Lulus)
+              </span>
             </h3>
             <p className="text-xs leading-relaxed text-[var(--muted)] sm:text-sm">
-              Wadah penyimpanan bersama seluruh dokumentasi kegiatan, makrab, praktikum, dan momen kebersamaan kita dari awal masuk kuliah hingga wisuda nanti.
+              Wadah penyimpanan bersama seluruh dokumentasi kegiatan, makrab,
+              praktikum, dan momen kebersamaan kita dari awal masuk kuliah
+              hingga wisuda nanti.
             </p>
           </div>
           <a
@@ -1262,8 +1459,12 @@ export default function Beranda({
         {/* Grid Dokumentasi Foto (Masonry Layout) */}
         <div className="editorial-card p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-base font-bold text-[var(--text)]">📸 Dokumentasi Kegiatan Terkini</h3>
-            <span className="font-mono-tech text-[11px] text-[var(--muted)]">Klik foto untuk perbesar</span>
+            <h3 className="text-base font-bold text-[var(--text)]">
+              📸 Dokumentasi Kegiatan Terkini
+            </h3>
+            <span className="font-mono-tech text-[11px] text-[var(--muted)]">
+              Klik foto untuk perbesar
+            </span>
           </div>
           {galeri.length === 0 ? (
             <p className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] py-10 text-center text-xs text-[var(--muted)]">
@@ -1284,60 +1485,62 @@ export default function Beranda({
       </Suspense>
 
       {/* Lightbox Preview Foto Galeri */}
-      {selectedPhoto && typeof document !== 'undefined' && createPortal(
-        <div
-          ref={lightboxRef}
-          className="fixed inset-0 z-[110] flex items-center justify-center overscroll-none p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Pratinjau Foto Galeri"
-        >
+      {selectedPhoto &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="absolute inset-0 touch-none overscroll-none bg-black/90 backdrop-blur-md"
-            onClick={() => setSelectedPhoto(null)}
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            onClick={() => setSelectedPhoto(null)}
-            aria-label="Tutup pratinjau foto"
-            className="fixed top-4 right-4 z-20 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/75 text-white backdrop-blur-md transition-colors hover:bg-white/20"
+            ref={lightboxRef}
+            className="fixed inset-0 z-[110] flex items-center justify-center overscroll-none p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Pratinjau Foto Galeri"
           >
-            ✕
-          </button>
-          <div
-            className="relative z-10 animate-modal-enter flex max-h-[88dvh] w-full max-w-4xl flex-col items-center gap-4 overflow-y-auto overscroll-contain touch-pan-y px-1 py-2"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={selectedPhoto.url}
-              alt={selectedPhoto.caption || 'Dokumentasi Kelas'}
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = '/logo-ftia.webp';
-              }}
-              className="max-h-[70dvh] w-auto max-w-full rounded-2xl border border-white/10 object-contain shadow-2xl"
+            <div
+              className="absolute inset-0 touch-none overscroll-none bg-black/90 backdrop-blur-md"
+              onClick={() => setSelectedPhoto(null)}
+              aria-hidden="true"
             />
+            <button
+              type="button"
+              onClick={() => setSelectedPhoto(null)}
+              aria-label="Tutup pratinjau foto"
+              className="fixed top-4 right-4 z-20 grid h-10 w-10 place-items-center rounded-full border border-white/15 bg-black/75 text-white backdrop-blur-md transition-colors hover:bg-white/20"
+            >
+              ✕
+            </button>
+            <div
+              className="relative z-10 animate-modal-enter flex max-h-[88dvh] w-full max-w-4xl flex-col items-center gap-4 overflow-y-auto overscroll-contain touch-pan-y px-1 py-2"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <img
+                src={selectedPhoto.url}
+                alt={selectedPhoto.caption || "Dokumentasi Kelas"}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = "/logo-ftia.webp";
+                }}
+                className="max-h-[70dvh] w-auto max-w-full rounded-2xl border border-white/10 object-contain shadow-2xl"
+              />
 
-            <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-zinc-900/80 px-5 py-3.5 text-center backdrop-blur-md">
-              <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
-                <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
-                  {selectedPhoto.category || 'Dokumentasi'}
-                </span>
-                {selectedPhoto.date && (
-                  <span className="font-mono-tech text-[11px] text-zinc-400">
-                    {selectedPhoto.date}
+              <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-zinc-900/80 px-5 py-3.5 text-center backdrop-blur-md">
+                <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
+                  <span className="bg-orange-500/20 text-orange-400 border border-orange-500/30 text-[10px] font-semibold px-2.5 py-0.5 rounded-full">
+                    {selectedPhoto.category || "Dokumentasi"}
                   </span>
-                )}
+                  {selectedPhoto.date && (
+                    <span className="font-mono-tech text-[11px] text-zinc-400">
+                      {selectedPhoto.date}
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm font-bold text-white sm:text-base">
+                  {selectedPhoto.caption}
+                </p>
               </div>
-              <p className="text-sm font-bold text-white sm:text-base">
-                {selectedPhoto.caption}
-              </p>
             </div>
-          </div>
-        </div>,
-        document.body,
-      )}
+          </div>,
+          document.body,
+        )}
 
       {/* Modal Detail Mahasiswa (Terpusat di Mobile & Desktop) */}
       <ResponsiveModal
@@ -1370,9 +1573,14 @@ export default function Beranda({
                 {selectedStudentDetail.name}
               </h3>
               <p className="mt-0.5 text-xs text-[var(--muted)]">
-                &ldquo;{selectedStudentDetail.nickname || String(selectedStudentDetail.name || 'Mahasiswa').split(' ')[0]}&rdquo;
+                &ldquo;
+                {selectedStudentDetail.nickname ||
+                  String(selectedStudentDetail.name || "Mahasiswa").split(
+                    " ",
+                  )[0]}
+                &rdquo;
                 {selectedStudentDetail.nim &&
-                  selectedStudentDetail.nim !== '-' &&
+                  selectedStudentDetail.nim !== "-" &&
                   ` · NIM: ${selectedStudentDetail.nim}`}
               </p>
             </div>
@@ -1382,7 +1590,10 @@ export default function Beranda({
                 Quote & Motto
               </span>
               <p className="text-sm italic leading-relaxed text-[var(--text)]">
-                &ldquo;{selectedStudentDetail.quote || 'Fokus pada proses, hasil akan mengikuti alurnya.'}&rdquo;
+                &ldquo;
+                {selectedStudentDetail.quote ||
+                  "Fokus pada proses, hasil akan mengikuti alurnya."}
+                &rdquo;
               </p>
             </div>
 

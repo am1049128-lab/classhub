@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, ExternalLink, Sparkles, BadgeCheck } from "lucide-react";
+import TiltCard from "./TiltCard";
 
 function InstagramIcon({ className = "h-4 w-4" }) {
   return (
@@ -83,107 +84,104 @@ function DeveloperAvatar({ dev }) {
 }
 
 function DeveloperCard({ dev, isExpanded }) {
-  const prefersReducedMotion =
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   return (
-    <article className="group flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950 text-white shadow-2xl transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20">
-      {/* Banner Video Latar Belakang */}
-      <div className="relative h-72 sm:h-80 md:h-96 rounded-t-3xl">
-        <div className="absolute inset-0 overflow-hidden rounded-t-3xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-black">
-          {isExpanded && !prefersReducedMotion && (
-            <video
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="none"
-              src={dev.videoSrc}
+    <TiltCard maxTilt={3.5} className="h-full">
+      <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950 text-white shadow-2xl transition-all duration-300 hover:border-white/25">
+        {/* Banner Video Latar Belakang */}
+        <div className="relative h-72 sm:h-80 md:h-96 rounded-t-3xl">
+          <div className="absolute inset-0 overflow-hidden rounded-t-3xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-black">
+            {isExpanded && (
+              <video
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="auto"
+                src={dev.videoSrc}
+                aria-hidden="true"
+                className="object-cover w-full h-full"
+              />
+            )}
+            {/* Gradient halus agar transisi ke area bawah mulus */}
+            <div
               aria-hidden="true"
-              className="object-cover w-full h-full"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/35 to-black/25"
             />
-          )}
-          {/* Gradient halus agar transisi ke area bawah mulus */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/35 to-black/25"
-          />
-        </div>
+          </div>
 
-        {/* Badge DEV // 01 di pojok kanan atas */}
-        <span className="font-mono-tech absolute top-4 right-4 z-10 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-white/80 backdrop-blur-md">
-          {dev.codeTag}
-        </span>
+          {/* Badge DEV // 01 di pojok kanan atas */}
+          <span className="font-mono-tech absolute top-4 right-4 z-10 rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-white/80 backdrop-blur-md">
+            {dev.codeTag}
+          </span>
 
-        {/* Avatar Overlapping di Pojok Kanan Bawah Banner */}
-        <div className="absolute bottom-0 right-5 translate-y-1/2 z-20">
-          <DeveloperAvatar dev={dev} />
-        </div>
-      </div>
-
-      {/* Area Konten Bawah Banner */}
-      <div className="flex flex-1 flex-col justify-between gap-5 pt-12 sm:pt-14 pb-6 px-6">
-        {/* Identitas: Nama + Centang Biru + Panggilan, lalu Role */}
-        <div className="space-y-2.5">
-          <h3 className="flex items-center gap-2 flex-wrap text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-white">
-            <span>{dev.name}</span>
-            <BadgeCheck
-              className="w-5 h-5 sm:w-6 sm:h-6 text-white fill-[#0095F6] shrink-0 inline-block drop-shadow"
-              aria-label="Terverifikasi"
-            />
-            <span className="font-mono-tech inline-flex items-center rounded-lg border border-white/15 bg-white/10 px-2 py-0.5 text-xs font-bold text-white/90">
-              {dev.alias}
-            </span>
-          </h3>
-
-          <div>
-            <span
-              className={`inline-flex items-center rounded-full border py-0.5 px-2.5 text-xs font-medium tracking-wide backdrop-blur-md ${dev.badgeAccent}`}
-            >
-              {dev.role}
-            </span>
+          {/* Avatar Overlapping di Pojok Kanan Bawah Banner */}
+          <div className="absolute bottom-0 right-5 translate-y-1/2 z-20">
+            <DeveloperAvatar dev={dev} />
           </div>
         </div>
 
-        {/* Media Sosial + Pill Instagram */}
-        <div className="space-y-2">
-          <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-            Media sosial
-          </span>
-          <a
-            href={dev.instagramUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            tabIndex={isExpanded ? 0 : -1}
-            aria-label={`Kunjungi Instagram ${dev.name} (${dev.alias})`}
-            className="group/ig flex w-full items-center justify-between gap-3 rounded-full border border-white/15 bg-white/10 py-2.5 px-3.5 backdrop-blur-md transition-all duration-200 hover:border-white/30 hover:bg-white/20 active:scale-[0.99]"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-tr from-amber-500/30 via-rose-500/30 to-purple-500/30 text-white">
-                <InstagramIcon className="w-4 h-4" />
-              </span>
-              <div className="min-w-0 leading-tight">
-                <span className="font-mono-tech block text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
-                  Instagram
-                </span>
-                <span className="block truncate text-xs font-bold text-white sm:text-sm">
-                  {dev.instagramHandle}
-                </span>
-              </div>
-            </div>
-
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-zinc-200 transition-all duration-200 group-hover/ig:bg-white/20 group-hover/ig:text-white">
-              <ExternalLink
-                className="w-4 h-4 transition-transform duration-200 group-hover/ig:translate-x-0.5 group-hover/ig:-translate-y-0.5"
-                aria-hidden="true"
+        {/* Area Konten Bawah Banner */}
+        <div className="flex flex-1 flex-col justify-between gap-5 pt-12 sm:pt-14 pb-6 px-6">
+          {/* Identitas: Nama + Centang Biru + Panggilan, lalu Role */}
+          <div className="space-y-2.5">
+            <h3 className="flex items-center gap-2 flex-wrap text-lg sm:text-xl md:text-2xl font-bold tracking-tight text-white">
+              <span>{dev.name}</span>
+              <BadgeCheck
+                className="w-5 h-5 sm:w-6 sm:h-6 text-white fill-[#0095F6] shrink-0 inline-block drop-shadow"
+                aria-label="Terverifikasi"
               />
+              <span className="font-mono-tech inline-flex items-center rounded-lg border border-white/15 bg-white/10 px-2 py-0.5 text-xs font-bold text-white/90">
+                {dev.alias}
+              </span>
+            </h3>
+
+            <div>
+              <span
+                className={`inline-flex items-center rounded-full border py-0.5 px-2.5 text-xs font-medium tracking-wide backdrop-blur-md ${dev.badgeAccent}`}
+              >
+                {dev.role}
+              </span>
+            </div>
+          </div>
+
+          {/* Media Sosial + Pill Instagram */}
+          <div className="space-y-2">
+            <span className="font-mono-tech block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              Media sosial
             </span>
-          </a>
+            <a
+              href={dev.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              tabIndex={isExpanded ? 0 : -1}
+              aria-label={`Kunjungi Instagram ${dev.name} (${dev.alias})`}
+              className="group/ig flex w-full items-center justify-between gap-3 rounded-full border border-white/15 bg-white/10 py-2.5 px-3.5 backdrop-blur-md transition-all duration-200 hover:border-white/30 hover:bg-white/20 active:scale-[0.99]"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-gradient-to-tr from-amber-500/30 via-rose-500/30 to-purple-500/30 text-white">
+                  <InstagramIcon className="w-4 h-4" />
+                </span>
+                <div className="min-w-0 leading-tight">
+                  <span className="font-mono-tech block text-[10px] font-semibold uppercase tracking-wider text-zinc-300">
+                    Instagram
+                  </span>
+                  <span className="block truncate text-xs font-bold text-white sm:text-sm">
+                    {dev.instagramHandle}
+                  </span>
+                </div>
+              </div>
+
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/10 text-zinc-200 transition-all duration-200 group-hover/ig:bg-white/20 group-hover/ig:text-white">
+                <ExternalLink
+                  className="w-4 h-4 transition-transform duration-200 group-hover/ig:translate-x-0.5 group-hover/ig:-translate-y-0.5"
+                  aria-hidden="true"
+                />
+              </span>
+            </a>
+          </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </TiltCard>
   );
 }
 

@@ -72,6 +72,21 @@ export function getSupabaseClient() {
   }
 
   if (!supabaseInstance || lastUrl !== url || lastKey !== key) {
+    if (supabaseInstance) {
+      try {
+        supabaseInstance.removeAllChannels?.();
+      } catch (err) {
+        console.warn("Gagal menutup channel Supabase lama:", err);
+      }
+      visitorChannel = null;
+      visitorChannelSubscribed = false;
+      prodiChannel = null;
+      prodiChannelSubscribed = false;
+      classInfoChannel = null;
+      classInfoChannelSubscribed = false;
+      anggotaChannel = null;
+      anggotaChannelSubscribed = false;
+    }
     try {
       supabaseInstance = createClient(url, key);
       lastUrl = url;
@@ -1162,6 +1177,12 @@ export async function saveGaleriList(items) {
       console.warn("Gagal sync galeri ke Supabase:", error.message);
       throw new Error(error.message || "Gagal menyimpan galeri ke server Supabase.");
     }
+  } else {
+    const { error } = await client.from(GALERI_TABLE).delete().neq("id", "");
+    if (error) {
+      console.warn("Gagal mengosongkan galeri di Supabase:", error.message);
+      throw new Error(error.message || "Gagal mengosongkan galeri di server Supabase.");
+    }
   }
 
   safeSet(GALERI_STORAGE_KEY, normalizedList);
@@ -1886,12 +1907,7 @@ async function deriveProdiFromSupabaseFallback(client) {
     const { data, error } = await client.from("anggota").select("prodi");
     if (!error && Array.isArray(data) && data.length > 0) {
       const fromAnggota = normalizeProdiNames(data.map((r) => r?.prodi));
-      const merged = normalizeProdiNames([
-        ...fromAnggota,
-        "Ilmu Komputer",
-        "Aktuaria",
-      ]);
-      if (merged.length > 0) return merged;
+      if (fromAnggota.length > 0) return fromAnggota;
     }
   } catch (err) {
     console.warn("Fallback prodi dari anggota gagal:", err);
@@ -2007,6 +2023,20 @@ export async function addProdiItem(name) {
   return updated;
 }
 
+function matchesProdiSegmentAlias(segmentLower, oldLower) {
+  if (!segmentLower || !oldLower) return false;
+  if (segmentLower === oldLower) return true;
+  if (oldLower === "ilmu komputer" && segmentLower === "ilkom") return true;
+  if (oldLower === "aktuaria" && segmentLower === "ilmu aktuaria") return true;
+  if (
+    oldLower === "sistem teknologi informasi" &&
+    (segmentLower === "sti" || segmentLower === "sistem informasi")
+  ) {
+    return true;
+  }
+  return false;
+}
+
 function replaceProdiSegment(currentProdi, oldName, newName) {
   const raw = asTrimmedString(currentProdi);
   const oldClean = asTrimmedString(oldName);
@@ -2016,22 +2046,14 @@ function replaceProdiSegment(currentProdi, oldName, newName) {
   const rawLower = raw.toLowerCase();
   const oldLower = oldClean.toLowerCase();
 
-  if (rawLower === oldLower) return newClean;
+  if (matchesProdiSegmentAlias(rawLower, oldLower)) return newClean;
 
-  // Tangani nama gabungan dari preset jadwal (mis. "Ilmu Komputer & STI", "Ilmu Aktuaria").
-  if (oldLower === "aktuaria" && rawLower === "ilmu aktuaria") {
-    return newClean;
-  }
+  // Tangani nama gabungan dari preset jadwal (mis. "Ilmu Komputer & STI", "Ilmu Aktuaria & STI").
   if (raw.includes("&")) {
     const parts = raw.split("&").map((part) => part.trim());
     let changed = false;
     const nextParts = parts.map((part) => {
-      const pLower = part.toLowerCase();
-      if (
-        pLower === oldLower ||
-        (oldLower === "sistem teknologi informasi" &&
-          (pLower === "sti" || pLower === "sistem informasi"))
-      ) {
+      if (matchesProdiSegmentAlias(part.toLowerCase(), oldLower)) {
         changed = true;
         return newClean;
       }
@@ -2143,12 +2165,27 @@ export async function renameProdiItem(oldName, newName) {
     throw new Error(updateProdiError.message || "Gagal mengubah nama program studi.");
   }
 
-  // Cascade update pada seluruh tabel terkait di Supabase
-  const [anggotaUpdated, jadwalUpdated, tugasUpdated] = await Promise.all([
-    cascadeRenameProdiInTable(client, "anggota", cleanOld, cleanNew),
-    cascadeRenameProdiInTable(client, "jadwal", cleanOld, cleanNew),
-    cascadeRenameProdiInTable(client, "tugas", cleanOld, cleanNew),
-  ]);
+  // Cascade update pada seluruh tabel terkait di Supabase (dengan rollback jika gagal)
+  let anggotaUpdated = 0;
+  let jadwalUpdated = 0;
+  let tugasUpdated = 0;
+  try {
+    [anggotaUpdated, jadwalUpdated, tugasUpdated] = await Promise.all([
+      cascadeRenameProdiInTable(client, "anggota", cleanOld, cleanNew),
+      cascadeRenameProdiInTable(client, "jadwal", cleanOld, cleanNew),
+      cascadeRenameProdiInTable(client, "tugas", cleanOld, cleanNew),
+    ]);
+  } catch (cascadeError) {
+    try {
+      await client
+        .from(PRODI_TABLE)
+        .update({ name: targetRow.name })
+        .eq("id", targetRow.id);
+    } catch (rollbackError) {
+      console.warn("Gagal rollback nama prodi:", rollbackError);
+    }
+    throw cascadeError;
+  }
 
   const [prodiRes, anggotaRes, jadwalRes, tugasRes] = await Promise.all([
     getProdiList(),
@@ -2207,6 +2244,33 @@ export async function deleteProdiItem(name) {
   );
   if (!targetRow) {
     throw new Error(`Program studi "${cleanName}" tidak ditemukan di database.`);
+  }
+
+  const refResults = await Promise.all([
+    client.from("anggota").select("prodi"),
+    client.from("jadwal").select("prodi"),
+    client.from("tugas").select("prodi"),
+  ]);
+  const refCounts = refResults.map((res) => {
+    if (res.error || !Array.isArray(res.data)) return 0;
+    const cleanLower = cleanName.toLowerCase();
+    return res.data.filter((row) => {
+      const val = asTrimmedString(row?.prodi);
+      if (!val) return false;
+      if (matchesProdiSegmentAlias(val.toLowerCase(), cleanLower)) return true;
+      return (
+        val.includes("&") &&
+        val
+          .split("&")
+          .some((part) => matchesProdiSegmentAlias(part.trim().toLowerCase(), cleanLower))
+      );
+    }).length;
+  });
+  const totalRefs = refCounts.reduce((acc, n) => acc + n, 0);
+  if (totalRefs > 0) {
+    throw new Error(
+      `Program studi "${cleanName}" masih digunakan oleh ${refCounts[0]} anggota, ${refCounts[1]} jadwal, dan ${refCounts[2]} tugas. Pindahkan atau hapus data terkait terlebih dahulu.`,
+    );
   }
 
   const { error: deleteError } = await client

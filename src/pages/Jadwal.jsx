@@ -116,11 +116,16 @@ export default function Jadwal({
   const [isCloud, setIsCloud] = useState(false);
   const [, setClockTick] = useState(0);
 
-  const jadwalFlat = Array.isArray(fetchedJadwal)
-    ? fetchedJadwal
-    : Array.isArray(jadwalList)
-      ? jadwalList
-      : [];
+  const jadwalFlat =
+    typeof onUpdateJadwal === 'function'
+      ? Array.isArray(jadwalList)
+        ? jadwalList
+        : []
+      : Array.isArray(fetchedJadwal)
+        ? fetchedJadwal
+        : Array.isArray(jadwalList)
+          ? jadwalList
+          : [];
 
   useEffect(() => {
     const timer = setInterval(() => setClockTick((n) => n + 1), 30000);

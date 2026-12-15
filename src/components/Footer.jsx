@@ -72,7 +72,19 @@ export default function Footer({
     if (typeof document !== "undefined") {
       document.addEventListener("visibilitychange", handleResumeSync);
     }
+    const handleConfigUpdated = () => {
+      clearTimeout(subscribeTimer);
+      unsubscribeRealtime();
+      unsubscribeRealtime = subscribeVisitorUpdates((count) => {
+        applyVisitorCount(count);
+        if (isMounted && !hasParentLoader) {
+          setLocalVisitorLoaded(true);
+        }
+      });
+      refreshVisitorCount();
+    };
     if (typeof window !== "undefined") {
+      window.addEventListener("classhub:supabase-config-updated", handleConfigUpdated);
       window.addEventListener("focus", handleResumeSync);
       window.addEventListener("online", handleResumeSync);
     }
@@ -86,6 +98,7 @@ export default function Footer({
         document.removeEventListener("visibilitychange", handleResumeSync);
       }
       if (typeof window !== "undefined") {
+        window.removeEventListener("classhub:supabase-config-updated", handleConfigUpdated);
         window.removeEventListener("focus", handleResumeSync);
         window.removeEventListener("online", handleResumeSync);
       }

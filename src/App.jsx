@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import { safeGet } from "./utils/storage";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import PullToRefresh from "./components/PullToRefresh";
 import Beranda from "./pages/Beranda";
 
 // Code splitting per Section 6.3 agar bundle awal Beranda seringan mungkin
@@ -118,6 +119,7 @@ import {
 function AppContent() {
   const toast = useToast();
   const [activePage, setActivePage] = useState("beranda");
+  const [refreshKey, setRefreshKey] = useState(0);
   const navigateWithTransition = useCallback((nextPage) => {
     if (
       typeof document === "undefined" ||
@@ -661,6 +663,10 @@ function AppContent() {
         />
       )}
 
+      {isPublicPage && (
+        <PullToRefresh onRefresh={() => setRefreshKey((k) => k + 1)} />
+      )}
+
       <main
         id="main-content"
         style={{ viewTransitionName: "page-content" }}
@@ -672,7 +678,7 @@ function AppContent() {
         >
           <Suspense fallback={<PageFallback />}>
             <div
-              key={activePage === "anggota" ? "prodi" : activePage}
+              key={`${activePage === "anggota" ? "prodi" : activePage}-${refreshKey}`}
               className="animate-page-enter"
             >
               {pages[activePage] || pages.beranda}

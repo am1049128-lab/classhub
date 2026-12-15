@@ -177,7 +177,13 @@ function AnnouncementItem({ activity }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const isPengumuman = activity.activityType === "pengumuman";
   const isTask = activity.activityType === "tugas";
-  const hasDetail = Boolean(isPengumuman && activity.isi);
+  const detailText = isPengumuman
+    ? activity.isi
+    : isTask
+      ? activity.deskripsi ||
+        `Mata Kuliah: ${activity.mapel || "-"}${activity.prodi ? ` · Prodi: ${activity.prodi}` : ""}`
+      : activity.message;
+  const hasDetail = Boolean(detailText);
   const parsedDeadline = parseTugasDeadline(activity.deadline);
   const activityText = isPengumuman
     ? `${activity.judul}${activity.kategori && activity.kategori !== "Umum" ? ` (${activity.kategori})` : ""}`
@@ -237,7 +243,7 @@ function AnnouncementItem({ activity }) {
             >
               <div className="accordion-inner">
                 <p className="mt-2 whitespace-pre-line border-t border-[var(--border)] pt-2 text-xs leading-relaxed text-[var(--muted)]">
-                  {activity.isi}
+                  {detailText}
                 </p>
               </div>
             </div>
@@ -1223,31 +1229,43 @@ export default function Beranda({
               </div>
             ) : (
               <div className="space-y-3">
-                {visibleActivities.map((activity) => (
-                  <AnnouncementItem
-                    key={`${activity.activityType}-${activity.id}`}
-                    activity={activity}
-                  />
-                ))}
-                {showPengumumanModal ? (
+                {liveActivities
+                  .slice(0, ANNOUNCEMENT_PAGE_SIZE)
+                  .map((activity) => (
+                    <AnnouncementItem
+                      key={`${activity.activityType}-${activity.id}`}
+                      activity={activity}
+                    />
+                  ))}
+
+                {liveActivities.length > ANNOUNCEMENT_PAGE_SIZE && (
+                  <div
+                    className="accordion-grid"
+                    data-open={showPengumumanModal ? "true" : "false"}
+                  >
+                    <div className="accordion-inner space-y-3">
+                      {liveActivities
+                        .slice(ANNOUNCEMENT_PAGE_SIZE)
+                        .map((activity) => (
+                          <AnnouncementItem
+                            key={`${activity.activityType}-${activity.id}`}
+                            activity={activity}
+                          />
+                        ))}
+                    </div>
+                  </div>
+                )}
+
+                {liveActivities.length > ANNOUNCEMENT_PAGE_SIZE && (
                   <button
                     type="button"
-                    onClick={() => setShowPengumumanModal(false)}
+                    onClick={() => setShowPengumumanModal((prev) => !prev)}
                     className="editorial-btn-secondary w-full py-2.5 text-xs"
                   >
-                    ↑ Sembunyikan (menampilkan {liveActivities.length}{" "}
-                    pengumuman)
+                    {showPengumumanModal
+                      ? `↑ Sembunyikan (menampilkan ${liveActivities.length} pengumuman)`
+                      : `Lihat Selengkapnya (${liveActivities.length} Pengumuman) →`}
                   </button>
-                ) : (
-                  remainingActivities > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setShowPengumumanModal(true)}
-                      className="editorial-btn-secondary w-full py-2.5 text-xs"
-                    >
-                      Lihat Selengkapnya ({liveActivities.length} Pengumuman) →
-                    </button>
-                  )
                 )}
               </div>
             )}

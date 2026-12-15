@@ -300,18 +300,18 @@
   @keyframes cardStagger {
     from {
       opacity: 0;
-      transform: translate3d(0, 8px, 0);
+      transform: translate3d(0, 18px, 0) scale(0.975);
     }
 
     to {
       opacity: 1;
-      transform: none;
+      transform: translate3d(0, 0, 0) scale(1);
     }
   }
 
   .animate-card-stagger {
-    animation: cardStagger 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(var(--stagger-index, 0) * 30ms);
+    animation: cardStagger 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--stagger-index, 0) * 55ms + 80ms);
   }
 
   @keyframes heartPop {
@@ -951,4 +951,9 @@ html.theme-transitioning::view-transition-new(root) {
 
 html.theme-transitioning::view-transition-new(root) {
   z-index: 9999;
+}
+/* ===== TAHAP 10: CUSTOM PULL TO REFRESH (MOBILE) ===== */
+html,
+body {
+  overscroll-behavior-y: contain;
 }

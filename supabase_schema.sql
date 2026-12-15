@@ -511,10 +511,14 @@ ON public.site_settings FOR SELECT USING (true);
 CREATE POLICY "Izinkan admin mengelola site_settings"
 ON public.site_settings FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Perketat pendaftaran mandiri anggota setelah site_settings tersedia (Admin tetap boleh INSERT).
+-- Perketat pendaftaran mandiri anggota setelah site_settings tersedia (Admin tetap boleh INSERT,
+-- dan anon tidak mengevaluasi public.is_admin() yang khusus authenticated).
 DROP POLICY IF EXISTS "Izinkan siapa saja input data anggota mandiri" ON public.anggota;
-CREATE POLICY "Izinkan siapa saja input data anggota mandiri"
-ON public.anggota FOR INSERT WITH CHECK (
+DROP POLICY IF EXISTS "Izinkan admin input data anggota" ON public.anggota;
+
+CREATE POLICY "Izinkan admin input data anggota"
+ON public.anggota FOR INSERT TO authenticated
+WITH CHECK (
   (
     public.is_admin()
     OR EXISTS (
@@ -522,6 +526,18 @@ ON public.anggota FOR INSERT WITH CHECK (
       FROM public.site_settings
       WHERE id = 'main' AND allow_member_registration = true
     )
+  )
+  AND char_length(trim(name)) BETWEEN 1 AND 120
+  AND char_length(trim(prodi)) BETWEEN 1 AND 80
+);
+
+CREATE POLICY "Izinkan siapa saja input data anggota mandiri"
+ON public.anggota FOR INSERT TO anon
+WITH CHECK (
+  EXISTS (
+    SELECT 1
+    FROM public.site_settings
+    WHERE id = 'main' AND allow_member_registration = true
   )
   AND char_length(trim(name)) BETWEEN 1 AND 120
   AND char_length(trim(prodi)) BETWEEN 1 AND 80

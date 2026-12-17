@@ -200,8 +200,8 @@ const rekapExport = {
     sheetName: "Jadwal Kuliah",
     headers: ["Hari", "Jam", "Mata Kuliah", "Dosen", "Ruangan", "Prodi"],
     buildRows: (jadwal) =>
-      [...jadwal]
-        .sort((a, b) => {
+      jadwal
+        .toSorted((a, b) => {
           const idxA = JADWAL_HARI_ORDER.indexOf(a.hari);
           const idxB = JADWAL_HARI_ORDER.indexOf(b.hari);
           return (
@@ -3169,9 +3169,13 @@ export default function Admin({
                 <input
                   value={newProdiName}
                   onChange={(event) => setNewProdiName(event.target.value)}
-                  onKeyDown={(event) =>
-                    event.key === "Enter" && handleAddProdi()
-                  }
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      if (event.isComposing || event.keyCode === 229) return;
+                      event.preventDefault();
+                      handleAddProdi();
+                    }
+                  }}
                   disabled={prodiSaving}
                   className={`${inputClass} flex-1`}
                   placeholder="Contoh: Sains Data"
@@ -3208,6 +3212,9 @@ export default function Admin({
                             }
                             onKeyDown={(event) => {
                               if (event.key === "Enter") {
+                                if (event.isComposing || event.keyCode === 229) {
+                                  return;
+                                }
                                 event.preventDefault();
                                 handleSaveEditProdi(prodi);
                               } else if (event.key === "Escape") {
@@ -4078,8 +4085,8 @@ export default function Admin({
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {[...safeJadwalList]
-                      .sort((a, b) => {
+                    {safeJadwalList
+                      .toSorted((a, b) => {
                         const dayOrder = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
                         const dA = dayOrder.indexOf(a.hari);
                         const dB = dayOrder.indexOf(b.hari);

@@ -4,7 +4,7 @@
 
 @layer base {
   :root {
-    color-scheme: light;
+    color-scheme: light dark;
     --bg: #faf9f6;
     --card: #ffffff;
     --surface: #f1f0ea;
@@ -15,6 +15,14 @@
     --accent-badge-bg: #b83b18;
     --btn-bg: #141413;
     --btn-text: #ffffff;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
   }
 
   html.dark,

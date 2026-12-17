@@ -7,6 +7,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description"
     content="Class Hub FTIA — Platform terpadu Fakultas Teknologi Informasi dan Aktuaria. Kelola direktori anggota per prodi, jadwal kuliah, tugas, dan menfest anonim." />
+  <meta name="color-scheme" content="light dark" />
   <meta name="theme-color" content="#FAF9F6" />
   <meta property="og:title" content="Class Hub — FAKULTAS TEKNOLOGI INFORMASI DAN AKTUARIA" />
   <meta property="og:description" content="Platform mahasiswa FTIA: direktori anggota per prodi, tugas, jadwal kuliah, dan menfest." />
@@ -27,7 +28,11 @@
   </noscript>
   <script>
     try {
-      if (window.localStorage.getItem('classhub_theme') === 'dark') {
+      var savedTheme = window.localStorage.getItem('classhub_theme');
+      var isDarkTheme = savedTheme === 'dark';
+      var metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+      if (metaColorScheme) metaColorScheme.setAttribute('content', isDarkTheme ? 'dark' : 'light');
+      if (isDarkTheme) {
         document.documentElement.classList.add('dark');
         var metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute('content', '#111110');

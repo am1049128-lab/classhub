@@ -217,8 +217,8 @@ export default function AdminOverview({
   }, [anggotaList, prodiList]);
 
   const newestMembers = useMemo(() => {
-    return [...anggotaList]
-      .sort((a, b) => {
+    return anggotaList
+      .toSorted((a, b) => {
         const aMs = a?.created_at ? new Date(a.created_at).getTime() : 0;
         const bMs = b?.created_at ? new Date(b.created_at).getTime() : 0;
         return (Number.isFinite(bMs) ? bMs : 0) - (Number.isFinite(aMs) ? aMs : 0);
@@ -507,11 +507,10 @@ export default function AdminOverview({
                   setChartTab('visitors');
                   setHoveredIdx(null);
                 }}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
-                  chartTab === 'visitors'
+                className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${chartTab === 'visitors'
                     ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
                     : 'text-[var(--muted)] hover:text-[var(--text)]'
-                }`}
+                  }`}
               >
                 Pengunjung
               </button>
@@ -521,11 +520,10 @@ export default function AdminOverview({
                   setChartTab('load');
                   setHoveredIdx(null);
                 }}
-                className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${
-                  chartTab === 'load'
+                className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors ${chartTab === 'load'
                     ? 'bg-[var(--btn-bg)] text-[var(--btn-text)]'
                     : 'text-[var(--muted)] hover:text-[var(--text)]'
-                }`}
+                  }`}
               >
                 Beban Mingguan
               </button>
@@ -737,16 +735,14 @@ export default function AdminOverview({
                 </p>
               </div>
               <span
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold ${
-                  cloudActive
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold ${cloudActive
                     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
                     : 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                }`}
+                  }`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    cloudActive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
-                  }`}
+                  className={`h-1.5 w-1.5 rounded-full ${cloudActive ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                    }`}
                 />
                 {cloudActive ? 'Realtime Aktif' : 'Mode Lokal'}
               </span>
@@ -928,11 +924,10 @@ export default function AdminOverview({
                         </p>
                       </div>
                       <span
-                        className={`font-mono-tech shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
-                          isUrgent
+                        className={`font-mono-tech shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold ${isUrgent
                             ? 'badge-shimmer border-orange-500/40 bg-orange-500/15 text-orange-700 dark:text-orange-300'
                             : 'border-[var(--border)] bg-[var(--card)] text-[var(--muted)]'
-                        }`}
+                          }`}
                       >
                         {t.diffDays === 0
                           ? 'Hari Ini'

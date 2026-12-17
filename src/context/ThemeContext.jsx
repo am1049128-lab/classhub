@@ -21,11 +21,25 @@ export function ThemeProvider({ children }) {
     } catch {
       // Ignore storage failures in restricted contexts
     }
+    const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+    if (metaColorScheme) {
+      metaColorScheme.setAttribute("content", isDark ? "dark" : "light");
+    }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
       metaTheme.setAttribute("content", isDark ? "#111110" : "#FAF9F6");
     }
   }, [isDark]);
+
+  useEffect(() => {
+    const handleStorage = (event) => {
+      if (event.key === "classhub_theme") {
+        setIsDark(event.newValue === "dark");
+      }
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   const toggleTheme = (event) => {
     const nextDark = !isDark;
@@ -61,6 +75,10 @@ export function ThemeProvider({ children }) {
 
     const transition = document.startViewTransition(() => {
       root.classList.toggle("dark", nextDark);
+      const metaColorScheme = document.querySelector('meta[name="color-scheme"]');
+      if (metaColorScheme) {
+        metaColorScheme.setAttribute("content", nextDark ? "dark" : "light");
+      }
       flushSync(() => {
         setIsDark(nextDark);
       });
